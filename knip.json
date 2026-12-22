@@ -7,6 +7,7 @@
     "src/lib/cli/providerSmoke.ts!",
     "src/lib/csp.ts!",
     "e2e/bench/run.ts",
+    "e2e/upgrade/run.ts",
     "scripts/budget.ts",
     "tests/**/*.test.ts",
     "src/**/*.test.ts",

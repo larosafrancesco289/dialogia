@@ -5,6 +5,9 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { MOCK_URL } from '../playwright.config';
 
+/** Safari says so of the one viewport setting it does not know (index.html), and goes on. */
+const HARMLESS = /^Viewport argument key "interactive-widget" not recognized/;
+
 type Fixtures = {
   /** Console errors matching this are expected by the test, not failures. */
   expectedError: RegExp | undefined;
@@ -26,7 +29,8 @@ export const test = base.extend<Fixtures>({
     page.on('console', (message) => {
       if (message.type() !== 'error') return;
       const text = message.text();
-      if (!expectedError?.test(text)) errors.push(`console: ${text}`);
+      if (HARMLESS.test(text) || expectedError?.test(text)) return;
+      errors.push(`console: ${text}`);
     });
     await provide(page);
     // The cheapest stand-in for crash reports from users who don't exist yet.

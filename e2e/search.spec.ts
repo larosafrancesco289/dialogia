@@ -33,12 +33,14 @@ test('quick search finds a message in another chat and jumps to it', async ({ pa
 
 test('desktop keyboard shortcuts open quick search, toggle the sidebar, and open Settings', async ({
   page,
+  browserName,
 }) => {
   await connectMock(page);
 
-  // The Desktop Chrome device reports Windows even on a Mac host, so the app
-  // takes Ctrl as the modifier here (Cmd only on Apple platforms).
-  await page.keyboard.press('Control+k');
+  // By the machine the device says it is, whatever this one is: Playwright's desktop
+  // Chrome is on Windows, its Safari on a Mac, where the app takes Cmd and leaves Ctrl alone.
+  const mod = browserName === 'webkit' ? 'Meta' : 'Control';
+  await page.keyboard.press(`${mod}+k`);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
@@ -46,12 +48,12 @@ test('desktop keyboard shortcuts open quick search, toggle the sidebar, and open
 
   const toggle = page.getByRole('button', { name: 'Toggle sidebar' });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Control+b');
+  await page.keyboard.press(`${mod}+b`);
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await page.keyboard.press('Control+b');
+  await page.keyboard.press(`${mod}+b`);
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
-  await page.keyboard.press('Control+,');
+  await page.keyboard.press(`${mod}+,`);
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();

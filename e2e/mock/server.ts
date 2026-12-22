@@ -8,10 +8,12 @@
 //   [delay=ms]   wait before the first token        [tick=ms]  ms per chunk
 //   [think]      reason first                       [cut]      close halfway, no ending
 //   [stall]      send half, then nothing, ever      [status=N] fail with HTTP N
+// A request that offers the tutor's tools is answered by a scripted tutor (tutor.ts).
 // GET /__requests lists the request bodies received, newest last, for tests
 // that check what the app sent; DELETE /__requests clears them.
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { isLesson, tutorRound } from './tutor';
 
 const PORT = Number(process.env.PORT || 4399);
 
@@ -65,6 +67,7 @@ type ChatBody = {
   model?: string;
   stream?: boolean;
   messages?: Array<{ role: string; content: unknown }>;
+  tools?: Array<{ function?: { name?: string } }>;
 };
 
 const received: unknown[] = [];
@@ -124,7 +127,9 @@ async function chat(req: IncomingMessage, res: ServerResponse) {
   const delay = Number(marker('delay')?.[1] ?? (model === 'mock-slow' ? 2500 : 100));
   const tick = Number(marker('tick')?.[1] ?? (model === 'mock-slow' ? 90 : 15));
   const think = model === 'mock-think' || !!marker('think');
-  const pieces = chunks(model === 'mock-long' ? LONG_REPLY : SHORT_REPLY, 5);
+  const lesson = isLesson(body.tools) ? tutorRound(messages, textOf) : undefined;
+  const reply = lesson?.text ?? (model === 'mock-long' ? LONG_REPLY : SHORT_REPLY);
+  const pieces = chunks(reply, 5);
   const cut = !!marker('cut');
   const stall = !!marker('stall');
 
@@ -156,7 +161,17 @@ async function chat(req: IncomingMessage, res: ServerResponse) {
     res.end();
     return;
   }
-  send({ id: 'mock', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] });
+  // A call arrives as a name, then its arguments in pieces.
+  for (const [index, { name, args }] of (lesson?.calls ?? []).entries()) {
+    const callDelta = (delta: object) =>
+      send({ id: 'mock', choices: [{ index: 0, delta: { tool_calls: [{ index, ...delta }] } }] });
+    callDelta({ id: `call-${received.length}-${index}`, type: 'function', function: { name } });
+    for (const piece of chunks(JSON.stringify(args), 40)) {
+      callDelta({ function: { arguments: piece } });
+    }
+  }
+  const finish_reason = lesson?.calls.length ? 'tool_calls' : 'stop';
+  send({ id: 'mock', choices: [{ index: 0, delta: {}, finish_reason }] });
   if (!closed) res.end('data: [DONE]\n\n');
 }
 

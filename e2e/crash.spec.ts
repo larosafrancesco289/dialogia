@@ -18,6 +18,12 @@ test('when the app itself fails to draw, it says the chats are safe and offers a
   await expect(page.getByText('nothing is lost')).toBeVisible();
 
   await page.unroute(/\/MarkdownRenderer-[^/]+\.js$/);
+  const reloaded = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Reload' }).click();
-  await expect(page.getByRole('main').getByText('Hello')).toBeVisible();
+  await reloaded;
+  // A real release has another name for the mended file. Under this one, Safari keeps the
+  // broken file for as long as the tab lives, so the chat is looked for in a new tab.
+  const mended = await page.context().newPage();
+  await mended.goto('/');
+  await expect(mended.getByRole('main').getByText('Hello')).toBeVisible();
 });

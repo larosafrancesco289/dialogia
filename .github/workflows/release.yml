@@ -1,7 +1,8 @@
 name: Release
 
 # `release` is a fast-forward pointer to what is live on dialogia.dev. Every
-# push to it runs the same checks as CI, builds, and deploys the Worker.
+# push to it runs everything CI does, browser tests included, and only then builds and
+# deploys the Worker.
 # Ship with `git push origin main:release` (see CONTRIBUTING.md).
 
 on:
@@ -13,7 +14,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,8 +28,6 @@ jobs:
           bun-version: 1.3.2
 
       - run: bun install --frozen-lockfile
-
-      - run: ./scripts/ci.sh
 
       - run: bun run build
 

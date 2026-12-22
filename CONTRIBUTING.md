@@ -27,7 +27,8 @@ defaults.
 | `bun run format`          | Prettier.                                                                                                                                                                  |
 | `bun run knip`            | Dead-code gate. See below.                                                                                                                                                 |
 | `scripts/ci.sh`           | All of the above and the hygiene check, side by side. A check that fails prints its output.                                                                                |
-| `bun run e2e`             | Browser tests (Playwright) against the mock model. See Testing.                                                                                                            |
+| `bun run e2e`             | Browser tests (Playwright) against the mock model, in Chrome's engine and Safari's. See Testing.                                                                           |
+| `bun run upgrade`         | Builds, then takes someone with a history in the live build through this release and back. See Testing.                                                                    |
 | `bun run budget`          | What a first visit downloads, against its limit. Reads `dist/`, so build first.                                                                                            |
 | `bun run bench`           | Builds, then measures opening, switching, typing, searching and a long reply for someone with years of chats. See "What keeps it fast" in ARCHITECTURE.md.                 |
 | `bun run mock-llm`        | The mock model on :3999, to try the app by hand without a key.                                                                                                             |
@@ -126,16 +127,29 @@ pattern the runner and knip match, and live either in `tests/` or beside the cod
   failing mid-chunk) rather than a stream that ends cleanly.
 
 **Browser tests.** `bun run e2e` builds the app, serves it on :4318 with the mock model from
-`e2e/mock/server.ts` on :4399, and drives the critical journeys in headless Chromium: first run,
+`e2e/mock/server.ts` on :4399, and drives the critical journeys: first run,
 a wrong key then a right one, streaming, Stop, a connection cut mid-reply, a provider error and Try
-again, Learn on a model without tools, two tabs, export and import, a ChatGPT export brought in, and the phone layout. Both
+again, a whole tutor lesson, two tabs, export and import, a ChatGPT export brought in, and the phone layout. Both
 ports are fresh origins, so no key or chat of yours is ever in reach. A run already listening there
 is reused outside CI, so a second checkout running at the same time sets `E2E_APP_PORT` and
 `E2E_MOCK_PORT` to ports of its own. Specs are `e2e/*.spec.ts` (`*.phone.spec.ts` run at phone size) and fail on any uncaught
 page error or `console.error` the test did not declare with `expectedError`. Find elements by role
 and the English words in `src/lib/i18n/messages/en.ts`. The mock's markers (`[cut]`, `[stall]`,
 `[status=500]`, `[delay=ms]`, `[tick=ms]`, `[think]`) shape one reply; the top of the file lists
-them. CI runs this as its own job, separate from `scripts/ci.sh`, and keeps traces of failures.
+them. A request that offers the tutor's tools is answered by a scripted tutor (`e2e/mock/tutor.ts`).
+
+There are four projects: `desktop` and `phone` in Chromium, `safari` and `iphone` in WebKit, the engine
+of every browser on an iPhone. `bun run e2e --project=desktop` runs one, for a quick look. The
+browsers come from `bunx --bun playwright install chromium webkit` (without `--bun`, Playwright 1.58
+never finishes unpacking on Node 24.16). CI runs an engine per job, apart from `scripts/ci.sh`, and
+keeps traces of failures.
+
+**The upgrade check.** `bun run upgrade` serves the live build (what `release` points at, or `--from
+REF`) with a history in it, puts this checkout's build in its place, and goes on as a returning
+visitor would, service worker and all, in both engines. The chats, folders, memory, lesson log, key
+and servers must all be there, an old chat must take a new reply, and going back must work too. Run it
+when you touch what is stored, the service worker, or how the app starts. A new kind of saved thing
+gets a row in `seedTheRest` and `KEPT`.
 
 **Accessibility scans.** `e2e/a11y.spec.ts` and `e2e/a11y.phone.spec.ts` run axe
 (`@axe-core/playwright`) over the main screens (welcome, a long reply, the model picker, every
@@ -181,9 +195,10 @@ measures the student rather than the tutor. The harness itself is covered by
 ## Releasing
 
 `main` is where work happens and is never deployed directly. `release` is a pointer to what is live
-on dialogia.dev: `.github/workflows/release.yml` runs the checks, builds, and deploys the Worker on
-every push to it, using the `CLOUDFLARE_API_TOKEN` repository secret. Ship by fast-forwarding
-`release` to `main` once the changes queued there are worth a deploy.
+on dialogia.dev. On every push to it, `.github/workflows/release.yml` runs all of CI, the browser
+tests and the upgrade check included, and only if it passes builds and deploys the Worker, using the
+`CLOUDFLARE_API_TOKEN` repository secret. Ship by fast-forwarding `release` to `main` once the
+changes queued there are worth a deploy.
 
 ```bash
 git log --oneline release..main   # what is queued

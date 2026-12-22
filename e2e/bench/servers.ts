@@ -24,12 +24,18 @@ const listen = (server: Server): Promise<Running> =>
   new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
       const { port } = server.address() as AddressInfo;
-      resolve({ url: `http://localhost:${port}`, close: () => server.close() });
+      resolve({
+        url: `http://localhost:${port}`,
+        close: () => {
+          server.close();
+          server.closeAllConnections();
+        },
+      });
     });
   });
 
-/** Serves a build directory, falling back to index.html as the host does. */
-export function serveBuild(dir: string): Promise<Running> {
+/** Serves a build directory (`dir` may change under it), falling back to index.html as the host does. */
+export function serveBuild(dir: string | (() => string)): Promise<Running> {
   return listen(
     createServer((req, res) => {
       const path = normalize(new URL(req.url ?? '/', 'http://localhost').pathname);
@@ -40,10 +46,11 @@ export function serveBuild(dir: string): Promise<Running> {
         });
         res.end(body);
       };
-      const file = join(dir, path === '/' ? 'index.html' : path);
+      const root = typeof dir === 'string' ? dir : dir();
+      const file = join(root, path === '/' ? 'index.html' : path);
       readFile(file)
         .then((body) => send(file, body))
-        .catch(() => readFile(join(dir, 'index.html')).then((body) => send('.html', body)));
+        .catch(() => readFile(join(root, 'index.html')).then((body) => send('.html', body)));
     }),
   );
 }
@@ -74,15 +81,15 @@ const LONG_REPLY = `${Array.from({ length: 64 }, (_, i) => SECTION(i + 1)).join(
 
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': '*',
+  'access-control-allow-headers': 'authorization, content-type, *',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
 const CHARS_PER_TICK = 40;
 const TICK_MS = 8;
 
-/** An OpenAI-compatible server whose every streamed reply is the same long one. */
-export function serveModel(): Promise<Running> {
+/** An OpenAI-compatible server whose every streamed reply is the same, a long one by default. */
+export function serveModel(reply = LONG_REPLY): Promise<Running> {
   return listen(
     createServer((req, res) => {
       if (req.method === 'OPTIONS') return void res.writeHead(204, CORS).end();
@@ -108,14 +115,14 @@ export function serveModel(): Promise<Running> {
         // Paced by the clock, so a busy machine sends bigger pieces, not a slower reply.
         const timer = setInterval(() => {
           const due = Math.ceil((Date.now() - started) / TICK_MS) * CHARS_PER_TICK;
-          while (sent < Math.min(due, LONG_REPLY.length)) {
-            const content = LONG_REPLY.slice(sent, sent + CHARS_PER_TICK);
+          while (sent < Math.min(due, reply.length)) {
+            const content = reply.slice(sent, sent + CHARS_PER_TICK);
             sent += CHARS_PER_TICK;
             res.write(
               `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content } }] })}\n\n`,
             );
           }
-          if (sent < LONG_REPLY.length) return;
+          if (sent < reply.length) return;
           clearInterval(timer);
           res.write(
             `data: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\n`,

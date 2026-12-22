@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-test.use({ expectedError: /ERR_CONNECTION_REFUSED/ });
+test.use({ expectedError: /Failed to load resource/ });
 
 test('a server address that does not answer is said in the box, with what to check, and never saved', async ({
   page,

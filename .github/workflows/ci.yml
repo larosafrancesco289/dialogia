@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release runs all of this before it deploys.
+  workflow_call:
 
 jobs:
   check:
@@ -26,10 +28,20 @@ jobs:
       # A first visit stays small: fails when something new loads at startup.
       - run: bun run budget
 
+  # The critical journeys in a real browser, against the mock model in e2e/mock: first run,
+  # streaming, Stop, cut-off, retry, tabs, import, a whole lesson. Chrome's engine and Safari's.
   e2e:
     # Named, not `latest`: Playwright supports a new Ubuntu some time after GitHub moves
     # `latest` to it, and until then has no browser to install.
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            projects: --project=desktop --project=phone
+          - engine: webkit
+            projects: --project=safari --project=iphone
     steps:
       - uses: actions/checkout@v4
 
@@ -39,15 +51,34 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright install --with-deps ${{ matrix.engine }}
 
-      # The critical journeys in a real browser, against the mock model in
-      # e2e/mock: first run, streaming, Stop, cut-off, retry, tabs, import.
-      - run: bun run e2e
+      - run: bun run e2e ${{ matrix.projects }}
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.engine }}
           path: test-results/
           retention-days: 7
+
+  # Someone with a history in the live build gets this one, keeps everything, and can go back.
+  upgrade:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.2
+
+      - run: bun install --frozen-lockfile
+
+      - run: bunx playwright install --with-deps chromium webkit
+
+      # `release` is what is live, except while it is being released: then it is what it was.
+      - run: bun run upgrade --from "$LIVE"
+        env:
+          LIVE: ${{ github.ref == 'refs/heads/release' && github.event.before || 'origin/release' }}

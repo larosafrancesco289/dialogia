@@ -11,8 +11,7 @@
 import { chromium, type CDPSession, type Page } from '@playwright/test';
 import { existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { buildEndpointModelId } from '@/lib/transport/endpoints';
-import { chatId, HEAVY_USER, seedHistory } from './seed';
+import { chatId, HEAVY_USER, seedUser } from './seed';
 import { serveBuild, serveModel } from './servers';
 
 /** Roughly a mid-range phone on a current laptop. */
@@ -69,14 +68,6 @@ type Probe = { prefWrites: number; longTasks: number[]; firstReplyAt: number };
 const readProbe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __probe: Probe }).__probe);
 
-async function connect(page: Page, modelUrl: string) {
-  await page.getByRole('button', { name: 'Other ways to connect' }).click();
-  await page.getByRole('button', { name: /Your own server/ }).click();
-  await page.getByRole('textbox', { name: 'Server address' }).fill(`${modelUrl}/v1`);
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Ask anything' }).waitFor();
-}
-
 /** From the click on a chat's row until its messages have been painted. */
 const switchChat = (page: Page, id: string) =>
   page.evaluate(
@@ -116,13 +107,7 @@ async function main() {
 
   const setup = await context.newPage();
   await setup.goto(app.url);
-  await connect(setup, model.url);
-  // The app names a server's models after the endpoint it made for it.
-  const endpoint = await setup.evaluate(
-    () => JSON.parse(localStorage.getItem('dialogia-ui') ?? '{}').state.customEndpoints[0].id,
-  );
-  const modelId = buildEndpointModelId(endpoint, 'bench');
-  await seedHistory(setup, HEAVY_USER, modelId);
+  await seedUser(setup, model.url, HEAVY_USER);
   await setup.evaluate((id) => {
     const saved = JSON.parse(localStorage.getItem('dialogia-ui') ?? '{}');
     saved.state.selectedChatId = id;

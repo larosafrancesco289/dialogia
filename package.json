@@ -22,6 +22,7 @@
     "e2e": "playwright test",
     "bench": "vite build && tsx e2e/bench/run.ts",
     "budget": "tsx scripts/budget.ts",
+    "upgrade": "vite build && tsx e2e/upgrade/run.ts",
     "mock-llm": "PORT=3999 tsx e2e/mock/server.ts",
     "tutor:simulate": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/simulate.ts",
     "tutor:step": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/step.ts",

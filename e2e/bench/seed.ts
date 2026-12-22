@@ -1,9 +1,10 @@
 // Module: bench/seed
 // Responsibility: A long-time user's history, the same on every run, written straight
-// into the page's IndexedDB so the benchmark starts where real people are, not at an
-// empty app.
+// into the page's IndexedDB so the benchmark and the upgrade check start where real people
+// are, not at an empty app.
 
 import type { Page } from '@playwright/test';
+import { buildEndpointModelId } from '@/lib/transport/endpoints';
 
 export type SeedSize = {
   chats: number;
@@ -22,6 +23,20 @@ export const HEAVY_USER: SeedSize = {
 
 /** Id of the chat at `index`; 0 is the most recent and sits first in the sidebar. */
 export const chatId = (index: number) => `bench-${String(index).padStart(4, '0')}`;
+
+/** First run: connects the server at `modelUrl`, then puts a history of `size` under it. */
+export async function seedUser(page: Page, modelUrl: string, size: SeedSize): Promise<void> {
+  await page.getByRole('button', { name: 'Other ways to connect' }).click();
+  await page.getByRole('button', { name: /Your own server/ }).click();
+  await page.getByRole('textbox', { name: 'Server address' }).fill(`${modelUrl}/v1`);
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Ask anything' }).waitFor();
+  // The app names a server's models after the endpoint it made for it.
+  const endpoint = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('dialogia-ui') ?? '{}').state.customEndpoints[0].id,
+  );
+  await seedHistory(page, size, buildEndpointModelId(endpoint, 'bench'));
+}
 
 export async function seedHistory(page: Page, size: SeedSize, modelId: string): Promise<void> {
   await page.evaluate(

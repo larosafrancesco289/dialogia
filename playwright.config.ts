@@ -7,6 +7,9 @@ import { defineConfig, devices } from '@playwright/test';
 const APP_PORT = Number(process.env.E2E_APP_PORT || 4318);
 const MOCK_PORT = Number(process.env.E2E_MOCK_PORT || 4399);
 
+const PHONE = '**/*.phone.spec.ts';
+const A11Y = '**/a11y.*';
+
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
@@ -22,13 +25,13 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
+  // Every journey in Chrome's engine and in Safari's, where an iPhone's own browser is. The
+  // accessibility scans read the page, not the browser, so they run once.
   projects: [
-    {
-      name: 'desktop',
-      use: { ...devices['Desktop Chrome'] },
-      testIgnore: '**/*.phone.spec.ts',
-    },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: '**/*.phone.spec.ts' },
+    { name: 'desktop', use: devices['Desktop Chrome'], testIgnore: PHONE },
+    { name: 'phone', use: devices['Pixel 7'], testMatch: PHONE },
+    { name: 'safari', use: devices['Desktop Safari'], testIgnore: [PHONE, A11Y] },
+    { name: 'iphone', use: devices['iPhone 15'], testMatch: PHONE, testIgnore: A11Y },
   ],
   webServer: [
     {

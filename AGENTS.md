@@ -12,7 +12,8 @@ what looks safe and is not.
 
 - `scripts/ci.sh` passes: hygiene, types, the whole test suite, Prettier, ESLint and the dead-code
   gate, side by side in about 20 seconds.
-- `bun run e2e` passes if a person could see the change.
+- `bun run e2e` passes if a person could see the change: Chrome's engine and Safari's.
+- `bun run upgrade` passes if you touched what is stored, the service worker, or how the app starts.
 - `bun run build && bun run budget` passes if you added an import. `bun run bench` if you touched
   something that runs while a reply arrives, a chat opens, or the app starts.
 

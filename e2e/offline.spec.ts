@@ -1,3 +1,4 @@
+import { serveBuild } from './bench/servers';
 import { connectMock, expect, REPLY_END, test } from './fixtures';
 
 /** Set on the page, and gone if it is ever reloaded. */
@@ -58,7 +59,7 @@ test.describe('when a part of the app will not download', () => {
   });
 
   test('Settings slides in even if the animation engine took two tries', async ({ page }) => {
-    // Chromium fails a module it once could not fetch again without asking for it.
+    // A browser fails a module it once could not fetch again without asking for it.
     await page.route(/\/assets\/motionFeatures-[^/]+\.js/, (route) => route.abort(), { times: 1 });
     await connectMock(page);
     await page.getByRole('button', { name: 'Open settings' }).click();
@@ -88,20 +89,18 @@ test.describe('when a part of the app will not download', () => {
 test.describe('offline', () => {
   test.use({ serviceWorkers: 'allow' });
 
-  test('after one visit the app opens with no network, its parts included', async ({
-    page,
-    context,
-  }) => {
-    await page.goto('/');
+  test('after one visit the app opens with no network, its parts included', async ({ page }) => {
+    // A server of its own, to take away: Playwright cannot put WebKit offline.
+    const site = await serveBuild('dist');
+    await page.goto(site.url);
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect
       .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state))
       .toBe('activated');
-    await context.setOffline(true);
+    site.close();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Welcome to Dialogia' })).toBeVisible();
     await page.getByRole('button', { name: 'Open settings' }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-    await context.setOffline(false);
   });
 });
