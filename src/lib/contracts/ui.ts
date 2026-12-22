@@ -81,6 +81,8 @@ export type UiSnapshot = {
   memoryFolderId?: string;
   /** Quick search dialog (Cmd/Ctrl+K) is open; session-scoped, never persisted. */
   quickSearchOpen?: boolean;
+  /** What quick search opens on, when it was asked from the sidebar's own search. */
+  quickSearchQuery?: string;
   /** Message a search result asked to reveal in its chat; session-scoped, never persisted. */
   jumpToMessage?: { chatId: string; messageId: string; nonce: number };
   /**

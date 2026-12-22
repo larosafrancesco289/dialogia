@@ -103,6 +103,7 @@ the app and live in the browser that pasted them.
 - Pick a model in the header. The picker searches every model, and a model you pick from a search
   joins your favorites, so it is there next time.
 - Enter sends, Shift+Enter adds a newline.
+- `Up` in an empty composer opens your last question to edit.
 - Desktop shortcuts: `Cmd/Ctrl+K` searches across chats and messages, `Cmd/Ctrl+Shift+O` starts a
   new chat, `Cmd/Ctrl+B` toggles the sidebar, `Cmd/Ctrl+,` opens Settings, and `Esc` stops an active
   reply.
@@ -116,6 +117,7 @@ the app and live in the browser that pasted them.
 - The slash commands are `/model <id|name>`, `/search on|off|toggle`,
   `/reasoning none|minimal|low|medium|high|xhigh|max` and `/help`. A model accepts only the
   levels it offers.
+- The sidebar's search looks at titles; Enter goes on to what was said in every chat, on a phone too.
 - On a phone the chat list, Tutor and Settings sit in a drawer behind the menu button, and the
   model picker opens as a sheet from the bottom.
 
@@ -149,7 +151,7 @@ scripts/ci.sh        # hygiene + types + tests + format + lint
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and [ARCHITECTURE.md](ARCHITECTURE.md) for
 how the app is put together.
 
-Built with Vite, TanStack Router, React 18, Zustand, Dexie and Tailwind v4. Bun is the package
+Built with Vite, React 18, Zustand, Dexie and Tailwind v4. Bun is the package
 manager and script runner.
 
 ## License

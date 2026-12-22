@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { DEFAULT_BASE_SYSTEM } from '@/lib/settings/baseSystem';
-import type { SystemPreset } from '@/lib/presets';
+import type { SystemPreset } from '@/lib/settings/systemPresets';
 import type { ChatSettings } from '@/lib/types';
 import type { UIState } from '@/lib/store/types';
 import { loadSystemPresets } from '@/lib/settings/systemPresets';

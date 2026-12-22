@@ -6,6 +6,8 @@
     "src/modules/tutor/tooling/evals.ts!",
     "src/lib/cli/providerSmoke.ts!",
     "src/lib/csp.ts!",
+    "e2e/bench/run.ts",
+    "scripts/budget.ts",
     "tests/**/*.test.ts",
     "src/**/*.test.ts",
     "tests/helpers/**/*.ts",
@@ -16,7 +18,8 @@
     "!src/lib/html.ts!",
     "!src/**/testSupport.ts!",
     "*.{ts,js}",
-    "e2e/**/*.ts"
+    "e2e/**/*.ts",
+    "scripts/*.ts"
   ],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [

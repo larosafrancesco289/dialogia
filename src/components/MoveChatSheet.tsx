@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FolderPlusIcon } from '@heroicons/react/24/outline';
 import type { Folder } from '@/lib/types';
 import { BottomSheet, SheetItem } from '@/components/ui/BottomSheet';
@@ -51,6 +51,10 @@ export function MoveChatSheet({
   const t = useT();
   const options = useMemo(() => buildFolderOptions(folders), [folders]);
   const [naming, setNaming] = useState(false);
+  // One sheet serves every chat: it opens on the list, never on a name half typed before.
+  useEffect(() => {
+    if (open) setNaming(false);
+  }, [open]);
 
   return (
     <BottomSheet

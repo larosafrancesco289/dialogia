@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useBackToClose } from '@/lib/hooks/useBackToClose';
 import { useModalFocus } from '@/lib/hooks/useModalFocus';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { Markdown } from '@/components/Markdown';
 import { ENTER_MODIFIER } from '@/components/message/MessageActions';
@@ -58,7 +58,7 @@ export function PlanFeedbackModal({
     <AnimatePresence>
       {isOpen && (
         <>
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -67,7 +67,7 @@ export function PlanFeedbackModal({
             onClick={onClose}
           />
 
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -135,7 +135,7 @@ export function PlanFeedbackModal({
                 {t('feedback.send')}
               </button>
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>,

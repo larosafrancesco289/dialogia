@@ -3,7 +3,7 @@
 // is allowed to reach into one. Removing a module means deleting its directory and
 // its entry here.
 //
-// A module is split in two: the boot half (`storeSlice`, `persistFragment`) and the
+// A module is split in two: the boot half (`storeSlice` and the hooks) and the
 // turn half (`load()`). Only the boot half may be imported statically — the turn
 // half loads with the turn pipeline, which is what keeps it out of the first-load
 // bundle. Do not turn `load` into a static import.
@@ -13,17 +13,16 @@ import type { ToolDefinition } from '@/lib/transport/contracts';
 import type { ResolvedTurnSettings } from '@/lib/settings/resolve';
 import type { ToolGate } from '@/lib/agent/planning/types';
 import type { ModuleTurnEffects, TurnEffectsContext } from '@/lib/agent/orchestrator/turnEffects';
-import type { PersistFragment, StoreGetter, StoreSetter, StoreState } from '@/lib/store/stateTypes';
+import type { StoreGetter, StoreSetter, StoreState } from '@/lib/store/stateTypes';
 import type { ModuleSettingsDefaults, ModuleSettingsPhase } from '@/lib/settings/moduleDefaults';
 import type { ModulePanels } from '@/lib/ui/panels';
 import type { TurnStore } from '@/lib/agent/contracts';
 import type { Chat, LearningRecord, Message } from '@/lib/types';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { inLatestExchange } from '@/lib/messages/latestExchange';
 import { createTutorSlice } from '@/modules/tutor/store/tutorSlice';
 import { tutorSettingsDefaults } from '@/modules/tutor/lib/defaults';
 import { tutorPanels } from '@/modules/tutor/panels';
-import { tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
 import {
   hasTutorPlan,
   messageCarriesTutorCard,
@@ -103,10 +102,6 @@ export type AppModule = {
     get: StoreGetter,
     store?: unknown,
   ): Record<string, unknown> | undefined;
-  /** Contributes the module's own slice of the persisted blob. Boot half. */
-  persistFragment?: PersistFragment;
-  /** Derives fields on a message before it is stored or hydrated. Boot half. */
-  decorateMessage?(message: Message): Message;
   /** Components the shell mounts into its typed UI slots. Boot half. */
   panels?: ModulePanels;
   /** Whether the module's `rightPanel` has something to show now. Boot half. */
@@ -190,7 +185,7 @@ const coreModule: AppModule = {
 
 const tutorModule: AppModule = {
   id: 'tutor',
-  storeSlice: (set, get, store) => createTutorSlice(set, get, store),
+  storeSlice: createTutorSlice,
   settingsDefaults: tutorSettingsDefaults,
   panels: tutorPanels,
   hasRightPanelContent: hasTutorPlan,
@@ -207,7 +202,10 @@ const tutorModule: AppModule = {
   onReplyRestored: async ({ get }, { chatId, messageId }) => {
     await get().restoreTutorReply(chatId, messageId);
   },
-  learningRecords: ({ get }) => tutorLearningRecords(get().chats, get().ensureTutorSession),
+  learningRecords: async ({ get }) => {
+    const { tutorLearningRecords } = await import('@/modules/tutor/lib/learningRecords');
+    return tutorLearningRecords(get().chats, get().ensureTutorSession);
+  },
   latestExchangeOnly: tutorFollowsTranscript,
   messageHasContent: messageCarriesTutorCard,
   load: async () => (await import('@/modules/tutor/moduleEntry')).tutorRuntime,

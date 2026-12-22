@@ -14,8 +14,8 @@ import {
   returningFolder,
 } from '@/lib/memory/notebook';
 import { swapWrite, undoChange } from '@/lib/memory/writes';
-import { sameMemory, undoPass, UNREADABLE_PLAN } from '@/lib/memory/consolidate';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { sameMemory, undoPass, UNREADABLE_PLAN } from '@/lib/memory/pass';
+import { findMessage, updateMessage } from '@/lib/messages/transcripts';
 import {
   NOTICE_CONSOLIDATION_FAILED,
   NOTICE_CONSOLIDATION_PARTLY_UNDONE,
@@ -242,7 +242,7 @@ export const createMemorySlice = createStoreSlice<MemorySliceState & MemorySlice
       },
 
       async undoMemoryWrite(messageId, index) {
-        const message = get().messagesById[messageId];
+        const message = findMessage(get(), messageId);
         const write = message?.memoryWrites?.[index];
         if (!message || !write || write.undone) return;
         const refuse = () => {
@@ -259,10 +259,7 @@ export const createMemorySlice = createStoreSlice<MemorySliceState & MemorySlice
         // Marked before the write is awaited, so a second click finds it taken back.
         const taken: MemoryWrite = { ...write, undone: true };
         const mark = (from: MemoryWrite, to: MemoryWrite) =>
-          set(
-            (s) =>
-              updateMessageById(s, message.chatId, messageId, (m) => swapWrite(m, from, to)) ?? {},
-          );
+          set((s) => updateMessage(s, message.chatId, messageId, (m) => swapWrite(m, from, to)));
         mark(write, taken);
         if (!(await changeMemory(change))) {
           // Nothing was written: the line gets its Undo back, in whichever version holds it now.
@@ -273,7 +270,7 @@ export const createMemorySlice = createStoreSlice<MemorySliceState & MemorySlice
         }
         // The reply as it is now, which may have grown or switched versions
         // meanwhile, so no older copy of it is saved.
-        const marked = get().messagesById[messageId];
+        const marked = findMessage(get(), messageId);
         if (marked) await repository.saveMessage(marked);
       },
 

@@ -1,86 +1,53 @@
 // Module: agent/streaming/accumulator
-// Responsibility: Batch streaming deltas into small UI-friendly flushes.
+// Responsibility: Gather a stream's words and hand them on at a pace the screen can
+// show, however fast they arrive: one update per interval, on a frame.
 
-export type StreamAccumulatorConfig = {
-  /** Delay before a normal batched flush. Keep low so streaming still feels live. */
-  flushIntervalMs?: number;
-  /** Flush immediately once the pending text reaches this size. */
-  maxBufferedChars?: number;
-  /** Flush line endings immediately so lists/code blocks feel responsive. */
-  flushOnNewline?: boolean;
-};
+/** About twenty updates a second: live to the eye, with most of each frame left free. */
+const FLUSH_INTERVAL_MS = 32;
 
-const DEFAULT_CONFIG: Required<StreamAccumulatorConfig> = {
-  flushIntervalMs: 32,
-  maxBufferedChars: 512,
-  flushOnNewline: true,
-};
+const canPaint = () =>
+  typeof requestAnimationFrame === 'function' && globalThis.document?.visibilityState !== 'hidden';
 
 export function createStreamAccumulator(
   onFlush: (text: string) => void,
-  config?: StreamAccumulatorConfig,
+  flushIntervalMs = FLUSH_INTERVAL_MS,
 ) {
-  const cfg = { ...DEFAULT_CONFIG, ...config };
   let buffer = '';
-  let timeoutId: ReturnType<typeof setTimeout> | null = null;
-  let frameId: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let frame: number | undefined;
 
-  const clearScheduled = () => {
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-      timeoutId = null;
-    }
-    if (frameId != null) {
-      if (typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(frameId);
-      }
-      frameId = null;
-    }
+  const unschedule = () => {
+    clearTimeout(timer);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    timer = frame = undefined;
   };
 
   const flush = () => {
-    clearScheduled();
+    unschedule();
     if (!buffer) return;
     const text = buffer;
     buffer = '';
     onFlush(text);
   };
 
-  const schedule = () => {
-    if (timeoutId || frameId != null) return;
-    timeoutId = setTimeout(() => {
-      timeoutId = null;
-      if (typeof requestAnimationFrame === 'function') {
-        frameId = requestAnimationFrame(() => {
-          frameId = null;
-          flush();
-        });
-      } else {
-        flush();
-      }
-    }, cfg.flushIntervalMs);
-  };
-
-  const shouldFlushNow = (text: string) =>
-    buffer.length >= cfg.maxBufferedChars || (cfg.flushOnNewline && text.includes('\n'));
-
   return {
     push(text: string) {
       if (!text) return;
       buffer += text;
-      if (shouldFlushNow(text)) {
-        flush();
-      } else {
-        schedule();
-      }
+      if (timer !== undefined || frame !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        // A hidden tab has no frames, and its reply is still being saved as it comes.
+        if (canPaint()) frame = requestAnimationFrame(flush);
+        else flush();
+      }, flushIntervalMs);
     },
+    /** Hands on what has gathered now, for whoever needs it before its time. */
     flush,
+    /** Lets go of what has gathered. */
     cancel() {
-      clearScheduled();
+      unschedule();
       buffer = '';
-    },
-    get bufferSize() {
-      return buffer.length;
     },
   };
 }

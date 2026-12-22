@@ -26,7 +26,7 @@ import { shouldAppendSources } from '@/lib/agent/policy';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { derivePlanningContext } from '@/lib/agent/planning/context';
 import { schedulePlanningRound } from '@/lib/agent/planning/schedule';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessage, getMessagesForChat } from '@/lib/messages/transcripts';
 import { buildSystemMessage } from '@/lib/agent/cache';
 import { resolveModelTransportKind } from '@/lib/providers';
 import { anthropicBindsThinkingToPrefix } from '@/lib/anthropic/shared';
@@ -349,6 +349,6 @@ export async function settleFailedTurn(
     return;
   }
   // The stream's own onError saved the message before the ledger settled.
-  const current = turn.get().messagesById[messageId];
+  const current = getMessage(turn.get(), chatId, messageId);
   if (current) await turn.persistMessage(current).catch(() => undefined);
 }

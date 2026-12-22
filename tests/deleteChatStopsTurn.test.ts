@@ -11,8 +11,7 @@ import { buildTransportAuth } from '@/lib/auth/transport';
 import { repository } from '@/lib/db';
 import { createModelIndex } from '@/lib/models';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
+import { appendMessagesToChat, findMessage } from '@/lib/messages/transcripts';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import { buildStoreInitializer } from '@/lib/store/createStore';
 import type { StoreState } from '@/lib/store/types';
@@ -102,7 +101,7 @@ test('deleting a chat mid-reply aborts the turn and leaves no message row behind
       get: store.getState,
       models: [model],
       modelIndex: store.getState().modelIndex,
-      persistMessage: createMessagePersister(repository),
+      persistMessage: repository.saveMessage,
     },
     settings,
     pipeline,
@@ -118,5 +117,5 @@ test('deleting a chat mid-reply aborts the turn and leaves no message row behind
   await new Promise((resolve) => setTimeout(resolve, 10));
 
   assert.deepEqual(await repository.loadMessagesForChat(chatId), []);
-  assert.equal(store.getState().messagesById[assistant.id], undefined);
+  assert.equal(findMessage(store.getState(), assistant.id), undefined);
 });

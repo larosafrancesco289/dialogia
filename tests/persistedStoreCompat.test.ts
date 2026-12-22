@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   adoptPersistedState,
   buildPersistedState,
+  createPersistedStateReader,
   mergePersistedState,
   readPersistedSnapshot,
 } from '@/lib/store/persistence';
@@ -212,4 +213,15 @@ test('a snapshot from another tab is read, migrated, or refused', () => {
     return s;
   });
   assert.equal(migratedFrom, 6);
+});
+
+test('the saved blob is rebuilt only when a persisted key changes', () => {
+  const read = createPersistedStateReader();
+  const state = freshState();
+  const first = read(state);
+  // A reply arriving changes messages, thirty times a second, and no preference.
+  assert.equal(read({ ...state, messagesByChatId: { c1: [] } }), first);
+  const changed = read({ ...state, favoriteModelIds: ['a/b'] });
+  assert.notEqual(changed, first);
+  assert.deepEqual(changed.favoriteModelIds, ['a/b']);
 });

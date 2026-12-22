@@ -7,8 +7,8 @@ import {
   consolidationRequest,
   notesSince,
   readOperations,
-  undoPass,
 } from '@/lib/memory/consolidate';
+import { undoPass } from '@/lib/memory/pass';
 import { noteHandle } from '@/lib/memory/writes';
 import { planConsolidation } from '@/lib/services/memoryConsolidation';
 import { deleteKey, setKey } from '@/lib/keys/store';

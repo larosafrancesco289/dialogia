@@ -1,37 +1,19 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { motion, useTransform } from 'framer-motion';
+import { m, useTransform } from 'framer-motion';
 import { useChatStore } from '@/lib/store';
 import { shallow } from 'zustand/shallow';
+import { AppOverlays } from '@/components/AppOverlays';
 import { ChatPane } from '@/components/chat/ChatPane';
 import { MobileHeader } from '@/components/mobile/MobileHeader';
 import { MobileDrawer } from '@/components/mobile/MobileDrawer';
 import { ModuleSlot } from '@/components/ModuleSlot';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { selectRightPanelContent } from '@/lib/modules';
-import { selectSetupSheetOpen } from '@/lib/store/selectors';
 import { useMobileDrawer } from '@/components/mobile/useMobileDrawer';
 import { useHaptics } from '@/lib/hooks/useHaptics';
 import { useBackToClose } from '@/lib/hooks/useBackToClose';
-import { lazyClient } from '@/lib/ui/lazy';
 import styles from './MobileShell.module.css';
 import { useT } from '@/lib/i18n';
-
-// The settings page is heavy and opened rarely; the same one as the desktop's.
-const SettingsDrawer = lazyClient(() =>
-  import(/* webpackPrefetch: true */ '@/components/settings/SettingsDrawer').then((mod) => ({
-    default: mod.SettingsDrawer,
-  })),
-);
-const MemoryPage = lazyClient(() =>
-  import('@/components/memory/MemoryPage').then((mod) => ({ default: mod.MemoryPage })),
-);
-
-const GlobalNotice = lazyClient(() =>
-  import('@/components/GlobalNotice').then((mod) => ({ default: mod.GlobalNotice })),
-);
-const SetupSheet = lazyClient(() =>
-  import('@/components/SetupSheet').then((mod) => ({ default: mod.SetupSheet })),
-);
 
 /**
  * MobileShell: the phone app. One page, the conversation, under a slim
@@ -40,20 +22,8 @@ const SetupSheet = lazyClient(() =>
  */
 export function MobileShell() {
   const t = useT();
-  const {
-    settingsOpen,
-    memoryOpen,
-    setupOpen,
-    selectedChatId,
-    rightPanelOpen,
-    hasPanelContent,
-    setUI,
-    newChat,
-  } = useChatStore(
+  const { selectedChatId, rightPanelOpen, hasPanelContent, setUI, newChat } = useChatStore(
     (s) => ({
-      settingsOpen: s.ui.showSettings,
-      memoryOpen: s.ui.memoryOpen ?? false,
-      setupOpen: selectSetupSheetOpen(s),
       selectedChatId: s.selectedChatId,
       rightPanelOpen: s.ui.plan?.rightPanelOpen ?? false,
       hasPanelContent: selectRightPanelContent(s) || !!s.ui.plan?.sheetPlanOverride,
@@ -133,7 +103,7 @@ export function MobileShell() {
 
   return (
     <div className={styles.shell}>
-      <motion.div
+      <m.div
         className={styles.stage}
         style={{ transform: stageTransform }}
         // While the list is out, the page is only something to tap back to.
@@ -149,9 +119,9 @@ export function MobileShell() {
         <main className={styles.main}>
           <ChatPane />
         </main>
-      </motion.div>
+      </m.div>
 
-      <motion.div
+      <m.div
         className={styles.scrim}
         style={{ opacity: scrimOpacity, visibility: scrimVisibility, x: drawer.offset }}
         onClick={closeDrawer}
@@ -177,12 +147,7 @@ export function MobileShell() {
         <ModuleSlot slot="rightPanel" />
       </BottomSheet>
 
-      {settingsOpen && <SettingsDrawer />}
-      {memoryOpen && <MemoryPage />}
-
-      {setupOpen && <SetupSheet />}
-
-      <GlobalNotice portal />
+      <AppOverlays onPhone />
     </div>
   );
 }

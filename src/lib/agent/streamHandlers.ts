@@ -3,41 +3,20 @@ import { stripLeadingToolJson } from '@/lib/agent/streaming/stripToolJson';
 import { isPartialTimestampPrefix, stripLeadingTimestamp } from '@/lib/agent/prompts/timestamps';
 import { createStreamAccumulator } from '@/lib/agent/streaming/accumulator';
 import type { Message } from '@/lib/types';
-import type { TurnStoreState } from '@/lib/agent/contracts';
 import type { StoreSetter, StoreGetter } from '@/lib/agent/types';
 import { computeMetrics } from '@/lib/turns/runtime';
 import type { StreamCallbacks, StreamDoneExtras } from '@/lib/transport/types';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { getMessage, updateMessage } from '@/lib/messages/transcripts';
 import { notify } from '@/lib/store/notify';
 import { NOTICE_SAVE_FAILED, cutOffFor } from '@/lib/store/notices';
 import { isRecord } from '@/lib/utils/guards';
 import { mergeAnnotations } from '@/lib/api/annotations';
-
-type MessageUpdater = (message: Message) => Message;
 
 /** Pull the refusal policy category out of a provider stop_details payload. */
 const extractStopPolicy = (stopDetails: unknown): string | undefined => {
   if (!isRecord(stopDetails)) return undefined;
   const policy = stopDetails.policy ?? stopDetails.category;
   return typeof policy === 'string' && policy ? policy : undefined;
-};
-
-const applyMessageUpdate = (
-  set: StoreSetter,
-  chatId: string,
-  messageId: string,
-  updater: MessageUpdater,
-): Message | undefined => {
-  let updated: Message | undefined;
-  set((state) => {
-    const result = updateMessageById(state, chatId, messageId, (message) => {
-      const next = updater(message);
-      updated = next;
-      return next;
-    });
-    return result ? (result as Partial<TurnStoreState>) : {};
-  });
-  return updated;
 };
 
 export type MessageStreamOptions = {
@@ -102,6 +81,10 @@ export function createMessageStreamCallbacks(
     persistMessage,
   } = options;
 
+  const readReply = () => getMessage(get(), chatId, assistantMessage.id);
+  const patchReply = (update: (reply: Message) => Message) =>
+    set((state) => updateMessage(state, chatId, assistantMessage.id, update));
+
   let firstTokenAt: number | undefined;
   let reasoningActivityId: string | undefined;
   // Thinking is timed from the round's request, not its first streamed
@@ -126,7 +109,7 @@ export function createMessageStreamCallbacks(
   // reads as cut off rather than finished. The final write clears the mark.
   const persistCheckpoint = (cutOff: NonNullable<Message['cutOff']> = 'interrupted') => {
     if (turnFinished) return;
-    const current = get().messagesById[assistantMessage.id];
+    const current = readReply();
     if (!current) return;
     void Promise.resolve(persistMessage({ ...current, cutOff })).catch(() => undefined);
   };
@@ -161,12 +144,14 @@ export function createMessageStreamCallbacks(
   // Thinking ends where the answer begins: close the reasoning entry and
   // note how long it took, so the ledger stops reading as live.
   let reasoningOpen = false;
+  let answerBeganAt: number | undefined;
   const settleReasoning = () => {
     if (!reasoningOpen || !reasoningActivityId) return;
     reasoningOpen = false;
     const id = reasoningActivityId;
-    const now = Date.now();
-    applyMessageUpdate(set, chatId, assistantMessage.id, (msg) => {
+    // When the first word came, not when a frame was free to show it.
+    const now = answerBeganAt ?? Date.now();
+    patchReply((msg) => {
       const activity = Array.isArray(msg.activity) ? msg.activity : [];
       if (!activity.some((item) => item.id === id && item.status !== 'done')) return msg;
       return {
@@ -186,7 +171,7 @@ export function createMessageStreamCallbacks(
     // first word rather than staying open until the reply ends.
     reasoningAccumulator.flush();
     settleReasoning();
-    applyMessageUpdate(set, chatId, assistantMessage.id, (msg) => ({
+    patchReply((msg) => ({
       ...msg,
       content: msg.content + delta,
     }));
@@ -201,6 +186,7 @@ export function createMessageStreamCallbacks(
   // nothing is on screen yet. Whitespace a round opens with is dropped.
   let roundSeparatorPending = false;
   const emitContent = (text: string) => {
+    answerBeganAt ??= Date.now();
     if (!roundSeparatorPending) {
       contentAccumulator.push(text);
       return;
@@ -208,7 +194,7 @@ export function createMessageStreamCallbacks(
     const lead = text.trimStart();
     if (!lead) return;
     roundSeparatorPending = false;
-    const onScreen = get().messagesById[assistantMessage.id]?.content ?? '';
+    const onScreen = readReply()?.content ?? '';
     contentAccumulator.push(onScreen.trim() ? `\n\n${lead}` : lead);
   };
 
@@ -243,58 +229,58 @@ export function createMessageStreamCallbacks(
     if (toEmit) emitContent(toEmit);
   };
 
+  /** Thinking seen from a model whose capabilities did not promise it is remembered. */
+  const noteReasoningModel = () => {
+    if (!autoReasoningEligible || !modelIdUsed) return;
+    if (get().ui.debug.autoReasoningModelIds?.[modelIdUsed]) return;
+    set(({ ui }) => ({
+      ui: {
+        ...ui,
+        debug: {
+          ...ui.debug,
+          autoReasoningModelIds: { ...ui.debug.autoReasoningModelIds, [modelIdUsed]: true },
+        },
+      },
+    }));
+  };
+
   const updateReasoning = (delta: string) => {
     if (!delta) return;
     reasoningOpen = true;
-    set((state) => {
-      const result = updateMessageById(state, chatId, assistantMessage.id, (msg) => {
-        const activity = Array.isArray(msg.activity) ? msg.activity : [];
-        let nextActivity = activity;
-        const previous = msg.reasoning || '';
-        // A new round's (or a new stream's) thinking is a new paragraph of the
-        // reply's reasoning, not a continuation of the last sentence.
-        let appendix = delta;
-        if (!reasoningActivityId) {
-          if (previous.trim()) appendix = `${/\n$/.test(previous) ? '\n' : '\n\n'}${delta}`;
-          reasoningActivityId = uuidv4();
-          nextActivity = [
-            ...activity,
-            {
-              id: reasoningActivityId,
-              type: 'reasoning',
-              text: delta,
-              timestamp: roundSentAt,
-              status: 'streaming',
-            },
-          ];
-        } else {
-          nextActivity = activity.map((item) =>
+    patchReply((reply) => {
+      const before = reply.reasoning ?? '';
+      const activity = reply.activity ?? [];
+      if (reasoningActivityId) {
+        return {
+          ...reply,
+          reasoning: before + delta,
+          activity: activity.map((item) =>
             item.type === 'reasoning' && item.id === reasoningActivityId
               ? { ...item, text: item.text + delta, status: 'streaming' }
               : item,
-          );
-        }
-        return {
-          ...msg,
-          reasoning: previous + appendix,
-          activity: nextActivity,
+          ),
         };
-      });
-      const partial: Partial<TurnStoreState> = result ? (result as Partial<TurnStoreState>) : {};
-      if (autoReasoningEligible && modelIdUsed) {
-        const prev = state.ui.debug.autoReasoningModelIds || {};
-        if (!prev[modelIdUsed]) {
-          partial.ui = {
-            ...state.ui,
-            debug: {
-              ...state.ui.debug,
-              autoReasoningModelIds: { ...prev, [modelIdUsed]: true },
-            },
-          };
-        }
       }
-      return partial;
+      reasoningActivityId = uuidv4();
+      // A new round's (or a new stream's) thinking is a new paragraph of the
+      // reply's reasoning, not a continuation of the last sentence.
+      const gap = !before.trim() ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+      return {
+        ...reply,
+        reasoning: before + gap + delta,
+        activity: [
+          ...activity,
+          {
+            id: reasoningActivityId,
+            type: 'reasoning',
+            text: delta,
+            timestamp: roundSentAt,
+            status: 'streaming',
+          },
+        ],
+      };
     });
+    noteReasoningModel();
     scheduleCheckpoint();
   };
 
@@ -304,13 +290,13 @@ export function createMessageStreamCallbacks(
     // A stream reports its whole set so far; a reply's later streams (agent
     // rounds, the closing answer) add theirs to what the earlier ones cited.
     onAnnotations: (annotations: unknown) => {
-      applyMessageUpdate(set, chatId, assistantMessage.id, (msg) => ({
+      patchReply((msg) => ({
         ...msg,
         annotations: mergeAnnotations(msg.annotations, annotations),
       }));
     },
     onImage: (dataUrl: string) => {
-      applyMessageUpdate(set, chatId, assistantMessage.id, (msg) => {
+      patchReply((msg) => {
         const prev = Array.isArray(msg.attachments) ? msg.attachments : [];
         if (
           prev.some((attachment) => attachment.kind === 'image' && attachment.dataURL === dataUrl)
@@ -337,6 +323,8 @@ export function createMessageStreamCallbacks(
     },
     onReasoningToken: (delta: string) => {
       watchPage();
+      // Thinking again after some words: this thought ends at the next one.
+      answerBeganAt = undefined;
       // Thinking is timed on the reasoning line; the colophon's "first word"
       // is the first word of the answer.
       reasoningAccumulator.push(delta);
@@ -350,7 +338,7 @@ export function createMessageStreamCallbacks(
       stopCheckpointingOnHide();
 
       const state = get();
-      const current = state.messagesById[assistantMessage.id];
+      const current = readReply();
       // Its chat was deleted while it streamed: saving it would leave an orphan row.
       if (!current) {
         clearController?.();
@@ -391,7 +379,7 @@ export function createMessageStreamCallbacks(
             ? extractStopPolicy(extras?.stopDetails)
             : undefined,
       };
-      applyMessageUpdate(set, chatId, assistantMessage.id, () => finalMessage);
+      patchReply(() => finalMessage);
       try {
         await persistMessage(finalMessage);
       } catch {
@@ -411,7 +399,7 @@ export function createMessageStreamCallbacks(
       // Persist whatever partial content made it into the store so the user
       // does not lose it on reload after a failed stream, marked as cut off.
       const marks = cutOffFor(error);
-      applyMessageUpdate(set, chatId, assistantMessage.id, (msg) => ({ ...msg, ...marks }));
+      patchReply((msg) => ({ ...msg, ...marks }));
       persistCheckpoint(marks.cutOff);
       turnFinished = true;
       stopCheckpointingOnHide();
@@ -423,7 +411,7 @@ export function createMessageStreamCallbacks(
     discardPendingText: () => {
       timestampHold = '';
       contentAccumulator.cancel();
-      applyMessageUpdate(set, chatId, assistantMessage.id, (msg) =>
+      patchReply((msg) =>
         msg.annotations === annotationsBeforeRound
           ? msg
           : { ...msg, annotations: annotationsBeforeRound },
@@ -435,8 +423,9 @@ export function createMessageStreamCallbacks(
       contentAccumulator.flush();
       settleReasoning();
       reasoningActivityId = undefined;
+      answerBeganAt = undefined;
       roundSentAt = Date.now();
-      annotationsBeforeRound = get().messagesById[assistantMessage.id]?.annotations;
+      annotationsBeforeRound = readReply()?.annotations;
       // Each round may echo the timestamp prefix again; hold it back as on the first.
       timestampGateOpen = false;
       roundSeparatorPending = true;

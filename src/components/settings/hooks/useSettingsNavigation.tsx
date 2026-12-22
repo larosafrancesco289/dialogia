@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import type { RenderSection, SectionId, TabId } from '@/components/settings/types';
 import { useSettingsTabs } from '@/components/settings/hooks/useSettingsTabs';
 import { useSettingsScrollSync } from '@/components/settings/hooks/useSettingsScrollSync';
@@ -63,7 +63,7 @@ export function useSettingsNavigation(): SettingsNavigationState {
       }
 
       return (
-        <motion.div
+        <m.div
           key={sectionId}
           id={`settings-${sectionId}`}
           data-settings-section={sectionId}
@@ -71,7 +71,7 @@ export function useSettingsNavigation(): SettingsNavigationState {
           variants={staggerItem}
         >
           {content}
-        </motion.div>
+        </m.div>
       );
     },
     [activeTab, registerSection, searchQuery],

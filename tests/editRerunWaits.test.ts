@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { whenChatIdle } from '@/lib/store/messageSlice';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat } from '@/lib/messages/transcripts';
 import { isChatStreaming, setActiveTurnCount } from '@/lib/ui/streaming';
 import { makeChat } from './helpers/makeChat';
 import { createTestStore } from './helpers/createTestStoreState';

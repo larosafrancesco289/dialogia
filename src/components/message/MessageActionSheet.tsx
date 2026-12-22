@@ -12,6 +12,8 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import type { Message } from '@/lib/types';
+import { useTranscript } from '@/components/message/transcript';
+import { copyText } from '@/lib/clipboard';
 import { useChatStore } from '@/lib/store';
 import { shownVersionIndex, versionCount } from '@/lib/messages/versions';
 import { BottomSheet, SheetItem } from '@/components/ui/BottomSheet';
@@ -20,22 +22,15 @@ import { plainExcerpt } from '@/lib/markdown/plainText';
 import { useT } from '@/lib/i18n';
 import { canReadAloud, toggleReadAloud, useReadingAloud } from '@/lib/speech/readAloud';
 
-export type MessageActionSheetProps = {
-  isMobile: boolean;
-  mobileSheet: { id: string; role: 'assistant' | 'user' } | null;
-  mobileActionMessage: Message | null;
-  editingId: string | null;
-  isStreaming: boolean;
+type MessageActionSheetProps = {
+  /** The long-pressed message; none while the sheet is down. */
+  message?: Message;
+  isEditing: boolean;
   onClose: () => void;
-  onCopy: (messageId: string) => Promise<void> | void;
-  onStartEditing: (messageId: string) => void;
-  onBranch: (messageId: string) => void;
-  onRegenerate: (messageId: string) => void;
   /** Whether the message can be regenerated, or (a user message) edited and rerun. */
   canRedo: boolean;
   /** Whether the reply's versions can be switched and deleted. */
   canSwitchVersion: boolean;
-  onDeleteVersion: (messageId: string) => void;
 };
 
 /**
@@ -44,32 +39,26 @@ export type MessageActionSheetProps = {
  * page of their own where they can be selected like any text.
  */
 export function MessageActionSheet({
-  isMobile,
-  mobileSheet,
-  mobileActionMessage,
-  editingId,
-  isStreaming,
+  message,
+  isEditing,
   onClose,
-  onCopy,
-  onStartEditing,
-  onBranch,
-  onRegenerate,
   canRedo,
   canSwitchVersion,
-  onDeleteVersion,
 }: MessageActionSheetProps) {
   const t = useT();
+  const { busy, actions } = useTranscript();
   const [selecting, setSelecting] = useState<Message | null>(null);
   const showReplyVersion = useChatStore((s) => s.showReplyVersion);
   const openedOn = useRef<string | null>(null);
-  const reading = useReadingAloud(mobileActionMessage?.id ?? '');
+  const reading = useReadingAloud(message?.id ?? '');
+  const messageId = message?.id;
 
   // A new long press starts on the actions, never on an old selection page.
   useEffect(() => {
-    if (!mobileSheet) return;
-    openedOn.current = mobileSheet.id;
+    if (!messageId) return;
+    openedOn.current = messageId;
     setSelecting(null);
-  }, [mobileSheet]);
+  }, [messageId]);
 
   // The long-pressed message opened the sheet: closing puts focus back on it,
   // so the reader is where they were. It is not a control, so it holds focus
@@ -83,11 +72,12 @@ export function MessageActionSheet({
     return card;
   };
 
-  if (!isMobile) return null;
-
-  const message = mobileActionMessage;
-  const isAssistant = mobileSheet?.role === 'assistant';
-  const isEditingThis = !!message && editingId === message.id;
+  /** Closes the sheet with the action, which is how every row but the versions' works. */
+  const andClose = (act: () => void) => () => {
+    act();
+    onClose();
+  };
+  const isAssistant = message?.role === 'assistant';
   // A canned greeting was never generated: nothing to edit, redo or branch from.
   const canned = !!message?.tutorWelcome;
   // Headed, like a chat's sheet, by what it acts on: the message's opening
@@ -105,98 +95,81 @@ export function MessageActionSheet({
   return (
     <>
       <BottomSheet
-        open={!!mobileSheet && !selecting}
+        open={!!message && !selecting}
         label={t(isAssistant ? 'message.sheet.replyActions' : 'message.sheet.messageActions')}
         title={title}
         onClose={onClose}
         returnFocus={backToMessage}
       >
-        <SheetItem
-          icon={<ClipboardIcon />}
-          onClick={async () => {
-            if (!mobileSheet) return;
-            await onCopy(mobileSheet.id);
-            onClose();
-          }}
-        >
-          {t('message.copy')}
-        </SheetItem>
-        {message?.content && (
-          <SheetItem icon={<CursorArrowRaysIcon />} onClick={() => setSelecting(message)}>
-            {t('message.selectText')}
-          </SheetItem>
-        )}
-        {isAssistant && message?.content.trim() && canReadAloud() && (
-          <SheetItem
-            icon={reading ? <StopIcon /> : <SpeakerWaveIcon />}
-            onClick={() => {
-              toggleReadAloud(message.id, message.content);
-              onClose();
-            }}
-          >
-            {t(reading ? 'message.stopReading' : 'message.readAloud')}
-          </SheetItem>
-        )}
-        {/* Editing a reply's text reruns nothing; editing a user message reruns its reply. */}
-        {message && !canned && (isAssistant || canRedo) && (
-          <SheetItem
-            icon={<PencilSquareIcon />}
-            disabled={isEditingThis}
-            onClick={() => {
-              onStartEditing(message.id);
-              onClose();
-            }}
-          >
-            {t(isEditingThis ? 'message.editing' : 'message.edit')}
-          </SheetItem>
-        )}
-        {isAssistant && mobileSheet && !canned && (
+        {message && (
           <>
-            {canRedo && (
+            <SheetItem
+              icon={<ClipboardIcon />}
+              onClick={andClose(() => void copyText(message.content))}
+            >
+              {t('message.copy')}
+            </SheetItem>
+            {message.content && (
+              <SheetItem icon={<CursorArrowRaysIcon />} onClick={() => setSelecting(message)}>
+                {t('message.selectText')}
+              </SheetItem>
+            )}
+            {isAssistant && message.content.trim() && canReadAloud() && (
+              <SheetItem
+                icon={reading ? <StopIcon /> : <SpeakerWaveIcon />}
+                onClick={andClose(() => toggleReadAloud(message.id, message.content))}
+              >
+                {t(reading ? 'message.stopReading' : 'message.readAloud')}
+              </SheetItem>
+            )}
+            {/* Editing a reply's text reruns nothing; editing a user message reruns its reply. */}
+            {!canned && (isAssistant || canRedo) && (
+              <SheetItem
+                icon={<PencilSquareIcon />}
+                disabled={isEditing}
+                onClick={andClose(() => actions.startEditing(message.id))}
+              >
+                {t(isEditing ? 'message.editing' : 'message.edit')}
+              </SheetItem>
+            )}
+            {isAssistant && !canned && canRedo && (
               <SheetItem
                 icon={<ArrowPathIcon />}
-                onClick={() => {
-                  onRegenerate(mobileSheet.id);
-                  onClose();
-                }}
+                onClick={andClose(() => actions.regenerate(message.id))}
               >
                 {t('message.tryAgain')}
               </SheetItem>
             )}
-            <SheetItem
-              icon={<ArrowUturnRightIcon />}
-              disabled={isStreaming}
-              onClick={() => {
-                onBranch(mobileSheet.id);
-                onClose();
-              }}
-            >
-              {t('message.branch')}
-            </SheetItem>
-            {versions > 1 && (
+            {isAssistant && !canned && (
+              <SheetItem
+                icon={<ArrowUturnRightIcon />}
+                disabled={busy}
+                onClick={andClose(() => actions.branch(message.id))}
+              >
+                {t('message.branch')}
+              </SheetItem>
+            )}
+            {!canned && versions > 1 && (
               <>
                 <SheetItem
                   icon={<ChevronLeftIcon />}
-                  disabled={isStreaming || shown === 0}
-                  onClick={() => void showReplyVersion(mobileSheet.id, shown - 1)}
+                  disabled={busy || shown === 0}
+                  onClick={() => void showReplyVersion(message.id, shown - 1)}
                 >
                   {t('versions.previous')}
                 </SheetItem>
                 <SheetItem
                   icon={<ChevronRightIcon />}
-                  disabled={isStreaming || shown === versions - 1}
-                  onClick={() => void showReplyVersion(mobileSheet.id, shown + 1)}
+                  disabled={busy || shown === versions - 1}
+                  onClick={() => void showReplyVersion(message.id, shown + 1)}
                 >
                   {t('versions.next')}
                 </SheetItem>
                 <SheetItem
                   icon={<TrashIcon />}
                   danger
-                  disabled={isStreaming}
-                  onClick={() => {
-                    onDeleteVersion(mobileSheet.id);
-                    onClose();
-                  }}
+                  disabled={busy}
+                  onClick={andClose(() => actions.askToDeleteVersion(message.id))}
                 >
                   {t('versions.deleteNumbered', { at: shown + 1, count: versions })}
                 </SheetItem>

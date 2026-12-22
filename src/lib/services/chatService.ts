@@ -8,7 +8,6 @@ import { resolveDefaultModelId, resolveDynamicModelId } from '@/lib/models';
 import type { UIState } from '@/lib/store/types';
 import { DEFAULT_BASE_SYSTEM } from '@/lib/settings/baseSystem';
 import { resolveNewChatSettings } from '@/lib/settings/resolve';
-import { decorateMessage } from '@/lib/messages/decorate';
 import { onlyShownVersion } from '@/lib/messages/versions';
 
 export const DEFAULT_CHAT_TITLE = 'New chat';
@@ -125,14 +124,12 @@ export class ChatService {
 
     // A reply goes as the version shown: the branch continues from that one.
     // `branchedFrom` marks it as a copy so usage totals don't double-count it.
-    const cloned = slice.map((m) =>
-      decorateMessage({
-        ...onlyShownVersion(m),
-        id: uuidv4(),
-        chatId: newChatId,
-        branchedFrom: m.branchedFrom ?? m.id,
-      }),
-    );
+    const cloned = slice.map((m) => ({
+      ...onlyShownVersion(m),
+      id: uuidv4(),
+      chatId: newChatId,
+      branchedFrom: m.branchedFrom ?? m.id,
+    }));
 
     await repository.saveChatWithMessages(newChat, cloned);
 

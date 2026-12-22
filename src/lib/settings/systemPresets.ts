@@ -1,26 +1,33 @@
-import {
-  addSystemPreset,
-  deleteSystemPreset,
-  getSystemPresets,
-  updateSystemPreset,
-  type SystemPreset,
-} from '@/lib/presets';
+// Module: settings/systemPresets
+// Responsibility: Instructions a person saved under a name, to use again.
 
-const sortPresetsByName = (list: SystemPreset[]): SystemPreset[] =>
-  list.slice().sort((a, b) => a.name.localeCompare(b.name));
+import { v4 as uuidv4 } from 'uuid';
+import { repository } from '@/lib/db';
 
-export async function loadSystemPresets(): Promise<SystemPreset[]> {
-  return sortPresetsByName(await getSystemPresets());
+export type SystemPreset = { id: string; name: string; system: string };
+
+const KEY = 'system-presets-v1';
+
+async function readPresets(): Promise<SystemPreset[]> {
+  const saved = await repository.readValue(KEY);
+  if (!Array.isArray(saved)) return [];
+  return saved.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string');
 }
+
+const changePresets = async (change: (presets: SystemPreset[]) => SystemPreset[]) =>
+  repository.writeValue(KEY, change(await readPresets()));
+
+export const loadSystemPresets = async (): Promise<SystemPreset[]> =>
+  (await readPresets()).sort((a, b) => a.name.localeCompare(b.name));
 
 export async function saveSystemPreset(name: string, system: string): Promise<SystemPreset> {
-  return addSystemPreset(name, system);
+  const preset: SystemPreset = { id: uuidv4(), name: name.trim() || 'Untitled', system };
+  await changePresets((presets) => [...presets, preset]);
+  return preset;
 }
 
-export async function renameSystemPreset(id: string, name: string): Promise<void> {
-  await updateSystemPreset(id, { name });
-}
+export const renameSystemPreset = (id: string, name: string): Promise<void> =>
+  changePresets((presets) => presets.map((p) => (p.id === id ? { ...p, name } : p)));
 
-export async function removeSystemPreset(id: string): Promise<void> {
-  await deleteSystemPreset(id);
-}
+export const removeSystemPreset = (id: string): Promise<void> =>
+  changePresets((presets) => presets.filter((p) => p.id !== id));

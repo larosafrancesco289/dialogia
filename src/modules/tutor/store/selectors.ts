@@ -2,7 +2,8 @@ import { chatAllowsMemory } from '@/lib/memory/notebook';
 import { isTutorRuntimeEnabled } from '@/lib/policy/runtime';
 import type { StoreState } from '@/lib/store/types';
 import type { Chat, Message } from '@/lib/types';
-import { effectiveEvents, type TutorEvent } from '@/modules/tutor/engine';
+import type { TutorEvent } from '@/modules/tutor/engine/events';
+import { effectiveEvents } from '@/modules/tutor/engine/log';
 
 /**
  * A tutor chat memory may show: memory lists it, and another tutor chat may

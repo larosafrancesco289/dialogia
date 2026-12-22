@@ -14,6 +14,13 @@ const messages: Translation<typeof en> = {
   'common.close': 'Chiudi',
   'common.dismiss': 'Chiudi',
 
+  // The page when the app itself fails
+  'crash.title': 'Qualcosa è andato storto',
+  'crash.body':
+    'Dialogia non è riuscita a mostrare questa pagina. Le tue chat sono salvate in questo browser e non è andato perso nulla.',
+  'crash.reload': 'Ricarica',
+  'crash.details': 'Dettagli per segnalare il problema',
+
   // Welcome and first run
   'welcome.headline.first': 'Ti diamo il benvenuto in {name}',
   'welcome.headline.learn': 'Che cosa vuoi {word}?',
@@ -369,6 +376,7 @@ const messages: Translation<typeof en> = {
   'sidebar.folders': 'Cartelle',
   'sidebar.search': 'Cerca nelle chat',
   'sidebar.noMatch': 'Nessuna chat corrisponde a “{query}”.',
+  'sidebar.searchMessages': 'Cerca “{query}” nei messaggi',
   'sidebar.today': 'Oggi',
   'sidebar.previous7': 'Ultimi 7 giorni',
   'sidebar.previous30': 'Ultimi 30 giorni',

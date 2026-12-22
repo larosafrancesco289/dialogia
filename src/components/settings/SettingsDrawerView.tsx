@@ -1,6 +1,6 @@
 import { motionTransition } from '@/lib/ui/motion';
 import { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import {
   TAB_LIST,
@@ -121,13 +121,13 @@ function SettingsPhoneView({
         onBack={onPage ? () => setPage('list') : undefined}
       >
         {onPage ? (
-          <motion.div key={`tab-${activeTab}`} className="settings-phone-page" {...pageMotion}>
-            <motion.div variants={staggerContainer} initial="hidden" animate="show">
+          <m.div key={`tab-${activeTab}`} className="settings-phone-page" {...pageMotion}>
+            <m.div variants={staggerContainer} initial="hidden" animate="show">
               {tabContent}
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : (
-          <motion.div key="list" className="settings-phone-page" {...pageMotion}>
+          <m.div key="list" className="settings-phone-page" {...pageMotion}>
             <div className="settings-phone-search">
               <SettingsSearch
                 value={searchQuery}
@@ -136,14 +136,14 @@ function SettingsPhoneView({
               />
             </div>
             {searching ? (
-              <motion.div variants={staggerContainer} initial="hidden" animate="show">
+              <m.div variants={staggerContainer} initial="hidden" animate="show">
                 {tabContent}
                 {!hasResults && (
                   <p className="settings-empty py-6">
                     {t('settings.noMatch', { query: searchQuery })}
                   </p>
                 )}
-              </motion.div>
+              </m.div>
             ) : (
               <nav className="settings-phone-list" aria-label={t('settings.pages')}>
                 {TAB_LIST.map((tab) => {
@@ -169,7 +169,7 @@ function SettingsPhoneView({
                 })}
               </nav>
             )}
-          </motion.div>
+          </m.div>
         )}
       </SettingsDrawerShell>
     </>
@@ -247,19 +247,14 @@ function SettingsWideView({
               className="px-5 pb-10 md:px-8"
             >
               {/* Staggered Content */}
-              <motion.div
-                key={activeTab}
-                variants={staggerContainer}
-                initial="hidden"
-                animate="show"
-              >
+              <m.div key={activeTab} variants={staggerContainer} initial="hidden" animate="show">
                 {tabContent}
                 {!hasResults && (
                   <p className="settings-empty py-6">
                     {t('settings.noMatch', { query: searchQuery })}
                   </p>
                 )}
-              </motion.div>
+              </m.div>
             </div>
           </div>
         </div>

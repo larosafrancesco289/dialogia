@@ -1,9 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { logger } from '@/lib/logger';
-
-type WindowWithIdleCallback = Window & {
-  requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
-};
+import { whenIdle } from '@/lib/ui/lazy';
 
 type MediumZoomFactory = typeof import('medium-zoom').default;
 type MediumZoomInstance = ReturnType<MediumZoomFactory>;
@@ -22,7 +19,6 @@ export function useImageZoom(
     let zoom: MediumZoomInstance | undefined;
     let cancelled = false;
     const run = async () => {
-      if (typeof window === 'undefined' || cancelled) return;
       try {
         const root = rootRef.current;
         if (!root) return;
@@ -37,14 +33,10 @@ export function useImageZoom(
         logger.error('Failed to initialize image zoom', error);
       }
     };
-    const idle = (window as WindowWithIdleCallback).requestIdleCallback;
-    if (typeof idle === 'function') {
-      idle(run, { timeout: 2000 });
-    } else {
-      setTimeout(run, 0);
-    }
+    const callOff = whenIdle(() => void run(), 2000);
     return () => {
       cancelled = true;
+      callOff();
       try {
         zoom?.detach?.();
       } catch (error) {

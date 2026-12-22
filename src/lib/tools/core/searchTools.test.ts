@@ -1,3 +1,4 @@
+import { findMessage } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from 'zustand/vanilla';
@@ -64,7 +65,7 @@ test('a search keeps what it found on the reply, earlier results first, so citat
     buildStoreInitializer() as unknown as StateCreator<StoreState>,
   );
   const reply = { id: 'reply-2', chatId: 'chat-2', role: 'assistant', content: '' } as Message;
-  store.setState({ messagesById: { [reply.id]: reply } });
+  store.setState({ messagesByChatId: { [reply.chatId]: [reply] } });
   const log = { success: () => undefined, error: () => undefined };
   const handler = getToolHandler('web_search');
   assert.ok(handler);
@@ -83,7 +84,7 @@ test('a search keeps what it found on the reply, earlier results first, so citat
       logger: { start: () => log },
     } as unknown as ToolExecutionContext,
   });
-  const kept = store.getState().messagesById[reply.id]?.searchSources;
+  const kept = findMessage(store.getState(), reply.id)?.searchSources;
   assert.deepEqual(
     kept?.map((source) => source.url),
     ['https://a.test', 'https://b.test'],
@@ -149,7 +150,7 @@ test('a second search is numbered where the reply lists its sources, for the mod
     buildStoreInitializer() as unknown as StateCreator<StoreState>,
   );
   const reply = { id: 'reply-4', chatId: 'chat-4', role: 'assistant', content: '' } as Message;
-  store.setState({ messagesById: { [reply.id]: reply } });
+  store.setState({ messagesByChatId: { [reply.chatId]: [reply] } });
   const log = { success: () => undefined, error: () => undefined };
   const handler = getToolHandler('web_search');
   assert.ok(handler);
@@ -172,7 +173,7 @@ test('a second search is numbered where the reply lists its sources, for the mod
     n: number;
     url: string;
   }>;
-  const kept = store.getState().messagesById[reply.id]?.searchSources ?? [];
+  const kept = findMessage(store.getState(), reply.id)?.searchSources ?? [];
   assert.equal(kept.length, 10);
   assert.deepEqual(
     told.map((r) => r.n),

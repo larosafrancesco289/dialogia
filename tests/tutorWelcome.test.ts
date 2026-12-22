@@ -1,7 +1,7 @@
+import { findMessage, getMessagesForChat } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LearningPlan, Message } from '@/lib/types';
-import { buildMessageIndex } from '@/lib/messages/indexing';
 import {
   buildPlanWelcomeMessage,
   prepareTutorWelcomeMessage,
@@ -33,14 +33,13 @@ test('prepareTutorWelcomeMessage replaces the first assistant before any user me
   const chat = tutorChat();
   const assistant = makeMessage({ id: 'a1', role: 'assistant', createdAt: 1 });
   const user = makeMessage({ id: 'u1', role: 'user', createdAt: 2, content: 'Hi' });
-  const { messagesById, messageIdsByChatId } = buildMessageIndex({
+  const messagesByChatId = {
     [chat.id]: [assistant, user],
-  });
+  };
   const { state, set, get } = createTestStoreState({
     chats: [chat],
     selectedChatId: chat.id,
-    messagesById,
-    messageIdsByChatId,
+    messagesByChatId,
     ui: { flags: { experimentalTutor: true } },
   });
 
@@ -51,10 +50,10 @@ test('prepareTutorWelcomeMessage replaces the first assistant before any user me
     repository: createRepositoryStub(),
   });
 
-  const ids = state.messageIdsByChatId[chat.id];
-  assert.equal(ids.length, 2);
-  const first = state.messagesById[ids[0]];
-  const second = state.messagesById[ids[1]];
+  const messages = getMessagesForChat(state, chat.id);
+  assert.equal(messages.length, 2);
+  const first = messages[0];
+  const second = messages[1];
   assert.equal(first.id, assistant.id);
   assert.equal(first.tutorWelcome, true);
   assert.equal(second.id, user.id);
@@ -64,14 +63,13 @@ test('prepareTutorWelcomeMessage inserts before the first user message when need
   const chat = tutorChat();
   const user = makeMessage({ id: 'u1', role: 'user', createdAt: 1, content: 'Hi' });
   const assistant = makeMessage({ id: 'a1', role: 'assistant', createdAt: 2 });
-  const { messagesById, messageIdsByChatId } = buildMessageIndex({
+  const messagesByChatId = {
     [chat.id]: [user, assistant],
-  });
+  };
   const { state, set, get } = createTestStoreState({
     chats: [chat],
     selectedChatId: chat.id,
-    messagesById,
-    messageIdsByChatId,
+    messagesByChatId,
     ui: { flags: { experimentalTutor: true } },
   });
 
@@ -82,10 +80,10 @@ test('prepareTutorWelcomeMessage inserts before the first user message when need
     repository: createRepositoryStub(),
   });
 
-  const ids = state.messageIdsByChatId[chat.id];
-  assert.equal(ids.length, 3);
-  const first = state.messagesById[ids[0]];
-  const second = state.messagesById[ids[1]];
+  const messages = getMessagesForChat(state, chat.id);
+  assert.equal(messages.length, 3);
+  const first = messages[0];
+  const second = messages[1];
   assert.equal(first.tutorWelcome, true);
   assert.equal(second.id, user.id);
 });
@@ -127,12 +125,11 @@ test('a written welcome is frozen: the plan moving on does not rewrite it', asyn
     tutorWelcome: true,
   });
   const user = makeMessage({ id: 'u1', role: 'user', createdAt: 2, content: 'Bayes, please' });
-  const { messagesById, messageIdsByChatId } = buildMessageIndex({ [chat.id]: [welcome, user] });
+  const messagesByChatId = { [chat.id]: [welcome, user] };
   const { state, set, get } = createTestStoreState({
     chats: [chat],
     selectedChatId: chat.id,
-    messagesById,
-    messageIdsByChatId,
+    messagesByChatId,
     ui: { flags: { experimentalTutor: true } },
   });
 
@@ -144,5 +141,5 @@ test('a written welcome is frozen: the plan moving on does not rewrite it', asyn
   });
 
   assert.equal(returned, 'Welcome! Share what you want to learn.');
-  assert.equal(state.messagesById.w1.content, 'Welcome! Share what you want to learn.');
+  assert.equal(findMessage(state, 'w1')!.content, 'Welcome! Share what you want to learn.');
 });

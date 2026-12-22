@@ -56,3 +56,20 @@ test('desktop keyboard shortcuts open quick search, toggle the sidebar, and open
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
 });
+
+test('the sidebar’s search goes on from titles to what was said', async ({ page }) => {
+  await connectMock(page);
+  await send(page, 'Tell me about lighthouses');
+  await expect(page.getByText(REPLY_END)).toBeVisible();
+
+  const sidebar = page.getByRole('complementary');
+  await sidebar.getByRole('textbox', { name: 'Search chats' }).fill('lighthouses');
+  await expect(sidebar.getByText('No chats match “lighthouses”.')).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Search messages for “lighthouses”' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
+  await expect(dialog.getByRole('combobox')).toHaveValue('lighthouses');
+  await dialog.getByRole('option', { name: /Tell me about lighthouses/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.is-jump-highlight')).toContainText('Tell me about lighthouses');
+});

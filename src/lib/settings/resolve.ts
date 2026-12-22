@@ -20,6 +20,7 @@ import { readNextOverrides } from '@/lib/ui/next';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { DEFAULT_BASE_SYSTEM } from '@/lib/settings/baseSystem';
 import { isTutorRuntimeEnabled } from '@/lib/policy/runtime';
+import { applyModuleSettingsDefaults } from '@/lib/settings/moduleDefaults';
 import { normalizeChatSettings } from '@/lib/settings/normalize';
 import { DEFAULT_REASONING_EFFORT } from '@/lib/settings/generation';
 
@@ -99,12 +100,11 @@ export function resolveNewChatSettings(opts: {
     },
   };
 
-  return normalizeChatSettings(settings, {
+  const { nextSettings } = applyModuleSettingsDefaults({ chat: { settings }, ui, phase: 'write' });
+  return normalizeChatSettings(nextSettings, {
     fallbackModelId,
     fallbackSystem,
     fallbackTutorModelId: DEFAULT_TUTOR_MODEL_ID,
-    ui,
-    applyModuleDefaults: true,
   });
 }
 

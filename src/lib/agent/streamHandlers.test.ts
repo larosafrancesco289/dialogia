@@ -16,8 +16,7 @@ function harness(extra: Record<string, unknown> = {}) {
     createdAt: 1,
   } as Message;
   let state: Record<string, unknown> = {
-    messagesById: { a1: assistant },
-    messageIdsByChatId: { c1: ['a1'] },
+    messagesByChatId: { c1: [assistant] },
     ui: {},
     chats: [{ id: 'c1', settings: {} }],
     setNotice: (notice?: string) => notices.push(notice),
@@ -41,7 +40,7 @@ function harness(extra: Record<string, unknown> = {}) {
     },
     { startedAt: 0 },
   );
-  const stored = () => (state.messagesById as Record<string, Message>).a1;
+  const stored = () => (state.messagesByChatId as Record<string, Message[]>).c1[0];
   return { callbacks, persisted, stored, notices };
 }
 

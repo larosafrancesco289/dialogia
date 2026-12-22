@@ -1,4 +1,5 @@
 import type { Transition } from 'framer-motion';
+import { untilLoaded } from '@/lib/ui/lazy';
 
 export const motionEase = {
   outQuart: [0.25, 1, 0.5, 1],
@@ -17,3 +18,13 @@ export const motionTransition = {
    *  spring, so it carries the gesture's velocity without overshooting. */
   follow: { type: 'spring', stiffness: 520, damping: 42, mass: 0.55 },
 } satisfies Record<string, Transition>;
+
+let features: Promise<typeof import('@/lib/ui/motionFeatures')> | undefined;
+
+/**
+ * What makes `m` components move: springs, exits, dragging. Two thirds of the library, and
+ * nothing on the first screen waits for it, so it comes just after. Asked for until it
+ * comes, since a surface that slides in stays where it starts without it.
+ */
+export const loadMotionFeatures = () =>
+  (features ??= untilLoaded(() => import('@/lib/ui/motionFeatures')));

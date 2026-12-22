@@ -9,7 +9,6 @@ import type { StateCreator } from 'zustand';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { repository } from '@/lib/db';
 import { createModelIndex } from '@/lib/models';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { executeModelTurn } from '@/lib/services/turns/executor';
 import { spawnTurnMessages } from '@/lib/services/turns/spawn';
 import { buildStoreInitializer } from '@/lib/store/createStore';
@@ -82,7 +81,7 @@ function setup() {
       get,
       models: [model],
       modelIndex: get().modelIndex,
-      persistMessage: createMessagePersister(repository),
+      persistMessage: repository.saveMessage,
     },
     modelContexts: new Map([
       [

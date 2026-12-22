@@ -23,6 +23,9 @@ jobs:
 
       - run: bun run build
 
+      # A first visit stays small: fails when something new loads at startup.
+      - run: bun run budget
+
   e2e:
     runs-on: ubuntu-latest
     steps:

@@ -3,6 +3,7 @@
 
 import type { Evidence, LearningPlan, LearningPlanNode, TopicMastery } from '@/lib/types';
 import type { TutorEvent, TutorEventOf } from '@/modules/tutor/engine/events';
+import { effectiveEvents } from '@/modules/tutor/engine/log';
 import { deriveAwaiting, derivePhase } from '@/modules/tutor/engine/phase';
 import {
   MASTERY_PRIOR,
@@ -18,25 +19,6 @@ export function fold(events: readonly TutorEvent[]): TutorState {
   // Retracted events drop out, but their positions stay spent.
   const lastSeq = events.reduce((max, event) => Math.max(max, event.seq), state.lastSeq);
   return lastSeq === state.lastSeq ? state : { ...state, lastSeq };
-}
-
-/**
- * The log in seq order without what a later `reply_retracted` took back:
- * every event before it that carries the retracted reply's message id. A
- * regenerated reply keeps its id, so events after the retraction count again.
- */
-export function effectiveEvents(events: readonly TutorEvent[]): TutorEvent[] {
-  const sorted = [...events].sort((a, b) => a.seq - b.seq);
-  const retractedAt = new Map<string, number>();
-  for (const event of sorted) {
-    if (event.type === 'reply_retracted') retractedAt.set(event.replyId, event.seq);
-  }
-  if (!retractedAt.size) return sorted;
-  return sorted.filter((event) => {
-    if (!event.messageId) return true;
-    const at = retractedAt.get(event.messageId);
-    return at == null || event.seq > at;
-  });
 }
 
 /**

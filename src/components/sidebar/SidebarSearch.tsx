@@ -4,12 +4,20 @@ import { useT } from '@/lib/i18n';
 type SidebarSearchProps = {
   value: string;
   onChange: (value: string) => void;
+  /** Enter: look further than the titles shown. */
+  onSubmit: () => void;
   collapsed?: boolean;
   /** An action beside the field (the sheet's new-folder button). */
   action?: ReactNode;
 };
 
-export function SidebarSearch({ value, onChange, collapsed, action }: SidebarSearchProps) {
+export function SidebarSearch({
+  value,
+  onChange,
+  onSubmit,
+  collapsed,
+  action,
+}: SidebarSearchProps) {
   const t = useT();
   if (collapsed) return null;
   return (
@@ -24,6 +32,9 @@ export function SidebarSearch({ value, onChange, collapsed, action }: SidebarSea
           if (event.key === 'Escape' && value) {
             event.preventDefault();
             onChange('');
+          } else if (event.key === 'Enter' && value.trim() && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            onSubmit();
           }
         }}
       />

@@ -200,6 +200,10 @@
     align-items: center;
     justify-content: center;
     color: var(--color-fg-muted);
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+  .collapsible-section-icon.is-open {
+    transform: rotate(180deg);
   }
 
   .collapsible-section-content {

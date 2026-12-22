@@ -1,12 +1,16 @@
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearOpenRouterCachesForTest, openrouterTransport } from '@/lib/openrouter';
-import { anthropicTransport } from '@/lib/anthropic';
+import { clearOpenRouterCachesForTest } from '@/lib/openrouter/models';
+import { getModelCatalog } from '@/lib/transport/catalogs';
+import { getChatTransport } from '@/lib/transport/registry';
 import { ApiError, API_ERROR_CODES, isApiError, throwForStatus } from '@/lib/api/errors';
 import type { TransportChatParams } from '@/lib/transport/types';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { mockFetch } from './helpers/mockFetch';
+
+const openrouterTransport = { ...getModelCatalog('openrouter'), ...getChatTransport('openrouter') };
+const anthropicTransport = { ...getModelCatalog('anthropic'), ...getChatTransport('anthropic') };
 
 const encoder = new TextEncoder();
 async function withMockFetch(mock: typeof fetch, fn: () => Promise<void>) {

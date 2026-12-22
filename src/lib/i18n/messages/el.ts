@@ -14,6 +14,13 @@ const messages: Translation<typeof en> = {
   'common.close': 'Κλείσιμο',
   'common.dismiss': 'Κλείσιμο',
 
+  // The page when the app itself fails
+  'crash.title': 'Κάτι πήγε στραβά',
+  'crash.body':
+    'Το Dialogia δεν μπόρεσε να εμφανίσει αυτή τη σελίδα. Οι συζητήσεις σου είναι αποθηκευμένες σε αυτόν τον browser και δεν χάθηκε τίποτα.',
+  'crash.reload': 'Επαναφόρτωση',
+  'crash.details': 'Λεπτομέρειες για αναφορά προβλήματος',
+
   // Welcome and first run
   'welcome.headline.first': 'Καλώς ήρθες στο {name}',
   'welcome.headline.learn': 'Τι θα {word};',
@@ -369,6 +376,7 @@ const messages: Translation<typeof en> = {
   'sidebar.folders': 'Φάκελοι',
   'sidebar.search': 'Αναζήτηση συζητήσεων',
   'sidebar.noMatch': 'Καμία συζήτηση δεν ταιριάζει με «{query}».',
+  'sidebar.searchMessages': 'Αναζήτηση «{query}» στα μηνύματα',
   'sidebar.today': 'Σήμερα',
   'sidebar.previous7': 'Τελευταίες 7 ημέρες',
   'sidebar.previous30': 'Τελευταίες 30 ημέρες',

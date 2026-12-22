@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMessageStreamCallbacks } from '@/lib/agent/streamHandlers';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, findMessage } from '@/lib/messages/transcripts';
 import { createTestStoreState } from './helpers/createTestStoreState';
 
 function mimeOf(dataUrl: string): string | undefined {
@@ -14,7 +14,7 @@ function mimeOf(dataUrl: string): string | undefined {
     { startedAt: 0 },
   );
   callbacks.onImage?.(dataUrl);
-  return state.messagesById[assistant.id]?.attachments?.[0]?.mime;
+  return findMessage(state, assistant.id)?.attachments?.[0]?.mime;
 }
 
 test('a generated image takes its MIME type from the data URL', () => {

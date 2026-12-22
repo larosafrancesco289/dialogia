@@ -1,177 +1,107 @@
-import { memo, useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef } from 'react';
+import { AssistantMessage } from '@/components/message/AssistantMessage';
+import { UserMessage } from '@/components/message/UserMessage';
+import { useTranscript } from '@/components/message/transcript';
 import { useLongPressSheet } from '@/lib/hooks/useLongPressSheet';
-import { useMessageCardController } from '@/components/message/useMessageCardController';
-import { MessageCardView, type MessageCardViewData } from '@/components/message/MessageCardView';
+import { useT } from '@/lib/i18n';
+import type { Message } from '@/lib/types';
+import { cn } from '@/lib/ui/cn';
+import styles from './MessageCard.module.css';
 
+/** What sets one message apart from its neighbours; what they share is the transcript's. */
 export type MessageCardProps = {
-  chatId: string;
-  messageId: string;
-  isMobile: boolean;
-  isActive: boolean;
-  showInlineActions: boolean;
+  message: Message;
+  isLast: boolean;
+  /** This reply is being written, here or in another tab. */
+  isWriting: boolean;
   isEditing: boolean;
-  setEditingId: (id: string | null) => void;
-  saveEdit: (messageId: string, content: string) => void;
-  startEditingMessage: (messageId: string) => void;
-  onEditPreviousUserMessage: (assistantMessageId: string) => void;
-  copyMessage: (messageId: string) => Promise<void> | void;
-  copiedId: string | null;
-  setLightbox: (
-    value: {
-      images: { src: string; name?: string }[];
-      index: number;
-    } | null,
-  ) => void;
-  waitingForFirstToken: boolean;
-  lastMessageId?: string;
+  /** Its actions sheet is up (a phone's long press). */
+  isActive: boolean;
   /** Added while the chat was open, so it moves into place; history does not. */
   arrives: boolean;
-  showReasoningByDefault: boolean;
-  isStreaming: boolean;
-  isChatStreaming: boolean;
-  onOpenMobileSheet: (value: { id: string; role: 'assistant' | 'user' }) => void;
-  onBranch: (messageId: string) => void;
-  onRegenerate: (messageId: string, modelId?: string) => void;
+  showActions: boolean;
   /** Whether this reply can be regenerated, or this message edited and rerun. */
   canRedo: boolean;
   /** Whether this reply's versions can be switched and deleted. */
   canSwitchVersion: boolean;
-  onDeleteVersion: (messageId: string) => void;
 };
 
-function MessageCardComponent({
-  chatId,
-  messageId,
-  isMobile,
-  isActive,
-  showInlineActions,
-  isEditing,
-  setEditingId,
-  saveEdit,
-  startEditingMessage,
-  onEditPreviousUserMessage,
-  copyMessage,
-  copiedId,
-  setLightbox,
-  waitingForFirstToken,
-  lastMessageId,
-  arrives,
-  showReasoningByDefault,
-  isStreaming,
-  isChatStreaming,
-  onOpenMobileSheet,
-  onBranch,
-  onRegenerate,
-  canRedo,
-  canSwitchVersion,
-  onDeleteVersion,
-}: MessageCardProps) {
-  const viewModel = useMessageCardController({ chatId, messageId });
-  const { message } = viewModel;
-  const [draft, setDraft] = useState('');
-  const prevEditingRef = useRef(isEditing);
-  const [reasoningOverride, setReasoningOverride] = useState<boolean | null>(null);
-  const reasoningExpanded = reasoningOverride ?? showReasoningByDefault;
-  const [sourcesExpanded, setSourcesExpanded] = useState(false);
-  const [debugExpanded, setDebugExpanded] = useState(false);
-
-  // Before paint, so the editor never opens empty for a frame and then grows.
-  useLayoutEffect(() => {
-    const wasEditing = prevEditingRef.current;
-    prevEditingRef.current = isEditing;
-    if (isEditing && !wasEditing) {
-      setDraft(message?.content || '');
-    } else if (!isEditing && wasEditing) {
-      setDraft('');
-      // The field or button that had focus went with the editor: give it to
-      // this message's Edit button rather than leaving it on the page.
-      const active = document.activeElement;
-      if (!active || active === document.body) {
-        document
-          .querySelector(`[data-mid="${CSS.escape(messageId)}"]`)
-          ?.querySelector<HTMLElement>('button[data-action="edit"]')
-          ?.focus({ preventScroll: true });
-      }
-    }
-  }, [isEditing, message?.content, messageId]);
-
-  const handleCopy = useCallback(() => copyMessage(messageId), [copyMessage, messageId]);
-  const handleStartEdit = useCallback(
-    () => startEditingMessage(messageId),
-    [messageId, startEditingMessage],
+/** An action taken in the interface, kept as a quiet line: nothing to copy, edit or redo. */
+function LedgerLine({ message, arrives }: Pick<MessageCardProps, 'message' | 'arrives'>) {
+  const t = useT();
+  return (
+    <div
+      className={cn(styles.messageCard, styles.ledger, arrives && 'motion-fade')}
+      data-mid={message.id}
+    >
+      <p className={styles.ledgerLine}>
+        <span className="sr-only">{t('message.youSaid')} </span>
+        {message.content}
+      </p>
+    </div>
   );
-  const handleEditPrevious = useCallback(
-    () => onEditPreviousUserMessage(messageId),
-    [messageId, onEditPreviousUserMessage],
-  );
-  const handleSaveEdit = useCallback(
-    () => saveEdit(messageId, draft),
-    [messageId, saveEdit, draft],
-  );
-  const handleBranch = useCallback(() => onBranch(messageId), [messageId, onBranch]);
-  const handleRegenerate = useCallback(
-    (modelId?: string) => onRegenerate(messageId, modelId),
-    [messageId, onRegenerate],
-  );
-
-  const longPress = useLongPressSheet({
-    // A ledger line has no actions to offer.
-    enabled: isMobile && !!message && !message.ledger,
-    onLongPress: () => {
-      if (message) {
-        onOpenMobileSheet({ id: message.id, role: message.role as 'assistant' | 'user' });
-      }
-    },
-  });
-
-  const cardViewModel: MessageCardViewData = {
-    ...viewModel,
-    chatId,
-    messageId,
-    isMobile,
-    isActive,
-    showInlineActions,
-    isEditing,
-    draft,
-    setDraft,
-    setEditingId,
-    onSaveEdit: handleSaveEdit,
-    onStartEdit: handleStartEdit,
-    onEditPrevious: handleEditPrevious,
-    onCopy: handleCopy,
-    copiedId,
-    setLightbox,
-    waitingForFirstToken,
-    lastMessageId,
-    arrives,
-    isStreaming,
-    isChatStreaming,
-    panels: {
-      sources: {
-        expanded: sourcesExpanded,
-        onToggle: () => setSourcesExpanded((prev) => !prev),
-      },
-      debug: {
-        expanded: debugExpanded,
-        onToggle: () => setDebugExpanded((prev) => !prev),
-      },
-      reasoning: {
-        expanded: reasoningExpanded,
-        onToggle: () => setReasoningOverride((prev) => !(prev ?? showReasoningByDefault)),
-      },
-    },
-    onBranch: handleBranch,
-    onChooseRegenerateModel: handleRegenerate,
-    canRedo,
-    canSwitchVersion,
-    onDeleteVersion,
-    onPointerDown: longPress.onPointerDown,
-    onPointerMove: longPress.onPointerMove,
-    onPointerUp: longPress.onPointerUp,
-    onPointerCancel: longPress.onPointerCancel,
-  };
-
-  return <MessageCardView viewModel={cardViewModel} />;
 }
 
-export const MessageCard = memo(MessageCardComponent);
+/**
+ * The field or button that had focus goes with the editor: this message's Edit
+ * button takes it, rather than leaving it on the page.
+ */
+function useFocusAfterEditing(isEditing: boolean) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const wasEditing = useRef(isEditing);
+  useEffect(() => {
+    const closed = wasEditing.current && !isEditing;
+    wasEditing.current = isEditing;
+    if (!closed || (document.activeElement && document.activeElement !== document.body)) return;
+    cardRef.current
+      ?.querySelector<HTMLElement>('button[data-action="edit"]')
+      ?.focus({ preventScroll: true });
+  }, [isEditing]);
+  return cardRef;
+}
+
+function SpokenMessage(props: MessageCardProps) {
+  const { message, isActive, isEditing, arrives } = props;
+  const t = useT();
+  const { isMobile, actions } = useTranscript();
+  const cardRef = useFocusAfterEditing(isEditing);
+  const longPress = useLongPressSheet({
+    enabled: isMobile,
+    onLongPress: () => actions.openSheet(message.id),
+  });
+  const isReply = message.role === 'assistant';
+
+  return (
+    <div
+      ref={cardRef}
+      className={cn(
+        'group',
+        styles.messageCard,
+        isReply ? styles.assistant : styles.user,
+        // Your own words rise into place; a reply, already announced by the
+        // waiting mark, fades up. History opens still.
+        arrives && (isReply ? 'motion-fade' : 'motion-rise'),
+        isActive && styles.active,
+      )}
+      data-mid={message.id}
+      // An article, so a screen reader can step from message to message; a
+      // label on a plain div is read by none.
+      role="article"
+      aria-label={t(isReply ? 'message.sheet.reply' : 'message.sheet.yours')}
+      onPointerDown={longPress.onPointerDown}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerUp}
+      onPointerCancel={longPress.onPointerCancel}
+    >
+      {isReply ? <AssistantMessage {...props} /> : <UserMessage {...props} />}
+    </div>
+  );
+}
+
+export const MessageCard = memo(function MessageCard(props: MessageCardProps) {
+  return props.message.role === 'user' && props.message.ledger ? (
+    <LedgerLine message={props.message} arrives={props.arrives} />
+  ) : (
+    <SpokenMessage {...props} />
+  );
+});

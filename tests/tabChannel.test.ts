@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { announceWrites } from '@/lib/db/announce';
-import { createMemoryDb } from '@/lib/db/memory';
+import { freshDb } from './helpers/freshDb';
 import { createRepository } from '@/lib/db/repository';
 import { createTabChannel, parseAnnouncement, type TabAnnouncement } from '@/lib/sync/tabChannel';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
@@ -53,7 +53,7 @@ test('what another build sends is checked, and anything unknown is dropped', () 
 
 test('every repository write is announced after it lands, with ids and never content', async () => {
   const posted: TabAnnouncement[] = [];
-  const repository = announceWrites(createRepository(createMemoryDb()), (a) => posted.push(a));
+  const repository = announceWrites(createRepository(freshDb()), (a) => posted.push(a));
   const user = createUserMessage({ chatId: 'c1', content: 'secret words', createdAt: 1 });
   const reply = createAssistantMessage({ chatId: 'c1', content: 'more words', createdAt: 2 });
   const folder: Folder = { id: 'f1', name: 'F', createdAt: 1, updatedAt: 1, isExpanded: true };
@@ -93,7 +93,7 @@ test('every repository write is announced after it lands, with ids and never con
 
 test('a write that fails announces nothing', async () => {
   const posted: TabAnnouncement[] = [];
-  const inner = createRepository(createMemoryDb());
+  const inner = createRepository(freshDb());
   inner.saveChat = async () => {
     throw new Error('disk full');
   };
@@ -104,7 +104,7 @@ test('a write that fails announces nothing', async () => {
 
 test('tutor log writes announce the chat whose log changed', async () => {
   const posted: TabAnnouncement[] = [];
-  const repository = announceWrites(createRepository(createMemoryDb()), (a) => posted.push(a));
+  const repository = announceWrites(createRepository(freshDb()), (a) => posted.push(a));
   const event = { id: 'e1', chatId: 'c1', seq: 1, at: 1, by: 'tutor', type: 'x' } as never;
   await repository.appendTutorEvents([event]);
   assert.equal(await repository.seedTutorEvents('c1', [event]), false, 'log already had events');

@@ -1,11 +1,12 @@
 // Module: services/bootstrap
 // Responsibility: Hydrate store from persisted repository data and schedule background refreshes.
 
-import { loadRepositorySnapshot } from '@/lib/db';
+import { repository } from '@/lib/db';
 import { loadKeys } from '@/lib/keys/store';
 import type { StoreGetter, StoreSetter } from '@/lib/store/types';
-import { hydrateRepositorySnapshot } from '@/lib/services/hydrate';
 import { ENABLED_MODULES } from '@/lib/modules';
+import { whenIdle } from '@/lib/ui/lazy';
+import { compareByRecency } from '@/lib/ui/sidebar/folderTree';
 import { refreshZdrListsIfNeeded } from '@/lib/policy/zdr/cache';
 import { hasKey } from '@/lib/keys/store';
 import { OPENROUTER_KEY_REF } from '@/lib/transport/endpoints';
@@ -21,38 +22,33 @@ function scheduleZdrRefresh(set: StoreSetter, get: StoreGetter) {
   }, ZDR_CACHE_TTL_MS);
 }
 
-type WindowWithIdle = Window & {
-  requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
-};
+/** Reading ahead waits for the page to be idle, but not for ever. */
+const IDLE_TIMEOUT_MS = 5000;
 
-function scheduleIdle(fn: () => void) {
-  const idle = (window as WindowWithIdle).requestIdleCallback;
-  if (typeof idle === 'function') idle(fn, { timeout: 5000 });
-  else window.setTimeout(fn, 400);
-}
+/** How many chats the person is likely to open next are read ahead. */
+const PREFETCHED_CHATS = 12;
 
 /**
- * Warm the remaining chats' messages one at a time during browser idle so
- * chat switches are instant without paying for the whole history at startup.
+ * Reads the latest chats' messages while the browser is idle, so opening one is
+ * instant. Only the latest: an older one opens from disk in a few milliseconds,
+ * and a long history with its pictures does not belong in memory all day.
  */
-function prefetchRemainingChatMessages(get: StoreGetter) {
+function prefetchLatestChats(get: StoreGetter) {
   if (typeof window === 'undefined') return;
-  const queue = get()
-    .chats.map((chat) => chat.id)
-    .filter((chatId) => !get().loadedMessageChatIds[chatId]);
-  if (!queue.length) return;
-
-  const runNext = () => {
+  const queue = [...get().chats]
+    .sort(compareByRecency)
+    .map((chat) => chat.id)
+    .filter((chatId) => !get().loadedMessageChatIds[chatId])
+    .slice(0, PREFETCHED_CHATS);
+  const readNext = () => {
     const next = queue.shift();
     if (!next) return;
-    get()
+    void get()
       .ensureChatMessagesLoaded(next)
       .catch(() => undefined)
-      .finally(() => {
-        if (queue.length) scheduleIdle(runNext);
-      });
+      .then(() => whenIdle(readNext, IDLE_TIMEOUT_MS));
   };
-  scheduleIdle(runNext);
+  whenIdle(readNext, IDLE_TIMEOUT_MS);
 }
 
 let inflightBootstrap: Promise<void> | null = null;
@@ -74,26 +70,20 @@ async function runBootstrap(set: StoreSetter, get: StoreGetter): Promise<void> {
   // Keys gate every provider call, so they are warmed before anything can
   // conclude that nothing is configured.
   await loadKeys();
-  const snapshot = await loadRepositorySnapshot(get().selectedChatId);
-  const hydrated = hydrateRepositorySnapshot(snapshot);
+  const { chats, folders, messages, chatIdsWithMessages, selectedChatId } =
+    await repository.loadRepositorySnapshot(get().selectedChatId);
 
-  const nonEmptyChatIds: Record<string, true> = {};
-  for (const chatId of snapshot.chatIdsWithMessages) nonEmptyChatIds[chatId] = true;
-
-  const loadedMessageChatIds: Record<string, true> = {};
-  for (const chatId of Object.keys(snapshot.messages)) loadedMessageChatIds[chatId] = true;
-  // Chats with no persisted messages have nothing to load.
-  for (const chat of hydrated.chats) {
-    if (!nonEmptyChatIds[chat.id]) loadedMessageChatIds[chat.id] = true;
-  }
+  const marked = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, true as const]));
+  const nonEmptyChatIds = marked(chatIdsWithMessages);
+  // A chat with nothing saved has nothing to load.
+  const emptyChatIds = chats.map((chat) => chat.id).filter((id) => !nonEmptyChatIds[id]);
 
   set(() => ({
-    chats: hydrated.chats,
-    folders: hydrated.folders,
-    messagesById: hydrated.messagesById,
-    messageIdsByChatId: hydrated.messageIdsByChatId,
-    selectedChatId: hydrated.selectedChatId,
-    loadedMessageChatIds,
+    chats,
+    folders,
+    messagesByChatId: messages,
+    selectedChatId,
+    loadedMessageChatIds: marked([...Object.keys(messages), ...emptyChatIds]),
     nonEmptyChatIds,
     hydrated: true,
   }));
@@ -112,7 +102,7 @@ async function runBootstrap(set: StoreSetter, get: StoreGetter): Promise<void> {
     }
   }
 
-  prefetchRemainingChatMessages(get);
+  prefetchLatestChats(get);
 
   // OpenRouter's zero-data-retention lists (half a megabyte) describe its
   // providers alone: someone without an OpenRouter key, on a local server

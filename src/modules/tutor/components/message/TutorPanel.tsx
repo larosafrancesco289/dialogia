@@ -1,4 +1,4 @@
-import { motion, MotionConfig, useReducedMotion } from 'framer-motion';
+import { m, MotionConfig, useReducedMotion } from 'framer-motion';
 import { AcademicCapIcon } from '@heroicons/react/24/outline';
 import { cardVariants } from '@/modules/tutor/components/message/shared';
 import { QuestionnaireCard } from '@/modules/tutor/components/message/QuestionnaireCard';
@@ -40,7 +40,7 @@ export function TutorPanel(props: {
   return (
     <MotionConfig reducedMotion={shouldAnimate ? 'never' : 'always'}>
       <div className="px-4">
-        <motion.div
+        <m.div
           initial={shouldAnimate ? 'hidden' : false}
           animate={shouldAnimate ? 'visible' : false}
           variants={cardVariants}
@@ -62,7 +62,7 @@ export function TutorPanel(props: {
               <QuizCard chatId={chatId} messageId={messageId} quiz={quiz} />
             )}
           </div>
-        </motion.div>
+        </m.div>
       </div>
     </MotionConfig>
   );

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { submitComposer } from '@/lib/hooks/useComposerShortcuts';
+import { submitComposer } from '@/lib/composer/submit';
 import { createModelIndex } from '@/lib/models';
 import { canSendWithModel } from '@/lib/services/auth';
 import { resetEndpointRegistryForTest } from '@/lib/transport/endpointRegistry';

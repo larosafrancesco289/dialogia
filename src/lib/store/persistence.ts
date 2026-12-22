@@ -12,27 +12,33 @@ import { chatPersistFragment } from '@/lib/store/chatSlice';
 import { endpointPersistFragment } from '@/lib/store/endpointSlice';
 import { modelPersistFragment } from '@/lib/store/modelSlice';
 import { uiPersistFragment } from '@/lib/store/uiSlice';
-import { ENABLED_MODULES } from '@/lib/modules';
 
-function persistFragments(): PersistFragment[] {
-  const fragments = [
-    chatPersistFragment,
-    endpointPersistFragment,
-    modelPersistFragment,
-    uiPersistFragment,
-  ];
-  for (const appModule of ENABLED_MODULES) {
-    if (appModule.persistFragment) fragments.push(appModule.persistFragment);
-  }
-  return fragments;
-}
+const FRAGMENTS: PersistFragment[] = [
+  chatPersistFragment,
+  endpointPersistFragment,
+  modelPersistFragment,
+  uiPersistFragment,
+];
 
-export function buildPersistedState(state: StoreState): PersistedStoreState {
-  let persisted: Record<string, unknown> = {};
-  for (const fragment of persistFragments()) {
-    persisted = { ...persisted, ...fragment.partialize(state) };
-  }
-  return persisted as PersistedStoreState;
+export const buildPersistedState = (state: StoreState): PersistedStoreState =>
+  Object.assign({}, ...FRAGMENTS.map((fragment) => fragment.partialize(state)));
+
+/**
+ * `buildPersistedState` for a caller that asks on every update: the same object comes
+ * back until a persisted key changes. A fragment reads only the keys it persists, so
+ * those keys alone decide.
+ */
+export function createPersistedStateReader(): (state: StoreState) => PersistedStoreState {
+  let read: StoreState | undefined;
+  let built: PersistedStoreState | undefined;
+  return (state) => {
+    const same =
+      built &&
+      (Object.keys(built) as (keyof StoreState)[]).every((key) => state[key] === read?.[key]);
+    if (!built || !same) built = buildPersistedState(state);
+    read = state;
+    return built;
+  };
 }
 
 export function mergePersistedState<T extends StoreDataState>(
@@ -51,7 +57,7 @@ export function mergePersistedState<T extends StoreDataState>(
   // see the untouched current state — the spread above has already replaced
   // its key with the partial persisted value.
   let next = { ...currentState, ...known } as T;
-  for (const fragment of persistFragments()) {
+  for (const fragment of FRAGMENTS) {
     if (!fragment.merge) continue;
     next = { ...next, ...fragment.merge(currentState as unknown as StoreState, raw) };
   }

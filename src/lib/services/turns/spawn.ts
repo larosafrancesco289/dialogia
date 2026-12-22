@@ -6,8 +6,7 @@ import type { Repository } from '@/lib/db/repository';
 import type { PersistedAttachment, Message } from '@/lib/types';
 import type { StoreGetter, StoreSetter } from '@/lib/agent/types';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { persistMessages } from '@/lib/services/messagePersistence';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat } from '@/lib/messages/transcripts';
 import { adjustActiveTurnCount } from '@/lib/ui/streaming';
 import { notify } from '@/lib/store/notify';
 import { NOTICE_SAVE_FAILED } from '@/lib/store/notices';
@@ -99,7 +98,7 @@ export const spawnTurnMessages = async ({
   // On disk a reply starts out as one the page closed on: a reload before its
   // first checkpoint still says what happened. Its ending clears the mark.
   try {
-    await persistMessages(repository, [
+    await repository.saveMessages([
       userMessage,
       ...assistantPlaceholders.map((msg) => ({ ...msg, cutOff: 'interrupted' as const })),
     ]);

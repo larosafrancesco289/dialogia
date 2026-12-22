@@ -1,3 +1,4 @@
+import { findMessage, updateMessage } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { composeTurn } from '@/lib/agent/compose';
@@ -491,8 +492,7 @@ test('the tools write to memory, keep each change on the reply, and undo it', as
   await store.getState().loadMemory();
   const reply = { id: 'reply-1', chatId: 'chat-1', role: 'assistant', content: '' } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-1': [reply.id] },
+    messagesByChatId: { 'chat-1': [reply] },
   });
   const context = {
     chatId: 'chat-1',
@@ -511,7 +511,7 @@ test('the tools write to memory, keep each change on the reply, and undo it', as
 
   const saved = await call('memory_save', { folder: 'About you', note: 'Plays the cello' });
   assert.equal(saved.result?.ok, true);
-  const [write] = store.getState().messagesById[reply.id].memoryWrites!;
+  const [write] = findMessage(store.getState(), reply.id)!.memoryWrites!;
   assert.equal(write.action, 'added');
   assert.equal(write.text, 'Plays the cello');
 
@@ -533,7 +533,7 @@ test('the tools write to memory, keep each change on the reply, and undo it', as
   assert.equal(bad.result?.ok, false);
 
   await store.getState().undoMemoryWrite(reply.id, 0);
-  assert.equal(store.getState().messagesById[reply.id].memoryWrites![0].undone, true);
+  assert.equal(findMessage(store.getState(), reply.id)!.memoryWrites![0].undone, true);
   const stored = await repository.loadMemory();
   assert.deepEqual(
     forgottenNotes(stored.notes).map((n) => n.text),
@@ -547,8 +547,7 @@ test('a note saved again word for word is not copied: the model hears where it a
   await store.getState().loadMemory();
   const reply = { id: 'reply-1', chatId: 'chat-1', role: 'assistant', content: '' } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-1': [reply.id] },
+    messagesByChatId: { 'chat-1': [reply] },
   });
   const context = {
     chatId: 'chat-1',
@@ -574,7 +573,7 @@ test('a note saved again word for word is not copied: the model hears where it a
   assert.equal(again.result?.ok, true);
   assert.equal(again.result?.action, 'already saved');
   assert.equal(again.result?.folder, 'About you');
-  assert.equal(store.getState().messagesById[reply.id].memoryWrites?.length, 1);
+  assert.equal(findMessage(store.getState(), reply.id)!.memoryWrites?.length, 1);
   const live = store.getState().memory.notes.filter((n) => n.forgottenAt === undefined);
   assert.deepEqual(
     live.map((n) => n.text),
@@ -587,8 +586,7 @@ test('two writes to one note in one reply are taken back newest first', async ()
   await store.getState().loadMemory();
   const reply = { id: 'reply-2', chatId: 'chat-2', role: 'assistant', content: '' } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-2': [reply.id] },
+    messagesByChatId: { 'chat-2': [reply] },
   });
   const context = {
     chatId: 'chat-2',
@@ -606,10 +604,10 @@ test('two writes to one note in one reply are taken back newest first', async ()
     });
 
   await save({ folder: 'About you', note: 'Has a cat' });
-  const [added] = store.getState().messagesById[reply.id].memoryWrites!;
+  const [added] = findMessage(store.getState(), reply.id)!.memoryWrites!;
   await save({ folder: 'About you', note: 'Has two cats', replaces: noteHandle(added.noteId) });
   const current = () => store.getState().memory.notes.find((n) => n.id === added.noteId)!;
-  const writes = () => store.getState().messagesById[reply.id].memoryWrites!;
+  const writes = () => findMessage(store.getState(), reply.id)!.memoryWrites!;
 
   await store.getState().undoMemoryWrite(reply.id, 0);
   assert.equal(current().text, 'Has two cats', 'the later write is not lost');
@@ -642,8 +640,7 @@ test('a second click while Undo is writing finds the write taken back, and says 
     ],
   } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-3': [reply.id] },
+    messagesByChatId: { 'chat-3': [reply] },
   });
   store.getState().setNotice(undefined);
 
@@ -652,7 +649,7 @@ test('a second click while Undo is writing finds the write taken back, and says 
     store.getState().undoMemoryWrite(reply.id, 0),
   ]);
   assert.equal(store.getState().ui.notice, undefined);
-  assert.equal(store.getState().messagesById[reply.id].memoryWrites![0].undone, true);
+  assert.equal(findMessage(store.getState(), reply.id)!.memoryWrites![0].undone, true);
   assert.ok(store.getState().memory.notes.find((n) => n.id === added!.id)?.forgottenAt);
 });
 
@@ -670,8 +667,7 @@ test('an Undo that cannot be written gives the line its Undo back and says so', 
     ],
   } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-5': [reply.id] },
+    messagesByChatId: { 'chat-5': [reply] },
   });
   const writeMemory = repository.writeMemory;
   repository.writeMemory = async () => {
@@ -684,7 +680,7 @@ test('an Undo that cannot be written gives the line its Undo back and says so', 
   }
 
   assert.ok(store.getState().ui.notice);
-  assert.notEqual(store.getState().messagesById[reply.id].memoryWrites![0].undone, true);
+  assert.notEqual(findMessage(store.getState(), reply.id)!.memoryWrites![0].undone, true);
   // Memory is read again as stored: the note is still there.
   assert.equal(
     store.getState().memory.notes.find((n) => n.id === added!.id)?.forgottenAt,
@@ -706,8 +702,7 @@ test('Undo of a save whose note was forgotten since says it is already forgotten
     ],
   } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-6': [reply.id] },
+    messagesByChatId: { 'chat-6': [reply] },
   });
   // Forgotten elsewhere: on the Memory page, or by Undo in a branch of this chat.
   await store.getState().forgetMemoryNote(added!.id);
@@ -739,17 +734,16 @@ test('Undo marks the version clicked, even when another is shown before it finis
     versions: [{ content: 'First try', memoryWrites: [alike] }],
   } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-4': [reply.id] },
+    messagesByChatId: { 'chat-4': [reply] },
   });
 
   const undoing = store.getState().undoMemoryWrite(reply.id, 0);
   store.setState((s) => ({
-    messagesById: { [reply.id]: showVersion(s.messagesById[reply.id], 0) },
+    ...updateMessage(s, reply.chatId, reply.id, (m) => showVersion(m, 0)),
   }));
   await undoing;
 
-  const shown = store.getState().messagesById[reply.id];
+  const shown = findMessage(store.getState(), reply.id)!;
   assert.equal(shown.content, 'First try');
   assert.equal(shown.memoryWrites![0].undone, undefined, 'the alike write is not the one clicked');
   assert.equal(shown.versions![0].memoryWrites![0].undone, true);
@@ -765,8 +759,7 @@ test('memory_save into Learning, or a folder inside it, is refused outside a tut
   const reply = { id: 'reply-l', chatId: 'chat-l', role: 'assistant', content: '' } as Message;
   store.setState((s) => ({
     chats: [makeChat({ id: 'chat-l' })],
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-l': [reply.id] },
+    messagesByChatId: { 'chat-l': [reply] },
     ui: { ...s.ui, flags: { ...s.ui.flags, experimentalTutor: true } },
   }));
   const context = {
@@ -795,14 +788,14 @@ test('memory_save into Learning, or a folder inside it, is refused outside a tut
     assert.match(String(refused.result?.hint), /About you/);
     assert.match(String(refused.result?.hint), /memory_save again .*new_folder_description/);
   }
-  assert.equal(store.getState().messagesById[reply.id].memoryWrites, undefined);
+  assert.equal(findMessage(store.getState(), reply.id)!.memoryWrites, undefined);
 
   store.setState({
     chats: [makeChat({ id: 'chat-l', settings: { features: { tutor: { enabled: true } } } })],
   });
   const kept = await save({ folder: 'Learning', note: 'Practises scales daily' });
   assert.equal(kept.result?.ok, true);
-  const [write] = store.getState().messagesById[reply.id].memoryWrites!;
+  const [write] = findMessage(store.getState(), reply.id)!.memoryWrites!;
   await store.getState().changeMemory({ deleteNoteIds: [write.noteId] });
 });
 
@@ -811,8 +804,7 @@ test('a reply that has read the web may not change memory: a page could have ask
   await store.getState().loadMemory();
   const reply = { id: 'reply-web', chatId: 'chat-1', role: 'assistant', content: '' } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { 'chat-1': [reply.id] },
+    messagesByChatId: { 'chat-1': [reply] },
   });
   const context = {
     chatId: 'chat-1',
@@ -837,12 +829,12 @@ test('a reply that has read the web may not change memory: a page could have ask
   assert.match(String(afterSearch.result?.hint), /when they confirm/);
 
   // The provider's own search cited a page on this reply.
-  store.setState((s) => ({
-    messagesById: {
-      ...s.messagesById,
-      [reply.id]: { ...reply, annotations: [{ type: 'url_citation' }] },
-    },
-  }));
+  store.setState((s) =>
+    updateMessage(s, reply.chatId, reply.id, () => ({
+      ...reply,
+      annotations: [{ type: 'url_citation' }],
+    })),
+  );
   assert.equal((await call('memory_forget', { note: 'anything' })).result?.ok, false);
   assert.equal(
     store.getState().memory.notes.some((n) => n.text === 'Trusts evil.test'),

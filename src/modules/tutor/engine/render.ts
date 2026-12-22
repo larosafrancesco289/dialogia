@@ -4,7 +4,8 @@
 import type { LearningPlanNode, LearningRecord, LearningTopic } from '@/lib/types';
 import type { TutorEvent } from '@/modules/tutor/engine/events';
 import type { TutorFlags } from '@/modules/tutor/engine/flags';
-import { apply, effectiveEvents, fold } from '@/modules/tutor/engine/fold';
+import { apply, fold } from '@/modules/tutor/engine/fold';
+import { effectiveEvents } from '@/modules/tutor/engine/log';
 import { nextReadyNode, unmetPrerequisites } from '@/modules/tutor/engine/plan';
 import {
   MASTERY_PRIOR,

@@ -1,4 +1,5 @@
-import { exportAll, importAll, repository } from '@/lib/db';
+import { repository } from '@/lib/db';
+import type { BackupData } from '@/lib/db/backup';
 import { sanitizeMemoryNote } from '@/lib/db/sanitize';
 import { hasKey } from '@/lib/keys/store';
 import { guardImportedEndpoints } from '@/lib/store/endpointSlice';
@@ -68,7 +69,7 @@ function jsonPieces(data: Record<string, unknown>): string[] {
 
 export async function buildChatExport(): Promise<Result<{ filename: string; blob: Blob }, string>> {
   try {
-    const data = await exportAll();
+    const data = await repository.exportAll();
     const pieces = jsonPieces({
       ...data,
       persistedStore: buildPersistedState(useChatStore.getState()),
@@ -226,7 +227,7 @@ async function prepareBackup(data: unknown): Promise<Result<{ prepared: Prepared
           ? note
           : { ...note, author: 'model' as const },
       );
-      const counts = await importAll({ ...data, memoryNotes } as Parameters<typeof importAll>[0]);
+      const counts = await repository.importAll({ ...data, memoryNotes } as BackupData);
 
       if (migrated) {
         const state = useChatStore.getState();

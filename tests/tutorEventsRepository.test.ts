@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryDb } from '@/lib/db/memory';
+import { freshDb } from './helpers/freshDb';
 import { createRepository, TutorLogConflictError } from '@/lib/db/repository';
 import { sanitizeTutorEventRecord } from '@/lib/db/sanitize';
 import type { Chat, Message, TutorEventRecord } from '@/lib/types';
@@ -32,7 +32,7 @@ const event = (
 });
 
 async function seeded() {
-  const repo = createRepository(createMemoryDb());
+  const repo = createRepository(freshDb());
   await repo.importAll({
     chats: [chat('a'), chat('b')],
     messages: [message('m1', 'a')],
@@ -67,7 +67,7 @@ test('tutor events round-trip through export and import', async () => {
   const exported = await repo.exportAll();
   assert.equal(exported.tutorEvents.length, 2);
 
-  const fresh = createRepository(createMemoryDb());
+  const fresh = createRepository(freshDb());
   await fresh.importAll(JSON.parse(JSON.stringify(exported)));
   const events = await fresh.loadTutorEvents('a');
   assert.deepEqual(
@@ -77,7 +77,7 @@ test('tutor events round-trip through export and import', async () => {
 });
 
 test('an export from before the event log still imports', async () => {
-  const repo = createRepository(createMemoryDb());
+  const repo = createRepository(freshDb());
   await repo.importAll({ chats: [chat('a')], messages: [message('m1', 'a')], folders: [] });
   const { chat: stored, messages } = await repo.getChatWithMessages('a');
   assert.equal(stored?.id, 'a');
@@ -86,7 +86,7 @@ test('an export from before the event log still imports', async () => {
 });
 
 test('import drops malformed events, orphans and duplicates', async () => {
-  const repo = createRepository(createMemoryDb());
+  const repo = createRepository(freshDb());
   await repo.importAll({
     chats: [chat('a')],
     tutorEvents: [
@@ -161,7 +161,7 @@ test('export leaves out events whose chat is gone, and import keeps one event pe
     ['a'],
   );
 
-  const fresh = createRepository(createMemoryDb());
+  const fresh = createRepository(freshDb());
   await fresh.importAll({
     chats: [chat('a')],
     tutorEvents: [event('a', 1), event('a', 1, { id: 'same-position' }), event('a', 2)],
@@ -177,4 +177,13 @@ test('sanitizeTutorEventRecord keeps the payload and checks only the envelope', 
   assert.deepEqual(kept?.anything, { nested: true });
   assert.equal(sanitizeTutorEventRecord({ ...event('a', 1), seq: 1.5 }), undefined);
   assert.equal(sanitizeTutorEventRecord({ ...event('a', 1), chatId: '' }), undefined);
+});
+
+test('two events at one position in a single append are a conflict, and nothing is written', async () => {
+  const repo = await seeded();
+  await assert.rejects(
+    repo.appendTutorEvents([event('a', 1), event('a', 1, { id: 'a-1-again' })]),
+    TutorLogConflictError,
+  );
+  assert.deepEqual(await repo.loadTutorEvents('a'), []);
 });

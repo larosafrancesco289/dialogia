@@ -1,18 +1,18 @@
 // Module: agent/pipelineClient
 // Responsibility: Provide overridable hooks for provider-aware client functions used by the agent.
 
-import { getTransportClient } from '@/lib/transport/registry';
+import { getChatTransport } from '@/lib/transport/registry';
 import type {
+  ChatTransport,
   TransportChatParams,
-  TransportClient,
   TransportStreamParams,
 } from '@/lib/transport/types';
 
 type ChatParams = TransportChatParams;
 type StreamParams = TransportStreamParams;
 
-type ChatHandler = (params: ChatParams) => ReturnType<TransportClient['chatCompletion']>;
-type StreamHandler = (params: StreamParams) => ReturnType<TransportClient['streamChatCompletion']>;
+type ChatHandler = (params: ChatParams) => ReturnType<ChatTransport['chatCompletion']>;
+type StreamHandler = (params: StreamParams) => ReturnType<ChatTransport['streamChatCompletion']>;
 
 export type PipelineClient = {
   chatCompletion: ChatHandler;
@@ -20,10 +20,10 @@ export type PipelineClient = {
 };
 
 const defaultChatRouter: ChatHandler = (params) =>
-  getTransportClient(params.auth?.endpoint.kind).chatCompletion(params);
+  getChatTransport(params.auth?.endpoint.kind).chatCompletion(params);
 
 const defaultStreamRouter: StreamHandler = (params) =>
-  getTransportClient(params.auth?.endpoint.kind).streamChatCompletion(params);
+  getChatTransport(params.auth?.endpoint.kind).streamChatCompletion(params);
 
 export function createPipelineClient(overrides?: Partial<PipelineClient>): PipelineClient {
   return {

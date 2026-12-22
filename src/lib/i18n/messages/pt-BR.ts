@@ -14,6 +14,13 @@ const messages: Translation<typeof en> = {
   'common.close': 'Fechar',
   'common.dismiss': 'Fechar',
 
+  // The page when the app itself fails
+  'crash.title': 'Algo deu errado',
+  'crash.body':
+    'O Dialogia não conseguiu mostrar esta página. Suas conversas estão salvas neste navegador, e nada se perdeu.',
+  'crash.reload': 'Recarregar',
+  'crash.details': 'Detalhes para relatar o problema',
+
   // Welcome and first run
   'welcome.headline.first': 'Boas-vindas ao {name}',
   'welcome.headline.learn': 'O que você vai {word}?',
@@ -364,6 +371,7 @@ const messages: Translation<typeof en> = {
   'sidebar.folders': 'Pastas',
   'sidebar.search': 'Pesquisar conversas',
   'sidebar.noMatch': 'Nenhuma conversa corresponde a “{query}”.',
+  'sidebar.searchMessages': 'Buscar “{query}” nas mensagens',
   'sidebar.today': 'Hoje',
   'sidebar.previous7': 'Últimos 7 dias',
   'sidebar.previous30': 'Últimos 30 dias',

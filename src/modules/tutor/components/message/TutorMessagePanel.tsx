@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { useChatStore } from '@/lib/store';
 import type { MessagePanelProps } from '@/lib/ui/panels';
 import { TutorPanel } from '@/modules/tutor/components/message/TutorPanel';
@@ -13,7 +14,7 @@ export function TutorMessagePanel({ message }: MessagePanelProps) {
   const { session } = useTutorSession();
   const tutorGloballyEnabled = useChatStore((s) => !!s.ui.flags.experimentalTutor);
   const isLatestAssistant = useChatStore(
-    (s) => (s.messageIdsByChatId[message.chatId] ?? []).at(-1) === message.id,
+    (s) => getMessagesForChat(s, message.chatId).at(-1)?.id === message.id,
   );
   const cards = useMemo(() => cardsForMessage(session, message.id), [session, message.id]);
 

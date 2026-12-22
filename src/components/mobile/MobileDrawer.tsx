@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { cancelFrame, frame, motion, useTransform, type MotionValue } from 'framer-motion';
+import { m, useTransform, type MotionValue } from 'framer-motion';
 import { BookmarkIcon, Cog6ToothIcon } from '@heroicons/react/24/outline';
 import { ChatSidebar } from '@/components/sidebar/ChatSidebar';
 import { LogoMark } from '@/components/ui/LogoMark';
@@ -45,22 +45,11 @@ export function MobileDrawer({
     wasOpenRef.current = open;
     if (open) {
       el.removeAttribute('inert');
-      // Shut, it is hidden until the slide has moved it, and a hidden element
-      // cannot take focus: focus it once it shows.
-      const focusIn = () => el.focus({ preventScroll: true });
-      if (visibility.get() === 'visible') {
-        focusIn();
-        return;
-      }
-      const stop = visibility.on('change', (value) => {
-        if (value !== 'visible') return;
-        stop();
-        frame.postRender(focusIn);
-      });
-      return () => {
-        stop();
-        cancelFrame(focusIn);
-      };
+      // Shut, it is hidden, and a hidden element cannot take focus. Shown now rather than
+      // when the slide first moves it, which waits for the animation's code to load.
+      el.style.visibility = 'visible';
+      el.focus({ preventScroll: true });
+      return;
     }
     // However it was put away (Escape, a tap on the page, a chat picked),
     // focus inside goes back to the button that opens it.
@@ -69,10 +58,10 @@ export function MobileDrawer({
       returnFocusRef.current?.focus({ preventScroll: true });
     }
     el.setAttribute('inert', '');
-  }, [open, visibility, returnFocusRef]);
+  }, [open, returnFocusRef]);
 
   return (
-    <motion.nav
+    <m.nav
       ref={ref}
       className={styles.drawer}
       style={{ width, x, visibility }}
@@ -98,7 +87,7 @@ export function MobileDrawer({
       <ModuleSlot slot="phoneDrawer" />
 
       <div className={styles.list}>
-        <ChatSidebar collapsed={false} embedded />
+        <ChatSidebar embedded />
       </div>
 
       <div className={styles.foot}>
@@ -111,6 +100,6 @@ export function MobileDrawer({
           <span>{t('nav.settings')}</span>
         </button>
       </div>
-    </motion.nav>
+    </m.nav>
   );
 }

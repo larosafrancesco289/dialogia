@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
+import { messageHasModuleContent } from '@/lib/modules';
+import { useChatStore } from '@/lib/store';
 import type { Message } from '@/lib/types';
 
 export type MessageScrollingOptions = {
   messages: Message[];
   chatId?: string;
+  /** A reply is being written in this chat. */
   isStreaming: boolean;
   isMobile: boolean;
-  prefersReducedMotion: boolean;
-  isAssistantPlaceholder: (message?: Message, previous?: Message) => boolean;
-  onScrollAway?: () => void;
   /**
    * Follow a reply's end as it is written. Off, the person's message is set at
    * the top on send and the reply is written under it while the list stays still.
@@ -69,13 +70,19 @@ export function turnRoom(m: {
   return { room, target };
 }
 
-type LastMessageMeta = {
-  id?: string;
-  role?: Message['role'];
-  placeholder: boolean;
-  contentLen: number;
-  reasoningLen: number;
-};
+/** The reply just asked for, before anything of it has arrived. */
+function isReplyPlaceholder(message: Message, previous?: Message): boolean {
+  return (
+    message.role === 'assistant' &&
+    previous?.role === 'user' &&
+    !message.content.trim() &&
+    !message.reasoning?.trim() &&
+    !message.attachments?.length &&
+    !message.tutor &&
+    !message.tutorWelcome &&
+    !messageHasModuleContent(useChatStore.getState(), message)
+  );
+}
 
 function normalizeScrollBehavior(behavior: ScrollBehavior): ScrollBehavior {
   return behavior === 'instant' ? 'auto' : behavior;
@@ -91,16 +98,13 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     chatId,
     isStreaming,
     isMobile,
-    prefersReducedMotion,
-    isAssistantPlaceholder,
-    onScrollAway,
     autoScrollPreference = true,
     suppressInitialBottomScroll = false,
   } = options;
 
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const endRef = useRef<HTMLDivElement>(null);
   // The room under a turn sent here, and the message it keeps at the top.
   const roomRef = useRef<HTMLDivElement>(null);
   const anchorIdRef = useRef<string | null>(null);
@@ -112,13 +116,14 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
   // The person asked for the latest (the jump button): follow it until they
   // scroll away, as a chat that follows would.
   const followRequestedRef = useRef(false);
-  const onScrollAwayRef = useRef(onScrollAway);
   const followAllowedRef = useRef(true);
   const programmaticScrollRef = useRef(false);
   const hasOverflowRef = useRef(false);
   // Where the list last stood, read before its own height changes.
   const atBottomRef = useRef(true);
-  const lastMessageMetaRef = useRef<LastMessageMeta>();
+  // Whether this chat's messages have been seen since it opened, and the turn last placed.
+  const seenRef = useRef(false);
+  const placedTurnRef = useRef<string>();
   const previousChatIdRef = useRef<string>();
   const followFrameRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -137,10 +142,6 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const bottomThresholdPx = isMobile ? 56 : 40;
-
-  useEffect(() => {
-    onScrollAwayRef.current = onScrollAway;
-  }, [onScrollAway]);
 
   useEffect(() => {
     // Clear the refs as well as the frames: a remount (StrictMode, a fast
@@ -208,9 +209,7 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     settlingRef.current = false;
     followRequestedRef.current = false;
     pinnedTargetRef.current = null;
-    if (!followAllowedRef.current) return;
     followAllowedRef.current = false;
-    onScrollAwayRef.current?.();
   }, []);
 
   const markUserScrolledAway = useCallback(() => {
@@ -329,27 +328,6 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
       scrollToBottom('auto');
     });
   }, [scrollToBottom]);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    const target = endRef.current;
-    if (!el || !target || typeof IntersectionObserver === 'undefined') {
-      applySnapshot(readSnapshot());
-      return;
-    }
-
-    // Only a prompt to measure: the end marker shows well before the last
-    // 40px (the list pads its foot for the composer), and two answers to
-    // "at the bottom?" made the jump button blink on and off between them.
-    const observer = new IntersectionObserver(() => applySnapshot(readSnapshot()), {
-      root: el,
-      rootMargin: `0px 0px ${bottomThresholdPx}px 0px`,
-      threshold: 0,
-    });
-
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [applySnapshot, bottomThresholdPx, readSnapshot]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -492,7 +470,8 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     followAllowedRef.current = !suppressInitialBottomScroll;
     programmaticScrollRef.current = false;
     touchStartYRef.current = null;
-    lastMessageMetaRef.current = undefined;
+    seenRef.current = false;
+    placedTurnRef.current = undefined;
     settlingRef.current = !suppressInitialBottomScroll;
     // An opened chat is read from its end, with no room kept under it.
     anchorIdRef.current = null;
@@ -507,23 +486,21 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     }
   }, [chatId, fitTurnRoom, restartSettleTimer, scrollToBottom, suppressInitialBottomScroll]);
 
-  const lastMessageMeta = useMemo<LastMessageMeta | null>(() => {
-    const last = messages[messages.length - 1];
-    if (!last) return null;
-    const previous = messages[messages.length - 2];
-
-    return {
-      id: last.id,
-      role: last.role,
-      placeholder: isAssistantPlaceholder(last, previous),
-      contentLen: last.content?.length ?? 0,
-      reasoningLen: last.reasoning?.length ?? 0,
-    };
-  }, [isAssistantPlaceholder, messages]);
+  const last = messages[messages.length - 1];
+  const isEmpty = !last;
+  // The turn just asked for: the person's message, or the empty reply under it. Once
+  // words arrive there is nothing here to do; the resize they cause is observed above,
+  // in the one moment of the frame when measuring the page costs nothing.
+  const turnId =
+    last && (last.role === 'user' || isReplyPlaceholder(last, messages[messages.length - 2]))
+      ? last.id
+      : undefined;
+  const sent = turnId ? messages.findLast(({ role }) => role === 'user') : undefined;
 
   useEffect(() => {
-    if (!lastMessageMeta) {
-      lastMessageMetaRef.current = undefined;
+    if (isEmpty) {
+      seenRef.current = false;
+      placedTurnRef.current = undefined;
       followAllowedRef.current = true;
       programmaticScrollRef.current = false;
       hasOverflowRef.current = false;
@@ -531,66 +508,47 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
       setShowJump(false);
       return;
     }
+    const justOpened = !seenRef.current;
+    seenRef.current = true;
+    if (turnId === placedTurnRef.current) return;
+    placedTurnRef.current = turnId;
+    if (!turnId) return;
 
-    const previous = lastMessageMetaRef.current;
-    if (
-      previous &&
-      previous.id === lastMessageMeta.id &&
-      previous.role === lastMessageMeta.role &&
-      previous.placeholder === lastMessageMeta.placeholder &&
-      previous.contentLen === lastMessageMeta.contentLen &&
-      previous.reasoningLen === lastMessageMeta.reasoningLen
-    ) {
+    followRequestedRef.current = false;
+    // A chat opened on an unanswered message (a failed reply) is read from
+    // its end like any other: only a turn seen arriving here is set at the top.
+    if (autoScrollPreference || justOpened) {
+      scrollToBottom('auto');
       return;
     }
-
-    lastMessageMetaRef.current = lastMessageMeta;
-
-    const isUserTurn = lastMessageMeta.role === 'user' || lastMessageMeta.placeholder;
-    if (isUserTurn) {
-      followRequestedRef.current = false;
-      // A chat opened on an unanswered message (a failed reply) is read from
-      // its end like any other: only a turn seen arriving here is set at the top.
-      if (autoScrollPreference || !previous) {
-        scrollToBottom('auto');
-        return;
-      }
-      // The person's message goes to the top, with room under it for the reply.
-      const sent = [...messages].reverse().find((message) => message.role === 'user');
-      // A tutor's ledger line was not typed here: it can arrive while the
-      // person reads further up (a Hub choice, a line queued behind a reply),
-      // so it moves the view only for someone already at the end.
-      if (sent?.ledger && !atBottomRef.current) {
-        applySnapshot(readSnapshot());
-        return;
-      }
-      anchorIdRef.current = sent?.id ?? null;
-      const target = fitTurnRoom();
-      pinnedTargetRef.current = target;
-      // A hidden tab never runs a glide, which would stall halfway.
-      const glide = !prefersReducedMotion && document.visibilityState === 'visible';
-      if (target === null) scrollToBottom('auto');
-      else scrollToTop(target, glide ? 'smooth' : 'auto');
-      return;
-    }
-
-    if (autoScrollPreference && followAllowedRef.current) {
-      followToBottom();
-    } else {
-      fitTurnRoom();
+    // A tutor's ledger line was not typed here: it can arrive while the
+    // person reads further up (a Hub choice, a line queued behind a reply),
+    // so it moves the view only for someone already at the end.
+    if (sent?.ledger && !atBottomRef.current) {
       applySnapshot(readSnapshot());
+      return;
     }
+    // The person's message goes to the top, with room under it for the reply.
+    anchorIdRef.current = sent?.id ?? null;
+    const target = fitTurnRoom();
+    pinnedTargetRef.current = target;
+    // A hidden tab never runs a glide, which would stall halfway.
+    const glide = !prefersReducedMotion && document.visibilityState === 'visible';
+    if (target === null) scrollToBottom('auto');
+    else scrollToTop(target, glide ? 'smooth' : 'auto');
   }, [
     applySnapshot,
     autoScrollPreference,
+    chatId,
     fitTurnRoom,
-    followToBottom,
-    lastMessageMeta,
-    messages,
+    isEmpty,
     prefersReducedMotion,
     readSnapshot,
     scrollToBottom,
     scrollToTop,
+    sent?.id,
+    sent?.ledger,
+    turnId,
   ]);
 
   const wasStreamingRef = useRef(isStreaming);
@@ -614,7 +572,6 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
   return {
     containerRef,
     contentRef,
-    endRef,
     roomRef,
     atBottom,
     showJump,

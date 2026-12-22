@@ -1,6 +1,4 @@
-import { motion } from 'framer-motion';
 import { useId } from 'react';
-import { motionTransition } from '@/lib/ui/motion';
 
 export type ToggleSwitchProps = {
   checked: boolean;
@@ -34,14 +32,6 @@ export function ToggleSwitch({
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (disabled) return;
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      onChange(!checked);
-    }
-  };
-
   const toggle = (
     <button
       id={id}
@@ -51,7 +41,6 @@ export function ToggleSwitch({
       aria-disabled={disabled}
       disabled={disabled}
       onClick={handleClick}
-      onKeyDown={handleKeyDown}
       className="toggle-switch"
       data-checked={checked}
       data-size={size}
@@ -60,17 +49,14 @@ export function ToggleSwitch({
         height: trackHeight,
       }}
     >
-      <motion.span
+      <span
         className="toggle-switch-thumb"
-        animate={{
-          x: checked ? thumbTravel : 0,
-        }}
-        transition={motionTransition.quick}
         style={{
           width: thumbSize,
           height: thumbSize,
           top: thumbOffset,
           left: thumbOffset,
+          transform: checked ? `translateX(${thumbTravel}px)` : undefined,
         }}
       />
     </button>

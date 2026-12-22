@@ -19,7 +19,8 @@ export type HeadlessStoreOptions = {
  * Builds the store from the real slices, with tutor mode on for the one chat.
  * Only the actions that would reach the network on their own (bootstrap, the
  * model list, the composer's send) are stubbed: the session drives turns itself.
- * Persistence is the in-memory database `@/lib/db` picks outside a browser.
+ * Persistence is `fake-indexeddb`, which the `tutor:*` scripts load before anything else:
+ * the app's own schema and queries, in memory.
  */
 export function createHeadlessStore(options: HeadlessStoreOptions): StoreApi<StoreState> {
   const { chat, models, modelIndex } = options;

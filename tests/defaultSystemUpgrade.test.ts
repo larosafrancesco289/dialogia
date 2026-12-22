@@ -5,7 +5,8 @@ import {
   LEGACY_BASE_SYSTEMS,
   upgradeLegacyBaseSystem,
 } from '@/lib/settings/baseSystem';
-import { createRepository, type DialogiaDbLike } from '@/lib/db/repository';
+import { createRepository } from '@/lib/db/repository';
+import { freshDb } from './helpers/freshDb';
 import { migrateChatSettingsRecord } from '@/lib/settings/migrations';
 import { mergePersistedUiState } from '@/lib/store/uiPersistence';
 import { buildDefaultUIState } from '@/lib/ui/defaults';
@@ -41,17 +42,9 @@ test('stored chats pick up the current default on load without touching edited o
   const makeChat = (id: string, system: string) =>
     ({ id, title: id, createdAt: 1, updatedAt: 1, settings: { modelId: 'm', system } }) as Chat;
   const chats = [makeChat('old', LEGACY), makeChat('mine', EDITED)];
-  const table = <T>(rows: T[]) => ({
-    put: async () => {},
-    delete: async () => {},
-    get: async (id: string) => rows.find((row) => (row as { id: string }).id === id),
-    toArray: async () => rows,
-  });
-  const repository = createRepository({
-    chats: table(chats),
-    messages: table([]),
-    folders: table([]),
-  } as unknown as DialogiaDbLike);
+  const db = freshDb();
+  await db.chats.bulkPut(chats);
+  const repository = createRepository(db);
 
   const snapshot = await repository.loadRepositorySnapshot();
   const byId = Object.fromEntries(snapshot.chats.map((chat) => [chat.id, chat.settings.system]));

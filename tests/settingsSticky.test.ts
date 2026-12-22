@@ -3,7 +3,6 @@ import test from 'node:test';
 import { db } from '@/lib/db';
 import { ChatService } from '@/lib/services/chatService';
 import { useChatStore } from '@/lib/store';
-import { buildMessageIndex } from '@/lib/messages/indexing';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
 import { buildChatExport, importChatExport } from '@/lib/settings/transfer';
 import { buildSettingsSavePatch } from '@/components/settings/saveSettings';
@@ -20,7 +19,7 @@ function storeWith(chats: Chat[], messages: Message[] = [], chatDefaults?: ChatD
   store.setState((s) => ({
     chats,
     selectedChatId: chats[0]?.id,
-    ...buildMessageIndex(byChat),
+    messagesByChatId: byChat,
     loadedMessageChatIds: Object.fromEntries(chats.map((c) => [c.id, true as const])),
     ui: { ...s.ui, chatDefaults },
   }));

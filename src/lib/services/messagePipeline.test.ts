@@ -1,3 +1,4 @@
+import { findMessage } from '@/lib/messages/transcripts';
 import { deleteKey, setKey } from '@/lib/keys/store';
 import type { TransportStreamParams } from '@/lib/transport/types';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
@@ -9,7 +10,6 @@ import { createModelIndex } from '@/lib/models';
 import type { Message, Chat, ModelDescriptor } from '@/lib/types';
 import type { TurnContext } from '@/lib/agent/types';
 import { ProviderSort } from '@/lib/models/providerSort';
-import { buildMessageIndex } from '@/lib/messages/indexing';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
 import { createTestStoreState } from '../../../tests/helpers/createTestStoreState';
@@ -43,7 +43,7 @@ async function runRegenerate(chat: Chat, reply: Partial<Message>, content: strin
   };
   const { state, set, get } = createTestStoreState({
     chats: [chat],
-    ...buildMessageIndex({ [chat.id]: [user, assistant] }),
+    messagesByChatId: { [chat.id]: [user, assistant] },
     models: baseModels,
     modelIndex: createModelIndex(baseModels),
   });
@@ -84,7 +84,7 @@ async function runRegenerate(chat: Chat, reply: Partial<Message>, content: strin
     state,
     saved,
     requests,
-    updated: state.messagesById[assistant.id],
+    updated: findMessage(state, assistant.id)!,
     request: debugBody ? JSON.parse(debugBody) : undefined,
   };
 }

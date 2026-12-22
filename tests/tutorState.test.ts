@@ -12,13 +12,13 @@ import {
   notifyReplyRetracted,
 } from '@/lib/modules';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, getMessagesForChat, findMessage } from '@/lib/messages/transcripts';
 import type { ResolvedTurnSettings } from '@/lib/settings/resolve';
 import { buildTutorComposeContribution } from '@/modules/tutor/agent/compose';
 import { STARTING_ESTIMATE_MAX, remainingBudgets } from '@/modules/tutor/engine';
 import { CALCULUS, MASTERY_ITEMS, QUIZ_ITEMS } from '@/modules/tutor/engine/testSupport';
 import { cardsForMessage } from '@/modules/tutor/ui/messageViews';
-import { tutorSaveFailedNotice } from '@/modules/tutor/store/tutorSlice';
+import { tutorSaveFailedNotice } from '@/modules/tutor/store/tutorLog';
 import { makeChat } from './helpers/makeChat';
 import { createTestStore } from './helpers/createTestStoreState';
 
@@ -734,7 +734,7 @@ test('in a tutor chat only the latest exchange can be regenerated or edited and 
 
   // An edit that would rerun an earlier reply is refused outright.
   await store.getState().editUserMessage('u1', 'Something else', { rerun: true });
-  assert.equal(store.getState().messagesById.u1.content, 'Teach me');
+  assert.equal(findMessage(store.getState(), 'u1')!.content, 'Teach me');
 
   // An ordinary chat keeps redo everywhere.
   const plain = tutorChat(chatId('plain'), { enabled: false });

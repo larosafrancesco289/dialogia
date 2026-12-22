@@ -2,8 +2,12 @@ import type { StoreSetter, StoreState } from '@/lib/store/types';
 import type { DraftAttachment, Message } from '@/lib/types';
 import { repository } from '@/lib/db';
 import { abortAllTurns, abortTurn } from '@/lib/turns/runtime/abortControllers';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import {
+  appendMessagesToChat,
+  findMessage,
+  getMessagesForChat,
+  updateMessage,
+} from '@/lib/messages/transcripts';
 import { inLatestExchange } from '@/lib/messages/latestExchange';
 import {
   dropsMemoryWrites,
@@ -20,8 +24,6 @@ import {
   NOTICE_REPLACED_REPLY_CHANGED_MEMORY,
   NOTICE_REPLY_IN_OTHER_TAB,
 } from '@/lib/store/notices';
-
-// telemetry removed for commit cleanliness
 
 // The turn pipeline (agent orchestrator, planning, streaming, tools) is only
 // reachable from user actions, so it loads on first use instead of at boot.
@@ -48,8 +50,8 @@ export async function whenChatIdle(
 }
 
 export type MessageSliceState = {
-  messagesById: Record<string, Message>;
-  messageIdsByChatId: Record<string, string[]>;
+  /** Messages in memory, in reading order; go through `messages/transcripts`. */
+  messagesByChatId: Record<string, Message[]>;
 };
 
 export type MessageSliceActions = {
@@ -89,7 +91,7 @@ export function createMessageSlice(
   get: () => StoreState,
   _store?: unknown,
 ): MessageSliceState & MessageSliceActions {
-  const persistMessage = createMessagePersister(repository);
+  const persistMessage = repository.saveMessage;
   // A turn started while another tab is writing in the same chat would build
   // its request without that reply, and the stored transcript would then
   // interleave two turns neither model saw together.
@@ -105,7 +107,7 @@ export function createMessageSlice(
   // Versions change only in the latest exchange: a later turn was written
   // under the version shown then, and must not read as answering another.
   const replyWithVersions = (messageId: string): Message | undefined => {
-    const message = get().messagesById[messageId];
+    const message = findMessage(get(), messageId);
     if (!message || message.role !== 'assistant' || versionCount(message) < 2) return undefined;
     const { chatId } = message;
     if (isChatStreaming(get().ui, chatId) || busyInOtherTab(chatId)) return undefined;
@@ -115,14 +117,13 @@ export function createMessageSlice(
   const showReply = async (before: Message, next: Message) => {
     if (next === before) return;
     set((s) => ({
-      messagesById: { ...s.messagesById, [next.id]: next },
+      ...updateMessage(s, next.chatId, next.id, () => next),
       ui: withoutSearchEntry(s.ui, next.id),
     }));
     await persistMessage(next);
   };
   return {
-    messagesById: {},
-    messageIdsByChatId: {},
+    messagesByChatId: {},
 
     async appendAssistantMessage(content: string, opts?: { modelId?: string }) {
       const { appendAssistantTurn } = await loadTurnService();
@@ -187,12 +188,7 @@ export function createMessageSlice(
       if (opts?.rerun && !canRedoReply(get(), chatId, messageId)) return;
       if (opts?.rerun && busyInOtherTab(chatId)) return;
       const updated = { ...target, content: newContent };
-      set((s) => ({
-        messagesById: {
-          ...s.messagesById,
-          [messageId]: updated,
-        },
-      }));
+      set((s) => updateMessage(s, chatId, messageId, () => updated));
       await persistMessage(updated);
       if (opts?.rerun) {
         if (isChatStreaming(get().ui, chatId)) {
@@ -232,17 +228,12 @@ export function createMessageSlice(
       const target = list[idx];
       if (target.role !== 'assistant') return;
       const updated = { ...target, content: newContent } as Message;
-      set((s) => ({
-        messagesById: {
-          ...s.messagesById,
-          [messageId]: updated,
-        },
-      }));
+      set((s) => updateMessage(s, chatId, messageId, () => updated));
       await persistMessage(updated);
     },
 
     async regenerateAssistantMessage(messageId, opts) {
-      const message = get().messagesById[messageId];
+      const message = findMessage(get(), messageId);
       const chatId = message?.chatId;
       if (busyInOtherTab(chatId)) return;
       // Where a module's record follows the transcript, Try again replaces the

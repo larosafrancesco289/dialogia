@@ -1,3 +1,4 @@
+import { findMessage, updateMessage } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repository } from '@/lib/db';
@@ -43,8 +44,7 @@ async function replyStore(id: string) {
   await store.getState().loadMemory();
   const reply = { id, chatId: `chat-${id}`, role: 'assistant', content: '' } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { [reply.chatId]: [reply.id] },
+    messagesByChatId: { [reply.chatId]: [reply] },
   });
   const context = {
     chatId: reply.chatId,
@@ -70,7 +70,7 @@ test('a save that cannot be written tells the model, and leaves no note to say i
   assert.equal(failed.result?.ok, false);
   assert.match(String(failed.result?.error), /could not be saved/);
   assert.equal(store.getState().ui.notice, NOTICE_SAVE_FAILED);
-  assert.equal(store.getState().messagesById[reply.id].memoryWrites, undefined);
+  assert.equal(findMessage(store.getState(), reply.id)!.memoryWrites, undefined);
   // Memory is read again as stored, so trying again saves it rather than finding it "already saved".
   assert.ok(!store.getState().memory.notes.some((n) => n.text === 'Keeps bees'));
   const again = await save({ folder: 'About you', note: 'Keeps bees' });
@@ -144,7 +144,7 @@ test('an Undo another tab got to first is refused as it is written, and the newe
     'Lives in Porto',
   );
   assert.equal(store.getState().ui.notice, NOTICE_MEMORY_CHANGED_SINCE);
-  assert.notEqual(store.getState().messagesById[reply.id].memoryWrites![0].undone, true);
+  assert.notEqual(findMessage(store.getState(), reply.id)!.memoryWrites![0].undone, true);
 });
 
 test('a consolidation Undo another tab got to first takes back only what is still as it left it', async () => {
@@ -198,8 +198,7 @@ test('a failed Undo gives the Undo back to the version that holds it, even after
     versions: [{ content: 'First try' }],
   } as Message;
   store.setState({
-    messagesById: { [reply.id]: reply },
-    messageIdsByChatId: { [reply.chatId]: [reply.id] },
+    messagesByChatId: { [reply.chatId]: [reply] },
   });
 
   await withWrites(
@@ -210,13 +209,13 @@ test('a failed Undo gives the Undo back to the version that holds it, even after
     async () => {
       const undoing = store.getState().undoMemoryWrite(reply.id, 0);
       store.setState((s) => ({
-        messagesById: { [reply.id]: showVersion(s.messagesById[reply.id], 0) },
+        ...updateMessage(s, reply.chatId, reply.id, (m) => showVersion(m, 0)),
       }));
       await undoing;
     },
   );
 
-  const shown = store.getState().messagesById[reply.id];
+  const shown = findMessage(store.getState(), reply.id)!;
   assert.equal(shown.content, 'First try');
   assert.equal(shown.versions![0].memoryWrites![0], write, 'the line has its Undo back');
 });

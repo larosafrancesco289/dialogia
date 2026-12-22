@@ -1,4 +1,5 @@
 import type { Chat, Folder } from '@/lib/types';
+import { displayChatTitle } from '@/lib/ui/chatTitle';
 
 export type FolderChildren = {
   chats: Chat[];
@@ -70,5 +71,37 @@ export function getFolderChildren(index: FolderTreeIndex, folderId?: string): Fo
   return {
     chats: index.chatsByFolderId.get(key) ?? EMPTY_CHATS,
     folders: index.foldersByParentId.get(key) ?? EMPTY_FOLDERS,
+  };
+}
+
+/** Whether a chat's title holds the search, which arrives trimmed and lower-cased. */
+export const chatMatches = (chat: Chat, search: string): boolean =>
+  displayChatTitle(chat.title).toLowerCase().includes(search);
+
+const nameMatches = (folder: Folder, search: string) => folder.name.toLowerCase().includes(search);
+
+/**
+ * What a folder (or, with none, the top of the list) shows under a search: only what
+ * matches, a folder counting when anything inside it does. A folder found by its own
+ * name shows all it holds, so nothing below it is searched further.
+ */
+export function searchFolder(
+  index: FolderTreeIndex,
+  search: string,
+  folder?: Folder,
+): FolderChildren & { search: string } {
+  const children = getFolderChildren(index, folder?.id);
+  if (!search || (folder && nameMatches(folder, search))) return { ...children, search: '' };
+  const holdsMatch = (sub: Folder): boolean => {
+    if (nameMatches(sub, search)) return true;
+    const inside = getFolderChildren(index, sub.id);
+    return (
+      inside.chats.some((chat) => chatMatches(chat, search)) || inside.folders.some(holdsMatch)
+    );
+  };
+  return {
+    chats: children.chats.filter((chat) => chatMatches(chat, search)),
+    folders: children.folders.filter(holdsMatch),
+    search,
   };
 }

@@ -18,10 +18,9 @@ import { handleTurnApiError } from '@/lib/services/turns/errors';
 import { resolveSingleModelAuth } from '@/lib/services/auth';
 import { enforceZdrGate, isTutorRuntimeEnabled } from '@/lib/policy/runtime';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { resetEphemeralUi } from '@/lib/ui/defaults';
 import { triggerAsyncTitleGeneration } from '@/lib/services/titleGenerator';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/transcripts';
 import {
   canRedoReply,
   latestExchangeOnly,
@@ -74,7 +73,7 @@ export async function appendAssistantTurn({
     model: modelId || chat.settings.modelId,
   });
   set((state) => appendMessagesToChat(state, chatId, [assistantMsg]));
-  const persistMessage = createMessagePersister(repository);
+  const persistMessage = repository.saveMessage;
   await persistMessage(assistantMsg);
 }
 
@@ -272,7 +271,7 @@ export async function regenerateTurn({
       get,
       models: get().models,
       modelIndex: modelIndexSnapshot,
-      persistMessage: createMessagePersister(repository),
+      persistMessage: repository.saveMessage,
     } satisfies TurnContext;
     await regenerate({
       chat,

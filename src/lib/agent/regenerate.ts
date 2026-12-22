@@ -15,7 +15,7 @@ import { adjustActiveTurnCount } from '@/lib/ui/streaming';
 import { composeTurn } from '@/lib/agent/compose';
 import { createTurnLifecycle } from '@/lib/agent/orchestrator/lifecycle';
 import { runTurn } from '@/lib/agent/orchestrator/turn';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { getMessage, updateMessage } from '@/lib/messages/transcripts';
 import { addVersion, hasOutput, isFinished } from '@/lib/messages/versions';
 import { withoutSearchEntry } from '@/lib/ui/messageSources';
 import { cutOffFor } from '@/lib/store/notices';
@@ -87,10 +87,7 @@ export async function regenerate(opts: RegenerateOptions): Promise<void> {
 
   // Counted in only here, right before the try whose finally counts it out.
   set((state) => ({
-    messagesById: {
-      ...state.messagesById,
-      [original.id]: replacement,
-    },
+    ...updateMessage(state, chatId, original.id, () => replacement),
     // The old version's search results are not this attempt's sources.
     ui: adjustActiveTurnCount(withoutSearchEntry(state.ui, original.id), chatId, 1),
   }));
@@ -120,10 +117,8 @@ export async function regenerate(opts: RegenerateOptions): Promise<void> {
       set,
       get: turn.get,
       updateMessage: (patch) =>
-        set(
-          (state) =>
-            updateMessageById(state, chatId, replacement.id, (msg) => ({ ...msg, ...patch })) ??
-            state,
+        set((state) =>
+          updateMessage(state, chatId, replacement.id, (msg) => ({ ...msg, ...patch })),
         ),
     });
     const { auth: _auth, ...baseTurnContext } = regenTurn;
@@ -148,14 +143,14 @@ export async function regenerate(opts: RegenerateOptions): Promise<void> {
     // Nothing of the new reply arrived. An original with something to show
     // comes back on screen; one without (a reply that had failed too) gives
     // way to this attempt, marked as a first send's would be, there and on disk.
-    const current = turn.get().messagesById[original.id];
+    const current = getMessage(turn.get(), chatId, original.id);
     if (current && !hasOutput(current)) {
       const shown: Message = hasOutput(original)
         ? original
         : current.cutOff
           ? current
           : { ...current, ...cutOffFor(error) };
-      set((state) => ({ messagesById: { ...state.messagesById, [original.id]: shown } }));
+      set((state) => updateMessage(state, chatId, original.id, () => shown));
       if (shown !== original) await turn.persistMessage(shown).catch(() => undefined);
       // What the old reply did (its cards, what its turn recorded) was let go
       // of before this attempt was composed; with the reply back, it counts again.

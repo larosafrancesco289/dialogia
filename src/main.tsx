@@ -1,34 +1,32 @@
 import '../styles/globals.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { RouterProvider } from '@tanstack/react-router';
-import { router } from './router';
+import { App } from '@/components/App';
+import { CrashBoundary } from '@/components/CrashScreen';
 import { initThemeMode } from '@/lib/hooks/useThemeMode';
 import { useChatStore } from '@/lib/store';
+import { reloadWhenOutdated } from '@/lib/ui/newBuild';
 import { applyLanguagePreference } from '@/lib/i18n/preference';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing #root element');
 
+// The app is one page; an address it does not know (an old link) is that page.
+if (window.location.pathname !== '/') window.history.replaceState(null, '', '/');
+
 // The theme class is on <html> already (index.html's inline script); the
 // browser's bars follow it from the first frame, and Auto follows the system.
 initThemeMode();
 
-// A tab left open across a release asks for chunks the new build no longer
-// has. One reload fetches the new build; the stamp stops a reload loop when
-// the chunk is missing for some other reason.
-window.addEventListener('vite:preloadError', (event) => {
-  const STAMP = 'dialogia-reloaded-for-chunk';
-  try {
-    const last = Number(sessionStorage.getItem(STAMP) ?? 0);
-    if (Date.now() - last < 60_000) return;
-    sessionStorage.setItem(STAMP, String(Date.now()));
-  } catch {
-    return;
-  }
-  event.preventDefault();
-  window.location.reload();
-});
+reloadWhenOutdated();
+
+// The app opens offline from its second visit. After the page has loaded, so the copies it
+// takes never compete with what the page needs; refused (a private window), it is done without.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
+  });
+}
 
 // The language is chosen before the first render, so a page in Italian never
 // opens in English first: English is bundled, any other is one small chunk.
@@ -49,7 +47,9 @@ useChatStore.subscribe((state, previous) => {
 void languageReady.finally(() =>
   createRoot(container).render(
     <StrictMode>
-      <RouterProvider router={router} />
+      <CrashBoundary>
+        <App />
+      </CrashBoundary>
     </StrictMode>,
   ),
 );

@@ -6,6 +6,7 @@ import type { TransportAuth } from '@/lib/auth/transport';
 import { API_ERROR_CODES, isApiError } from '@/lib/api/errors';
 import { markKeyRejected } from '@/lib/keys/store';
 import { describeErrorNotice } from '@/lib/store/notices';
+import { getMessage } from '@/lib/messages/transcripts';
 import { notify } from '@/lib/store/notify';
 
 // The streaming count is not touched here: each turn takes back its own share
@@ -27,6 +28,6 @@ export const handleTurnApiError = (
   const saidInReply =
     !!reply &&
     state.selectedChatId === reply.chatId &&
-    !!state.messagesById[reply.messageId]?.cutOffReason;
+    !!getMessage(state, reply.chatId, reply.messageId)?.cutOffReason;
   if (errorMessage && !saidInReply) notify(get, errorMessage);
 };

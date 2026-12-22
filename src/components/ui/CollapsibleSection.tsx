@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
+import { cn } from '@/lib/ui/cn';
 import { motionTransition } from '@/lib/ui/motion';
 
 export type CollapsibleSectionProps = {
@@ -30,17 +31,13 @@ export function CollapsibleSection({
         aria-controls={isOpen ? contentId : undefined}
       >
         <span className="collapsible-section-title">{title}</span>
-        <motion.span
-          className="collapsible-section-icon"
-          animate={{ rotate: isOpen ? 180 : 0 }}
-          transition={motionTransition.quick}
-        >
+        <span className={cn('collapsible-section-icon', isOpen && 'is-open')}>
           <ChevronDownIcon className="h-4 w-4" />
-        </motion.span>
+        </span>
       </button>
       <AnimatePresence initial={false}>
         {isOpen && (
-          <motion.div
+          <m.div
             id={contentId}
             className="collapsible-section-content"
             initial={{ height: 0, opacity: 0 }}
@@ -52,7 +49,7 @@ export function CollapsibleSection({
             }}
           >
             <div className="collapsible-section-inner">{children}</div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { spawnTurnMessages } from '@/lib/services/turns/spawn';
 import { isChatStreaming } from '@/lib/ui/streaming';
 import { createRepository } from '@/lib/db/repository';
-import { createMemoryDb } from '@/lib/db/memory';
+import { freshDb } from './helpers/freshDb';
 import { NOTICE_SAVE_FAILED } from '@/lib/store/notices';
 import { createTestStoreState } from './helpers/createTestStoreState';
 
 test('a turn whose first save fails still runs, and its end brings the turn count down', async () => {
   const { state, set, get } = createTestStoreState();
   const repository = {
-    ...createRepository(createMemoryDb()),
+    ...createRepository(freshDb()),
     saveMessages: async () => {
       throw new DOMException('quota', 'QuotaExceededError');
     },

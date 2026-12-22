@@ -6,8 +6,7 @@ import type { UiSearchEntry, UiSnapshot } from '@/lib/contracts/ui';
 
 export type TurnStoreState = {
   chats: Chat[];
-  messagesById: Record<string, Message>;
-  messageIdsByChatId: Record<string, string[]>;
+  messagesByChatId: Record<string, Message[]>;
   models: ModelDescriptor[];
   modelIndex: ModelIndex;
   selectedChatId?: string;

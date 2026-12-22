@@ -8,7 +8,7 @@ import {
 import { IconButton } from '@/components/ui/IconButton';
 import { ChevronRightIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { InlineTitleEdit } from '@/components/sidebar/InlineTitleEdit';
-import { ROW_INDENT } from '@/components/sidebar/ChatRowView';
+import { ROW_INDENT } from '@/components/sidebar/ChatRow';
 import { createSingleClickDeferral } from '@/lib/ui/clickIntent';
 import { cn } from '@/lib/ui/cn';
 import { useT } from '@/lib/i18n';
@@ -29,8 +29,6 @@ export type FolderRowViewProps = {
   onCancelEdit: () => void;
   onStartEdit: () => void;
   onDelete: () => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
   onDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
   onDragLeave: () => void;
   onDrop: (event: React.DragEvent<HTMLDivElement>) => void;
@@ -62,8 +60,6 @@ export function FolderRowView({
   onCancelEdit,
   onStartEdit,
   onDelete,
-  onDragStart,
-  onDragEnd,
   onDragOver,
   onDragLeave,
   onDrop,
@@ -113,15 +109,11 @@ export function FolderRowView({
         isExpanded && 'is-expanded',
       )}
       style={depth ? { marginLeft: `${depth * ROW_INDENT}px` } : undefined}
-      // Folders do not nest or reorder, so a folder is not something to drag.
-      draggable={false}
       tabIndex={isEditing ? -1 : undefined}
       onFocus={(event) => {
         if (isEditing && event.target === event.currentTarget) rowHeldFocus.current = true;
       }}
       data-folder-id={folderId}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
       // The whole row folds it, not only the button. A tap on a phone is the
       // long-press hook's; a key or assistive tech's press (no pointer) folds
       // it on any layout.

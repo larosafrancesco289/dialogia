@@ -8,7 +8,7 @@ import { applyStreamEvent, createStreamTurn } from '@/lib/anthropic/streamEvents
 import { streamChatCompletion as streamOpenRouter } from '@/lib/openrouter/stream';
 import { createMessageStreamCallbacks } from '@/lib/agent/streamHandlers';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, findMessage } from '@/lib/messages/transcripts';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import { createTestStoreState } from './helpers/createTestStoreState';
@@ -136,7 +136,7 @@ test("a reply's later round of thinking is a new paragraph of its reasoning", as
   closing.onToken?.('Answer.');
   await closing.onDone?.('Answer.', { finishReason: 'stop' });
 
-  const message = state.messagesById[assistant.id];
+  const message = findMessage(state, assistant.id);
   assert.equal(message?.reasoning, 'Let me look this up this time.\n\nThe results agree.');
   // Each stream's thinking stays its own entry on the ledger.
   assert.deepEqual(
@@ -157,5 +157,5 @@ test('agent rounds: thinking after beginRound is a new paragraph', async () => {
   callbacks.beginRound();
   callbacks.onReasoningToken?.('Second round.');
   await callbacks.onDone?.('', { finishReason: 'stop' });
-  assert.equal(state.messagesById[assistant.id]?.reasoning, 'First round.\n\nSecond round.');
+  assert.equal(findMessage(state, assistant.id)?.reasoning, 'First round.\n\nSecond round.');
 });

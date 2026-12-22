@@ -8,7 +8,7 @@ import { createModelIndex, EMPTY_MODEL_INDEX, resolveDefaultModelId } from '@/li
 import { reconcileModelDefaults } from '@/lib/models/defaultResolutions';
 import { createStoreSlice } from '@/lib/store/createSlice';
 import { API_ERROR_CODES, isApiError } from '@/lib/api/errors';
-import { getTransportClient } from '@/lib/transport/registry';
+import { getModelCatalog } from '@/lib/transport/catalogs';
 import { getEndpoint, listEndpoints } from '@/lib/transport/endpointRegistry';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { isBuiltInEndpointId } from '@/lib/transport/endpoints';
@@ -18,7 +18,7 @@ import {
   NOTICE_INVALID_KEY,
 } from '@/lib/store/notices';
 import { notify } from '@/lib/store/notify';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { ChatService } from '@/lib/services/chatService';
 import { repository } from '@/lib/db';
 import type { ModelDescriptor } from '@/lib/types';
@@ -120,8 +120,7 @@ export const createModelSlice = createStoreSlice<ModelSliceState & ModelSliceAct
           }
 
           try {
-            const transportClient = getTransportClient(endpoint.kind);
-            let models = await transportClient.fetchModels(auth);
+            let models = await getModelCatalog(endpoint.kind).fetchModels(auth);
 
             if (endpoint.kind === 'openrouter') {
               // The lists describe OpenRouter's providers alone, so they are
@@ -267,7 +266,7 @@ export const createModelSlice = createStoreSlice<ModelSliceState & ModelSliceAct
           baseUrl,
         };
         try {
-          const models = await getTransportClient(endpoint.kind).fetchModels({ endpoint });
+          const models = await getModelCatalog(endpoint.kind).fetchModels({ endpoint });
           return models.length > 0 ? 'answered' : 'empty';
         } catch (error) {
           return isUnreachable(error) ? 'unreachable' : 'empty';
@@ -278,9 +277,9 @@ export const createModelSlice = createStoreSlice<ModelSliceState & ModelSliceAct
         const endpoint = getEndpoint(endpointId);
         if (!endpoint || !apiKey.trim()) return 'unchecked';
         const auth = buildTransportAuth({ endpoint, apiKey: apiKey.trim() });
-        const client = getTransportClient(endpoint.kind);
+        const catalog = getModelCatalog(endpoint.kind);
         try {
-          await (client.checkKey ? client.checkKey(auth) : client.fetchModels(auth));
+          await (catalog.checkKey ? catalog.checkKey(auth) : catalog.fetchModels(auth));
           return 'accepted';
         } catch (error) {
           return isApiError(error) && error.code === API_ERROR_CODES.UNAUTHORIZED

@@ -4,7 +4,12 @@ import { repository } from '@/lib/db';
 import { connectTabSync, OTHER_TAB_REPLY_TIMEOUT_MS } from '@/lib/store/tabSync';
 import { createTabChannel, type TabAnnouncement } from '@/lib/sync/tabChannel';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import {
+  appendMessagesToChat,
+  getMessagesForChat,
+  findMessage,
+  updateMessage,
+} from '@/lib/messages/transcripts';
 import { adjustActiveTurnCount, clearActiveTurnCount, replyInProgress } from '@/lib/ui/streaming';
 import { NOTICE_REPLY_IN_OTHER_TAB } from '@/lib/store/notices';
 import { resetEndpointRegistryForTest } from '@/lib/transport/endpointRegistry';
@@ -147,7 +152,7 @@ test('saved messages reload into a chat that is loaded, and only mark one that i
 
     const b = tabs.b.store.getState();
     assert.deepEqual(messageIds(tabs.b.store, loaded.id), [first.id, second.id]);
-    assert.equal(b.messagesById[first.id].content, 'one, edited');
+    assert.equal(findMessage(b, first.id)!.content, 'one, edited');
     assert.deepEqual(messageIds(tabs.b.store, lazy.id), [], 'lazy hydration is left to load it');
     assert.equal(b.nonEmptyChatIds[lazy.id], true);
     assert.equal(b.loadedMessageChatIds[lazy.id], undefined);
@@ -167,7 +172,7 @@ test('while this tab writes a reply, another tab’s messages wait until it ends
     const reply = createAssistantMessage({ chatId: chat.id, content: '', createdAt: 2 });
     startTurn(tabs.b.store, chat.id, [mine, reply]);
     tabs.b.store.setState((s) => ({
-      messagesById: { ...s.messagesById, [reply.id]: { ...reply, content: 'streaming here' } },
+      ...updateMessage(s, reply.chatId, reply.id, () => ({ ...reply, content: 'streaming here' })),
     }));
 
     // The other tab's copy of this tab's reply is older than what is on screen.
@@ -177,17 +182,17 @@ test('while this tab writes a reply, another tab’s messages wait until it ends
     tabs.a.channel.post({ kind: 'messages', chatId: chat.id, ids: [reply.id, theirs.id] });
     await tabs.settle();
     assert.deepEqual(messageIds(tabs.b.store, chat.id), [mine.id, reply.id], 'nothing adopted');
-    assert.equal(tabs.b.store.getState().messagesById[reply.id].content, 'streaming here');
+    assert.equal(findMessage(tabs.b.store.getState(), reply.id)!.content, 'streaming here');
 
     // The reply ends, saved as it finished; then the deferred rows come in.
     await repository.saveMessage({ ...reply, content: 'finished' });
     tabs.b.store.setState((s) => ({
-      messagesById: { ...s.messagesById, [reply.id]: { ...reply, content: 'finished' } },
+      ...updateMessage(s, reply.chatId, reply.id, () => ({ ...reply, content: 'finished' })),
     }));
     endTurn(tabs.b.store, chat.id);
     await tabs.settle();
     assert.deepEqual(messageIds(tabs.b.store, chat.id), [mine.id, reply.id, theirs.id]);
-    assert.equal(tabs.b.store.getState().messagesById[reply.id].content, 'finished');
+    assert.equal(findMessage(tabs.b.store.getState(), reply.id)!.content, 'finished');
   } finally {
     tabs.close();
   }
@@ -286,7 +291,7 @@ test('a reply another tab is writing shows as in progress, never as cut off, and
     tabs.a.channel.post({ kind: 'messages', chatId: chat.id, ids: [reply.id] });
     await tabs.settle();
     const b = tabs.b.store.getState();
-    assert.equal(b.messagesById[reply.id].content, 'Because');
+    assert.equal(findMessage(b, reply.id)!.content, 'Because');
     const progress = replyInProgress(false, reply.id, b.repliesInOtherTabs[chat.id] ?? []);
     assert.equal(progress.busy, true);
     assert.equal(progress.isWriting(reply.id), true, 'rendered as streaming: no cut-off note');
@@ -303,8 +308,8 @@ test('a reply another tab is writing shows as in progress, never as cut off, and
     await tabs.settle();
     const after = tabs.b.store.getState();
     assert.equal(after.repliesInOtherTabs[chat.id], undefined);
-    assert.equal(after.messagesById[reply.id].content, 'Because.');
-    assert.equal(after.messagesById[reply.id].cutOff, undefined);
+    assert.equal(findMessage(after, reply.id)!.content, 'Because.');
+    assert.equal(findMessage(after, reply.id)!.cutOff, undefined);
   } finally {
     tabs.close();
   }

@@ -73,7 +73,8 @@ export type TransportFetchModelsOptions = {
   signal?: AbortSignal;
 };
 
-export type TransportClient = {
+/** Asking a provider what it serves, and whether a key is good. */
+export type ModelCatalog = {
   fetchModels: (
     auth: TransportAuth,
     opts?: TransportFetchModelsOptions,
@@ -83,6 +84,10 @@ export type TransportClient = {
    * it refuses a bad key on its model list, which is asked instead.
    */
   checkKey?: (auth: TransportAuth) => Promise<void>;
+};
+
+/** Talking to a provider's models. Loaded with the turn that needs it. */
+export type ChatTransport = {
   chatCompletion: (params: TransportChatParams) => Promise<ChatCompletion>;
   streamChatCompletion: (params: TransportStreamParams) => Promise<void>;
 };

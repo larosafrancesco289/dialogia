@@ -11,7 +11,7 @@ setup and deployment see [README.md](README.md). For how to work in the repo see
 ## The shape of it
 
 ```
-index.html ──▶ src/main.tsx ──▶ src/router.tsx ──▶ HomeClient / MobileShell
+index.html ──▶ src/main.tsx ──▶ App ──▶ DesktopShell / MobileShell + AppOverlays
                                        │
                                        ▼
      ┌─────────────────────────────────────────────────────────────┐
@@ -30,6 +30,9 @@ index.html ──▶ src/main.tsx ──▶ src/router.tsx ──▶ HomeClient 
         src/lib/db/**  (IndexedDB)      provider API
         src/lib/keys/** (IndexedDB)
 ```
+
+There is one page and no router. `src/main.tsx` sends any other address home, and `CrashBoundary`
+shows a page of its own if the app fails to draw.
 
 One thing sits beside that stack rather than inside it. `src/modules/` holds removable feature
 modules. Today there is one, `tutor`. Core reaches a module only through `src/lib/modules.ts`.
@@ -50,7 +53,8 @@ specification, and this list is the summary. A violation fails `bun run lint` ev
 Two consequences are worth knowing in advance.
 
 - A helper both the agent and the services need belongs in a layer both may import. User-facing
-  notice text lives in `src/lib/store/notices.ts` for exactly this reason.
+  notice text lives in `src/lib/store/notices.ts` for exactly this reason. The same rule keeps the
+  import graph free of cycles.
 - The `rehype-raw` ban is a security control. Model output is untrusted and a user's own provider
   keys live in the same origin, so the markdown pipeline must never render raw HTML.
 
@@ -67,21 +71,24 @@ does nothing else. Every consumer that needs a store builds from `buildStoreInit
 that includes the app, the tests and the headless tutor runner. Adding a field or an action means
 editing exactly one slice file. There are no mirrors.
 
-The core slices are `chatSlice`, `messageSlice`, `modelSlice`, `uiSlice` and `endpointSlice`.
-Modules contribute their own through `AppModule.storeSlice`, and augment `ModuleStoreActions` by
-declaration merging so their actions are typed on the composed store.
+The core slices are `chatSlice`, `messageSlice`, `modelSlice`, `memorySlice`, `uiSlice` and
+`endpointSlice`. Modules contribute their own through `AppModule.storeSlice`, and augment
+`ModuleStoreActions` by declaration merging so their actions are typed on the composed store.
 
-### Messages are indexed, and hydrated lazily
+### Messages: one list per chat
 
-Messages live in `messagesById` plus `messageIdsByChatId`. Always go through the helpers in
-`src/lib/messages/indexing.ts`. Nothing should touch those maps directly.
+`messagesByChatId` holds each chat's messages as one immutable list in reading order, and
+`src/lib/messages/transcripts.ts` is the only code that knows it. Changing a message copies that
+chat's list and nothing else, so writing a reply costs the same with ten saved messages or a hundred
+thousand. (An earlier shape, every message in one map by id, was copied on each flush and took half
+of a reply's main-thread time for someone with a long history.) Its functions return patches for
+`set`; one that changes nothing is `{}`, so patches can be spread together in any order.
 
-**Startup loads only the selected chat's messages.** Other chats hydrate on selection through
-`ensureChatMessagesLoaded`, or during browser idle as a prefetch. `loadedMessageChatIds` and
-`nonEmptyChatIds` track what is in memory, and both are ephemeral. Anything that needs every
-message, usage statistics for instance, must call `ensureAllChatMessagesLoaded` first. Export,
-import, and full-text quick search (`repository.searchMessages`, opened by `Cmd/Ctrl+K`) read the
-database directly and keep unloaded chats out of memory.
+**Only the open chat's messages are sure to be in memory.** Startup reads that chat alone, then the
+latest dozen while the browser is idle. Any other loads when opened (`ensureChatMessagesLoaded`),
+which takes a few milliseconds. `loadedMessageChatIds` and `nonEmptyChatIds` track what is in memory
+and are ephemeral. Work over every message (export, import, usage, quick search) goes to the
+repository, which reads the table in short pages, so a scan never holds up a reply being saved.
 
 ### A reply's versions
 
@@ -114,11 +121,16 @@ Keys live in a database of their own so that `exportAll`/`importAll`, which walk
 database, cannot reach them even by accident. "Keys are never exported" is structural rather than a
 rule someone has to remember.
 
-Persisted UI state is composed rather than enumerated. Each slice and each module exports a
+Persisted UI state is composed rather than enumerated. Each slice exports a
 `PersistFragment` with `partialize` and an optional `merge`, and `src/lib/store/persistence.ts`
 folds them together. A fragment's `merge` sees the untouched current state, because the blind key
 spread above it has already replaced its key with the persisted partial. Migrations stay central in
 `src/lib/store/migrations.ts`, since they operate on raw JSON that may name removed fields.
+
+The store asks to be saved on every update. `createPersistedStateReader` gives back the same object
+until a persisted key changes (a fragment reads only the keys it returns, so those keys decide), and
+`preferenceStorage.ts` writes only when the text differs from what is saved. A reply arriving
+therefore writes no preferences and wakes no other tab.
 
 **Persisted key names are a compatibility surface.** `tests/persistedStoreCompat.test.ts` round-trips
 a pre-refactor blob through migrate → merge → partialize and asserts the exact key set.
@@ -212,14 +224,29 @@ questions still see the latest ones. An image or recording the turn's model cann
 
 ### Two invariants in the streaming path
 
-**Token flushes are batched.** `src/lib/agent/streaming/accumulator.ts` coalesces tokens on a 32 ms
-cadence, the value of `flushIntervalMs` in that file. Rendering per token instead would be visibly
-worse on long replies.
+**Token flushes are batched.** `src/lib/agent/streaming/accumulator.ts` hands words on every 32 ms,
+on a frame. Nothing hurries it, a newline or a long piece included: a fast model writes several lines
+within one frame, and an update nobody can see still costs a render.
 
 **The partial message is checkpointed to IndexedDB during the stream.** A crash or a reload mid-reply
 must not lose the text already on screen.
 
 Preserve both when touching this path.
+
+### The transcript
+
+`MessageList` renders a `MessageCard` per message. A card is memoized on its message object and a few
+booleans (is it last, being written, being edited), and gets everything it shares with its neighbours
+from `useTranscript()`: the chat, the models, the display settings, and actions that read the store
+when called and so never change identity. A word arriving re-renders one card.
+
+The list measures itself in a `ResizeObserver`, after layout, and otherwise only when a turn starts
+(`useMessageScrolling`). A finished reply keeps the component tree it was written in (`ReplyBody`),
+so its end rebuilds nothing.
+
+A draft, its words and its files, belongs to a chat (`src/lib/composer/drafts.ts`) and outlives the
+composer showing it. What the next message is sent with is changed in one place for the composer's
+buttons and its slash commands (`composer/nextMessage.ts`).
 
 During streaming the UI renders through `StreamingMarkdown`, which memoizes completed blocks
 (`src/lib/markdown/blocks.ts`) and re-parses only the growing tail. Never render the full document
@@ -251,8 +278,9 @@ type ProviderEndpoint = {
 };
 ```
 
-The set of transport _implementations_ is closed, and holds three clients in
-`src/lib/transport/registry.ts`. The set of _endpoints_ is open. OpenRouter and Anthropic are frozen
+The set of transport _implementations_ is closed. Each has two halves, apart because the app lists
+models as it opens and talks to one later: its model list (`src/lib/transport/catalogs.ts`) and its
+chat client (`src/lib/transport/registry.ts`, loaded with the turn). The set of _endpoints_ is open. OpenRouter and Anthropic are frozen
 built-ins, and the user adds OpenAI-compatible endpoints (Ollama, LM Studio, llama.cpp, vLLM) as
 configuration.
 
@@ -380,8 +408,7 @@ one. Removing a feature is deleting its directory and its entry in that file.
 
 A module has two halves.
 
-- **The boot half** is `storeSlice`, `persistFragment`, `decorateMessage`, `settingsDefaults`,
-  `panels`, `hasRightPanelContent`, `onBootstrap`, and the hooks core calls through
+- **The boot half** is `storeSlice`, `settingsDefaults`, `panels`, `hasRightPanelContent`, `onBootstrap`, and the hooks core calls through
   `src/lib/modules.ts`: `onChatDeleted` (after a chat is deleted), `onEventsChangedElsewhere`
   (another tab changed a chat's stored event log), `onReplyRetracted` (awaited
   before a reply is regenerated, including an edit that reruns it), `onChatBranched` (awaited
@@ -414,6 +441,9 @@ repository validates only that), `Message.tutorSeq`, `Message.ledger`, and the p
 (`Message.tutor`, `Message.learnerModel`, `Message.planUpdates`, the plan and learner model in
 `ChatSettings.features.tutor`), which are kept readable but are read only by the tutor's one-time
 legacy import. The module owns all behaviour.
+
+The boot half is kept thin in turn: the tutor's slice holds the sessions and hands every operation to
+`store/tutorLog.ts`, which loads, with the engine and its validation, the first time a chat needs it.
 
 ### Long-term memory
 
@@ -588,6 +618,37 @@ default system prompt already answers in the language the person writes in.
 Neither Newsreader nor Plus Jakarta Sans draws Greek: `styles/fonts.css` adds Source Serif 4 and
 Manrope under the same family names with a Greek `unicode-range`, fetched only when Greek shows.
 
+## What keeps it fast
+
+Three things guard it, since none of this shows until someone with years of chats opens the app on a
+phone.
+
+- **`bun run budget`** fails when a first visit's JavaScript or CSS outgrows its limit (CI runs it).
+- **`bun run bench`** drives a production build seeded with 400 chats and 9,600 messages, on a CPU
+  slowed four times, and prints what a person feels: opening, switching chats, typing, searching, a
+  long reply. `--json FILE` keeps the numbers to compare two builds; `--trace FILE` records the reply
+  for the browser's profiler.
+- **The rules under "Speed" in [AGENTS.md](AGENTS.md)**, each of which was once broken.
+
+What loads when:
+
+| When                        | What                                                                        |
+| --------------------------- | --------------------------------------------------------------------------- |
+| First screen                | React, the store, Dexie, the shell, English                                 |
+| At once, in parallel        | The markdown renderer, the animation engine, the chosen language            |
+| Idle                        | Settings, the latest chats' messages                                        |
+| First use                   | The turn pipeline and chat clients, the tutor, each dialog, backup checks   |
+| First message that needs it | KaTeX, a code language's grammar; Mermaid's diagram engines, the PDF reader |
+
+The service worker downloads the app on a first visit, so it opens and answers offline (from a local
+server). Only the last two, the heaviest by far, are left out: they are built into
+`assets/on-demand/` and kept from their first use. Anything any reply may need belongs in the
+download, because someone running a model on their own machine may have no internet to fetch it from.
+
+A chunk that will not load is survived by whatever asked for it (code stays plain, a diagram says it
+could not be drawn). `ui/newBuild.ts` reloads the page only when the site really serves a newer build,
+and never over a reply being written.
+
 ## Deployment
 
 `bun run build` emits `dist/`, a static site. There is no worker, no API route and no environment
@@ -606,8 +667,8 @@ A browser-held key is readable by the page holding it. That is inherent to bring
 (BYOK), and no storage choice changes it. These are the controls that keep the door closed.
 
 - `rehype-raw` is absent and lint-banned, so react-markdown escapes raw HTML in model output.
-- `dangerouslySetInnerHTML` appears once, in the code-block renderer, fed by `Prism.highlight` or a
-  local `escapeHtml` fallback.
+- `dangerouslySetInnerHTML` appears once, in the code-block renderer, fed only by
+  `components/markdown/prism.ts`: Prism's output, which it escapes, or the escaped source.
 - Mermaid runs with `securityLevel: 'strict'`.
 - Link hrefs pass through react-markdown's default `urlTransform`, which strips dangerous
   protocols. This matters because citation markers inject search-result URLs, which are
@@ -626,7 +687,9 @@ A browser-held key is readable by the page holding it. That is inherent to bring
 
 | Concern                  | Path                                                                                        |
 | ------------------------ | ------------------------------------------------------------------------------------------- |
-| SPA shell, routes        | `index.html`, `src/main.tsx`, `src/router.tsx`                                              |
+| App shell                | `index.html`, `src/main.tsx`, `src/components/{App,AppOverlays}.tsx`                        |
+| Transcript               | `src/components/chat/MessageList.tsx`, `src/components/message/**`                          |
+| Composer                 | `src/components/chat/Composer.tsx`, `src/components/composer/**`, `src/lib/composer/**`     |
 | React tree               | `src/components/**`                                                                         |
 | Store and persistence    | `src/lib/store/**`                                                                          |
 | Turn lifecycle           | `src/lib/services/**`, `src/lib/turns/**`                                                   |

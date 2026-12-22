@@ -1,21 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './MessageCard.module.css';
 import { useT } from '@/lib/i18n';
+import { isApplePlatform } from '@/lib/ui/globalShortcuts';
 
-/**
- * Your message's actions: copy and edit, under the bubble on the right,
- * shown on hover. Hidden while editing; the edit bar takes over.
- */
-export function MessageActions({
-  isEditing,
-  isMobile,
-  children,
-}: {
-  isEditing: boolean;
-  isMobile: boolean;
-  children: ReactNode;
-}) {
-  if (isEditing) return null;
+/** Your message's actions: copy and edit, under the bubble on the right, shown on hover. */
+export function MessageActions({ isMobile, children }: { isMobile: boolean; children: ReactNode }) {
   return (
     <div
       className={`${styles.actions} message-actions`}
@@ -27,11 +16,7 @@ export function MessageActions({
 }
 
 /** The key held with Enter to save or send: ⌘ on Apple devices, Ctrl elsewhere. */
-export const ENTER_MODIFIER =
-  typeof navigator !== 'undefined' &&
-  /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
-    ? '⌘'
-    : 'Ctrl';
+export const ENTER_MODIFIER = isApplePlatform() ? '⌘' : 'Ctrl';
 
 /** Save and cancel under a message being edited, with the shortcut named. */
 export function MessageEditBar({ onSave, onCancel }: { onSave: () => void; onCancel: () => void }) {

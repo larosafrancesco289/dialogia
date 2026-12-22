@@ -13,6 +13,13 @@ const en = {
   'common.close': 'Close',
   'common.dismiss': 'Dismiss',
 
+  // The page when the app itself fails
+  'crash.title': 'Something went wrong',
+  'crash.body':
+    'Dialogia could not draw this page. Your chats are saved in this browser, and nothing is lost.',
+  'crash.reload': 'Reload',
+  'crash.details': 'Details for a bug report',
+
   // Welcome and first run
   'welcome.headline.first': 'Welcome to {name}',
   'welcome.headline.learn': 'What will you {word}?',
@@ -357,6 +364,7 @@ const en = {
   'sidebar.folders': 'Folders',
   'sidebar.search': 'Search chats',
   'sidebar.noMatch': 'No chats match “{query}”.',
+  'sidebar.searchMessages': 'Search messages for “{query}”',
   'sidebar.today': 'Today',
   'sidebar.previous7': 'Previous 7 days',
   'sidebar.previous30': 'Previous 30 days',

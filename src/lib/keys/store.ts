@@ -34,25 +34,7 @@ type KeyTable = {
   delete: (ref: string) => PromiseLike<unknown>;
 };
 
-function createMemoryKeyTable(): KeyTable {
-  const records = new Map<string, StoredKey>();
-  return {
-    toArray: async () => Array.from(records.values()),
-    put: async (record) => {
-      records.set(record.ref, record);
-    },
-    delete: async (ref) => {
-      records.delete(ref);
-    },
-  };
-}
-
-const hasIndexedDb =
-  typeof globalThis !== 'undefined' && 'indexedDB' in globalThis && globalThis.indexedDB != null;
-
-let table: KeyTable = hasIndexedDb
-  ? (new KeyDb().keys as unknown as KeyTable)
-  : createMemoryKeyTable();
+let table: KeyTable = new KeyDb().keys;
 
 /** Synchronous mirror of the store; the request path cannot await. */
 let cache = new Map<string, string>();
@@ -192,9 +174,9 @@ export function describeKey(ref?: string): string | undefined {
   return value.length <= 4 ? '••••' : `••••${value.slice(-4)}`;
 }
 
-/** @internal Test seam: swap the backing table (and the announcement) and reset the cache. */
+/** @internal Test seam: a fresh backing table (and announcement), and an empty cache. */
 export function resetKeyStoreForTest(next?: KeyTable, announce?: () => void) {
-  table = next ?? createMemoryKeyTable();
+  table = next ?? new KeyDb(`${KEY_DB_NAME}-${Date.now()}-${Math.random()}`).keys;
   announceKeysChanged = announce ?? (() => tabChannel.post({ kind: 'keys' }));
   cache = new Map();
   rejected.clear();

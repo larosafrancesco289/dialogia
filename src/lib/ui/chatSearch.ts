@@ -3,7 +3,7 @@
 // for the quick search dialog across chats and persisted messages.
 
 import type { Chat } from '@/lib/types';
-import type { MessageSearchRecord } from '@/lib/db/repository';
+import { tokenizeQuery, type MessageSearchRecord } from '@/lib/messages/search';
 import { markdownToPlainText } from '@/lib/markdown/plainText';
 import { displayChatTitle } from '@/lib/ui/chatTitle';
 import { compareByRecency } from '@/lib/ui/sidebar/folderTree';
@@ -17,11 +17,6 @@ export type MessageSearchHit = {
   createdAt: number;
   excerpt: string;
 };
-
-/** Distinct lowercase search words from the user's input. */
-export function tokenizeQuery(query: string): string[] {
-  return Array.from(new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean)));
-}
 
 /**
  * Chats matching every word in `query`, ordered by recency. An empty query

@@ -29,6 +29,18 @@ export function canFocus(el: Element | null | undefined): el is HTMLElement {
 export const COMPOSER_FIELD_SELECTOR = 'textarea.composer-field';
 
 /**
+ * Opens the last question for editing, by its own Edit button: where that is not offered
+ * (a reply is being written, a tutor's ledger line) there is nothing to open.
+ */
+export function editLastQuestion(): boolean {
+  const question = [...document.querySelectorAll('.message-user-body')].at(-1);
+  const edit = question?.closest('[data-mid]')?.querySelector('button[data-action="edit"]');
+  if (!(edit instanceof HTMLElement)) return false;
+  edit.click();
+  return true;
+}
+
+/**
  * Sends focus to the composer: where the reader goes next when what held
  * focus (a reply's footer) goes away as a new reply starts.
  */

@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { CheckIcon, ChevronDownIcon, ClipboardIcon } from '@heroicons/react/24/outline';
 import type { MessageActivityItem, ToolCallLogEntry } from '@/lib/types';
-import { copyText } from '@/lib/clipboard';
+import { useCopied } from '@/lib/hooks/useCopied';
 import {
   buildOrderedResponseActivity,
   summarizeActivity,
@@ -41,7 +41,7 @@ export function ResponseContextPanel({
   const t = useT();
   const bodyId = useId();
   const revealClass = useRevealOnOpen(expanded);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopied();
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const hasReasoning = reasoning.trim().length > 0;
   const sortedToolCalls = useMemo(
@@ -93,13 +93,6 @@ export function ResponseContextPanel({
     !isStreaming
   )
     return null;
-
-  const copyReasoning = async () => {
-    if (!hasReasoning) return;
-    if (!(await copyText(reasoning))) return;
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
-  };
 
   const showSourcesEntry = hasSources || isSearching;
   // One word pair names the work: "Thinking" for as long as the model is at
@@ -164,7 +157,7 @@ export function ResponseContextPanel({
                   className={`icon-button response-ledger__copy${copied ? ' is-success' : ''}`}
                   aria-label={t(copied ? 'message.copied' : 'activity.copyThinking')}
                   title={t(copied ? 'message.copied' : 'activity.copyThinking')}
-                  onClick={copyReasoning}
+                  onClick={() => void copy(reasoning)}
                 >
                   {copied ? (
                     <CheckIcon className="h-3.5 w-3.5" />

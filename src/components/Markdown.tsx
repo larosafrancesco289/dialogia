@@ -7,7 +7,7 @@ import { preloadKatex } from '@/components/markdown/loadKatex';
 export type { MarkdownCitationSource } from '@/lib/markdown/citations';
 
 // react-markdown plus the remark/rehype/micromark chain is ~70 kB gz and nothing
-// on first paint needs it. React.lazy is used instead of `lazyClient` because the
+// on first paint needs it. React.lazy is used instead of `lazyComponent` because the
 // fallback has to see `content` to show the text while the chunk loads.
 const loadRenderer = () => import('@/components/markdown/MarkdownRenderer');
 const MarkdownRenderer = lazy(() =>

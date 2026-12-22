@@ -224,4 +224,10 @@
     font-size: 0.75rem;
     color: var(--color-fg-muted);
   }
+  /* An on-screen keyboard has neither arrows nor Escape. */
+  @media (hover: none) and (pointer: coarse) {
+    .quick-search__footer {
+      display: none;
+    }
+  }
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dropsMemoryWrites } from '@/lib/messages/versions';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat } from '@/lib/messages/transcripts';
 import { NOTICE_REPLACED_REPLY_CHANGED_MEMORY } from '@/lib/store/notices';
 import type { StoreState } from '@/lib/store/types';
 import type { MemoryWrite, Message } from '@/lib/types';

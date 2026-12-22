@@ -7,6 +7,7 @@ export * from '@/modules/tutor/engine/events';
 export * from '@/modules/tutor/engine/explain';
 export * from '@/modules/tutor/engine/flags';
 export * from '@/modules/tutor/engine/fold';
+export * from '@/modules/tutor/engine/log';
 export * from '@/modules/tutor/engine/phase';
 export * from '@/modules/tutor/engine/plan';
 export * from '@/modules/tutor/engine/render';

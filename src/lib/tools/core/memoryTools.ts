@@ -17,7 +17,7 @@ import {
   resolveFolder,
   type WritePlan,
 } from '@/lib/memory/writes';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { getMessage, updateMessage } from '@/lib/messages/transcripts';
 import {
   MEMORY_FORGET_TOOL,
   MEMORY_READ_TOOL,
@@ -82,7 +82,7 @@ const readMemory: PlanningToolHandler = async ({ parsedArgs, context }) => {
  */
 function replyReadTheWeb({ aggregatedResults, context }: ToolExecutionArgs): boolean {
   if (aggregatedResults.length > 0) return true;
-  const reply = context.get().messagesById[context.assistantMessage.id];
+  const reply = getMessage(context.get(), context.chatId, context.assistantMessage.id);
   if (Array.isArray(reply?.annotations) && reply.annotations.length > 0) return true;
   return !!reply?.toolCalls?.some((call) => isSearchTool(call.name) && call.status === 'success');
 }
@@ -105,13 +105,12 @@ async function apply(plan: WritePlan, context: ToolExecutionContext) {
       hint: 'Tell the person it was not saved; they can add it themselves on their Memory page.',
     });
   }
-  set((state) => {
-    const result = updateMessageById(state, chatId, assistantMessage.id, (msg) => ({
+  set((state) =>
+    updateMessage(state, chatId, assistantMessage.id, (msg) => ({
       ...msg,
       memoryWrites: [...(msg.memoryWrites ?? []), plan.write],
-    }));
-    return result ?? {};
-  });
+    })),
+  );
   return done({ ok: true, id: noteHandle(plan.write.noteId), action: plan.write.action });
 }
 

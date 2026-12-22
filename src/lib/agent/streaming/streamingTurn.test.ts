@@ -1,3 +1,4 @@
+import { findMessage } from '@/lib/messages/transcripts';
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,6 @@ import { createPipelineClient } from '@/lib/agent/pipelineClient';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { createModelIndex } from '@/lib/models';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { buildMessageIndex } from '@/lib/messages/indexing';
 import type { Message, ModelDescriptor } from '@/lib/types';
 import type { ModelMessage, ToolDefinition } from '@/lib/agent/types';
 import type { StreamCallbacks } from '@/lib/transport/types';
@@ -115,7 +115,7 @@ async function runTurn({
   const memoryChanges: unknown[] = [];
   const { state, set, get } = createTestStoreState({
     chats: [chat],
-    ...buildMessageIndex({ [chatId]: [assistantMessage] }),
+    messagesByChatId: { [chatId]: [assistantMessage] },
     models: [model],
     modelIndex: createModelIndex([model]),
     memory: { folders: missingBuiltInFolders([], 1), notes: [], loaded: true },
@@ -137,7 +137,7 @@ async function runTurn({
       requests.push(messages);
       roles.push(messages.map((message) => message.role));
       toolChoices.push(toolChoice);
-      visibleAtStart.push(get().messagesById[assistantMessage.id]?.content ?? '');
+      visibleAtStart.push(findMessage(get(), assistantMessage.id)?.content ?? '');
       const round = rounds[Math.min(roles.length, rounds.length) - 1];
       round({ callbacks, controller });
     },
@@ -194,7 +194,7 @@ async function runTurn({
     toolChoices,
     visibleAtStart,
     memoryChanges,
-    message: get().messagesById[assistantMessage.id],
+    message: findMessage(get(), assistantMessage.id),
     lastPersisted: persisted[persisted.length - 1],
   };
 }

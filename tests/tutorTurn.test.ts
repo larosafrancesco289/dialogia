@@ -12,8 +12,12 @@ import { buildTransportAuth } from '@/lib/auth/transport';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { createModelIndex } from '@/lib/models';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import {
+  appendMessagesToChat,
+  getMessagesForChat,
+  findMessage,
+  updateMessage,
+} from '@/lib/messages/transcripts';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import type { StreamCallbacks, TransportStreamParams } from '@/lib/transport/types';
@@ -126,10 +130,8 @@ function session() {
       createdAt: (clock += 1),
     });
     store.setState((s) => appendMessagesToChat(s, chatId, [user, assistant]));
-    const updateMessage = (patch: Partial<Message>) =>
-      store.setState(
-        (s) => updateMessageById(s, chatId, assistant.id, (m) => ({ ...m, ...patch })) ?? {},
-      );
+    const patchReply = (patch: Partial<Message>) =>
+      store.setState((s) => updateMessage(s, chatId, assistant.id, (m) => ({ ...m, ...patch })));
     const lifecycle = createTurnLifecycle({
       chatId,
       assistantMessageId: assistant.id,
@@ -138,7 +140,7 @@ function session() {
       getChatForTurn: () => store.getState().chats[0],
       set: store.setState,
       get: store.getState,
-      updateMessage,
+      updateMessage: patchReply,
     });
     const settings = resolveTurnSettings({
       chat,
@@ -170,7 +172,7 @@ function session() {
       hooks: lifecycle.hooks,
       pipeline,
     });
-    return { requests, message: () => store.getState().messagesById[assistant.id] };
+    return { requests, message: () => findMessage(store.getState(), assistant.id)! };
   };
 
   /** Regenerates a reply the way the app does: retract what it recorded, then rerun it. */
@@ -199,7 +201,7 @@ function session() {
       controller: new AbortController(),
       pipeline,
     });
-    return { requests, message: () => store.getState().messagesById[messageId] };
+    return { requests, message: () => findMessage(store.getState(), messageId)! };
   };
 
   const tutor = () => store.getState().tutorSessions[chatId];

@@ -5,7 +5,7 @@ import type { Chat } from '@/lib/types';
 import type { StoreState } from '@/lib/store/types';
 import { readNextOverrides } from '@/lib/ui/next';
 import { isTutorRuntimeEnabled } from '@/lib/policy/runtime';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import { NATIVE_SEARCH_MODE } from '@/lib/types/enums';
 
@@ -22,8 +22,7 @@ export const selectCurrentChat = (state: StoreState) => {
 export const selectOnWelcomePage = (state: StoreState) => {
   const chat = selectCurrentChat(state);
   return (
-    !chat ||
-    (!state.nonEmptyChatIds[chat.id] && (state.messageIdsByChatId[chat.id]?.length ?? 0) === 0)
+    !chat || (!state.nonEmptyChatIds[chat.id] && getMessagesForChat(state, chat.id).length === 0)
   );
 };
 

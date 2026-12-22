@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { motionTransition } from '@/lib/ui/motion';
 import type { ReasoningEffort } from '@/lib/types';
 import { useBackToClose } from '@/lib/hooks/useBackToClose';
@@ -83,7 +83,7 @@ function ReasoningMenu({
   const rows = topDown(efforts);
 
   return (
-    <motion.div
+    <m.div
       ref={menuRef}
       role="radiogroup"
       aria-label={t('effort.title')}
@@ -157,7 +157,7 @@ function ReasoningMenu({
           </button>
         </Fragment>
       ))}
-    </motion.div>
+    </m.div>
   );
 }
 

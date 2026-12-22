@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { ChevronLeftIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { IconButton } from '@/components/ui/IconButton';
 import { SettingsSearch } from '@/components/settings/SettingsSearch';
@@ -57,7 +57,7 @@ export function SettingsDrawerShell({
           <>
             {/* Backdrop */}
             <DialogOverlay
-              as={motion.div}
+              as={m.div}
               className="scrim scrim--motion z-[70]"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -67,7 +67,7 @@ export function SettingsDrawerShell({
             />
 
             {/* Drawer */}
-            <motion.div
+            <m.div
               ref={(el) => {
                 if (drawerRef && 'current' in drawerRef) {
                   (drawerRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
@@ -118,7 +118,7 @@ export function SettingsDrawerShell({
               </header>
 
               {children}
-            </motion.div>
+            </m.div>
           </>
         </DialogPortal>
       )}

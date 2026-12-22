@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m, useDragControls, useReducedMotion } from 'framer-motion';
 import { DialogPortal } from '@/components/ui/Dialog';
 import { motionTransition } from '@/lib/ui/motion';
 import { useBackToClose } from '@/lib/hooks/useBackToClose';
@@ -53,7 +53,7 @@ export function BottomSheet({
       <AnimatePresence>
         {open && (
           <div className="bottom-sheet-layer" key="sheet">
-            <motion.div
+            <m.div
               className="bottom-sheet-scrim"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -62,7 +62,7 @@ export function BottomSheet({
               onClick={onClose}
               aria-hidden="true"
             />
-            <motion.div
+            <m.div
               ref={sheetRef}
               className={`bottom-sheet${tall ? ' bottom-sheet--tall' : ''}`}
               role="dialog"
@@ -94,7 +94,7 @@ export function BottomSheet({
                 {title && <div className="bottom-sheet__title">{title}</div>}
               </div>
               <div className="bottom-sheet__body">{children}</div>
-            </motion.div>
+            </m.div>
           </div>
         )}
       </AnimatePresence>

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeUsageSummary } from '@/lib/ui/usageSummary';
-import { createMemoryDb } from '@/lib/db/memory';
+import { freshDb } from '../../../tests/helpers/freshDb';
 import { createRepository } from '@/lib/db/repository';
 import { addVersion } from '@/lib/messages/versions';
 import { ChatService } from '@/lib/services/chatService';
@@ -99,7 +99,7 @@ test('computeUsageSummary distinguishes unpriced models from explicitly free pri
 });
 
 test('repository.loadUsageRecords skips branched copies, imported history, and empty failed turns, and preserves version dates', async () => {
-  const repo = createRepository(createMemoryDb());
+  const repo = createRepository(freshDb());
   const sourceChat = makeChat({ id: 'c1', title: 'Original' });
   const originalReply = {
     id: 'a1',

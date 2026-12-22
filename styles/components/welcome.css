@@ -25,3 +25,44 @@
     border-left: 2px solid color-mix(in oklab, var(--color-fg) 55%, transparent);
   }
 }
+
+@layer components {
+  /* The page when the app itself fails to draw. */
+  .crash {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    min-height: 100dvh;
+    padding: var(--space-6);
+    text-align: center;
+  }
+  .crash__mark {
+    width: 3rem;
+    height: auto;
+  }
+  .crash__title {
+    font-family: var(--font-serif-assistant);
+    font-size: 1.75rem;
+  }
+  .crash__body {
+    max-width: 26rem;
+    color: var(--color-fg-muted);
+  }
+  .crash__details {
+    max-width: min(100%, 40rem);
+    font-size: 0.8125rem;
+    color: var(--color-fg-muted);
+  }
+  .crash__details summary {
+    cursor: pointer;
+  }
+  .crash__details pre {
+    margin-top: var(--space-2);
+    max-height: 40dvh;
+    overflow: auto;
+    text-align: start;
+    white-space: pre-wrap;
+  }
+}

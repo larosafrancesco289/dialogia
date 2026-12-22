@@ -7,7 +7,7 @@
 
 import { repository } from '@/lib/db';
 import { reloadKeys } from '@/lib/keys/store';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { notifyChatDeleted, notifyEventsChangedElsewhere } from '@/lib/modules';
 import { removeChatState } from '@/lib/store/chatSlice';
 import type { StoreGetter, StoreSetter, StoreState } from '@/lib/store/types';
@@ -51,7 +51,8 @@ const sameIds = (a: string[] | undefined, b: string[]) =>
  */
 export function startedReplyIds(state: StoreState, previous: StoreState, chatId: string) {
   const replies = getMessagesForChat(state, chatId).filter((m) => m.role === 'assistant');
-  const changed = replies.filter((m) => previous.messagesById[m.id] !== m).map((m) => m.id);
+  const before = new Set(getMessagesForChat(previous, chatId));
+  const changed = replies.filter((m) => !before.has(m)).map((m) => m.id);
   if (changed.length) return changed;
   const latest = replies[replies.length - 1];
   return latest ? [latest.id] : [];

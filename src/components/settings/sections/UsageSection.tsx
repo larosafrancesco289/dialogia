@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { SettingsSection } from '@/components/settings/SettingsSection';
 import { formatCost } from '@/components/message/MessageColophon';
 import { repository } from '@/lib/db';
-import type { UsageRecord } from '@/lib/db/repository';
+import type { UsageRecord } from '@/lib/messages/usage';
 import { useChatStore } from '@/lib/store';
 import { computeUsageSummary, type UsageRange } from '@/lib/ui/usageSummary';
 import { indexForKey } from '@/lib/ui/focus';

@@ -11,7 +11,7 @@ import { parseArgs, type ArgMap } from '@/lib/cli/args';
 import { loadEnvDefaults } from '@/lib/cli/env.node';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { getOpenRouterKeyFallback } from '@/lib/env/keys';
-import { fetchModels } from '@/lib/openrouter';
+import { fetchModels } from '@/lib/openrouter/models';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import type { Chat, ModelDescriptor } from '@/lib/types';
 import { ReasoningEffortEnum, type ReasoningEffort } from '@/lib/types/enums';

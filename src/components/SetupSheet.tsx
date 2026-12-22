@@ -1,6 +1,6 @@
 import { motionTransition } from '@/lib/ui/motion';
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { DialogOverlay, DialogPortal } from '@/components/ui/Dialog';
 import { ConnectForm } from '@/components/connect/ConnectForm';
 import { useChatStore } from '@/lib/store';
@@ -40,7 +40,7 @@ export function SetupSheet() {
         {/* At a fixed height, not centred: a fold opening, or another way to
             connect, never moves the title. */}
         <div className="setup-scroller fixed inset-0 z-[95] flex items-start justify-center overflow-y-auto">
-          <motion.div
+          <m.div
             ref={surfaceRef}
             className="dialog max-w-md"
             role="dialog"
@@ -65,7 +65,7 @@ export function SetupSheet() {
                 {t('common.notNow')}
               </button>
             </div>
-          </motion.div>
+          </m.div>
         </div>
       </DialogOverlay>
     </DialogPortal>

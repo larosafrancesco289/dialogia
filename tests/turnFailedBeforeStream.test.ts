@@ -2,6 +2,7 @@
 // it outright) must end marked as failed, in the store and on disk, so it does
 // not sit there as an empty block once the toast is gone, or after a reload.
 
+import { findMessage } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createStore } from 'zustand/vanilla';
@@ -9,7 +10,6 @@ import type { StateCreator } from 'zustand';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { repository } from '@/lib/db';
 import { createModelIndex } from '@/lib/models';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { executeModelTurn } from '@/lib/services/turns/executor';
 import { spawnTurnMessages } from '@/lib/services/turns/spawn';
 import { buildStoreInitializer } from '@/lib/store/createStore';
@@ -79,7 +79,7 @@ test('a reply refused before its first token is marked failed and saved that way
     // on screen it is simply under way.
     const [placeholder] = await repository.loadMessages([reply.id]);
     assert.equal(placeholder?.cutOff, 'interrupted');
-    assert.equal(get().messagesById[reply.id]?.cutOff, undefined);
+    assert.equal(findMessage(get(), reply.id)?.cutOff, undefined);
     await executeModelTurn({
       modelId: model.id,
       isPrimary: true,
@@ -99,7 +99,7 @@ test('a reply refused before its first token is marked failed and saved that way
           get,
           models: [model],
           modelIndex: get().modelIndex,
-          persistMessage: createMessagePersister(repository),
+          persistMessage: repository.saveMessage,
         },
         modelContexts: new Map([
           [
@@ -124,8 +124,8 @@ test('a reply refused before its first token is marked failed and saved that way
       repository,
     });
 
-    assert.equal(get().messagesById[reply.id]?.content, '');
-    assert.equal(get().messagesById[reply.id]?.cutOff, 'failed');
+    assert.equal(findMessage(get(), reply.id)?.content, '');
+    assert.equal(findMessage(get(), reply.id)?.cutOff, 'failed');
     const [saved] = await repository.loadMessages([reply.id]);
     assert.equal(saved?.cutOff, 'failed');
   } finally {

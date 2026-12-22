@@ -12,7 +12,7 @@ import { buildTransportAuth } from '@/lib/auth/transport';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { createModelIndex } from '@/lib/models';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, getMessagesForChat, findMessage } from '@/lib/messages/transcripts';
 import { buildStoreInitializer } from '@/lib/store/createStore';
 import type { StoreState } from '@/lib/store/types';
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
@@ -121,7 +121,7 @@ test('OpenRouter: a regenerate rejected before streaming keeps the original repl
     restore();
   }
   await flush();
-  assert.equal(s.store.getState().messagesById[s.original.id]?.content, 'Original answer');
+  assert.equal(findMessage(s.store.getState(), s.original.id)?.content, 'Original answer');
   assert.deepEqual(
     s.persisted.filter((m) => m.id === s.original.id),
     [],
@@ -139,7 +139,7 @@ for (const status of [401, 429, 529]) {
       restore();
     }
     await flush();
-    assert.equal(s.store.getState().messagesById[s.original.id]?.content, 'Original answer');
+    assert.equal(findMessage(s.store.getState(), s.original.id)?.content, 'Original answer');
     assert.deepEqual(
       s.persisted.filter((m) => m.id === s.original.id),
       [],
@@ -161,7 +161,7 @@ test('a regenerate stopped before its first token keeps the original reply', asy
   });
   await assert.rejects(s.run(pipeline, controller));
   await flush();
-  assert.equal(s.store.getState().messagesById[s.original.id]?.content, 'Original answer');
+  assert.equal(findMessage(s.store.getState(), s.original.id)?.content, 'Original answer');
   assert.deepEqual(
     s.persisted.filter((m) => m.id === s.original.id),
     [],
@@ -180,7 +180,7 @@ test('a regenerate that fails after streaming keeps what streamed, marked failed
   });
   await assert.rejects(s.run(pipeline));
   await flush();
-  const current = s.store.getState().messagesById[s.original.id];
+  const current = findMessage(s.store.getState(), s.original.id);
   assert.equal(current?.content, 'Partial new answer');
   assert.equal(current?.cutOff, 'failed');
   const writes = s.persisted.filter((m) => m.id === s.original.id);
@@ -199,7 +199,7 @@ test('a regenerate refused in the tool loop saves no empty copy over the origina
   const s = setup(ANTHROPIC_ENDPOINT, 'claude-sonnet-4-6', { tools: true });
   await assert.rejects(s.run(throwsBeforeStreaming()));
   await flush();
-  assert.equal(s.store.getState().messagesById[s.original.id]?.content, 'Original answer');
+  assert.equal(findMessage(s.store.getState(), s.original.id)?.content, 'Original answer');
   assert.deepEqual(
     s.persisted.filter((m) => m.id === s.original.id),
     [],
@@ -214,7 +214,7 @@ for (const tools of [false, true]) {
     });
     await assert.rejects(s.run(throwsBeforeStreaming()));
     await flush();
-    assert.equal(s.store.getState().messagesById[s.original.id]?.cutOff, 'failed');
+    assert.equal(findMessage(s.store.getState(), s.original.id)?.cutOff, 'failed');
     const writes = s.persisted.filter((m) => m.id === s.original.id);
     assert.ok(writes.length > 0, 'the attempt replaces the failed reply on disk');
     assert.ok(
@@ -229,7 +229,7 @@ test('a failed rerun of an empty placeholder says it failed', async () => {
   const s = setup(ANTHROPIC_ENDPOINT, 'claude-sonnet-4-6', { original: { content: '' } });
   await assert.rejects(s.run(throwsBeforeStreaming()));
   await flush();
-  assert.equal(s.store.getState().messagesById[s.original.id]?.cutOff, 'failed');
+  assert.equal(findMessage(s.store.getState(), s.original.id)?.cutOff, 'failed');
   const saved = s.persisted.filter((m) => m.id === s.original.id).at(-1);
   assert.equal(saved?.cutOff, 'failed');
   assert.ok(saved?.cutOffReason, 'it says why, as a first send would');

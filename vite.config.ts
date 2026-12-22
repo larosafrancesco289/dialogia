@@ -92,6 +92,19 @@ self.addEventListener('activate', (event) => {
   },
 });
 
+/**
+ * The heaviest things one message in many needs: diagram engines and the PDF reader. They go
+ * in a folder of their own, which the service worker leaves out of a first visit's download
+ * and keeps from their first use on. What any reply may need (maths, a code language) or the
+ * whole app does (a translation) stays in it, so a person on a local model has it offline.
+ */
+const ON_DEMAND_MODULE = /node_modules\/(mermaid|cytoscape|elkjs|dagre-d3-es|d3|pdfjs-dist)/;
+
+const chunkFileNames = ({ moduleIds }: { moduleIds: string[] }) =>
+  moduleIds.some((id) => ON_DEMAND_MODULE.test(id))
+    ? 'assets/on-demand/[name]-[hash].js'
+    : 'assets/[name]-[hash].js';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -101,8 +114,8 @@ export default defineConfig({
     securityHeaders(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Oversized optional chunks are a deliberate skip, not a build failure.
-      showMaximumFileSizeToCacheInBytesWarning: true,
+      // `src/main.tsx` registers it: no file of its own to fetch, and none to miss offline.
+      injectRegister: false,
       includeAssets: [
         'favicon.ico',
         'favicon.svg',
@@ -128,9 +141,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The app shell is precached. KaTeX's font set and the two outsized
-        // mermaid chunks are left to the runtime cache: they are only needed
-        // once a message actually contains math or a diagram.
+        // A new release takes over at once, open tabs included (`ui/newBuild` reloads one
+        // that then misses a chunk). The plugin sets these only when it registers.
+        skipWaiting: true,
+        clientsClaim: true,
+        // The app is precached, so it opens offline. `assets/on-demand/` and
+        // KaTeX's fonts are left to the runtime cache, which keeps each from
+        // the first message that needs it.
         globPatterns: [
           'index.html',
           'assets/*.{js,css}',
@@ -138,13 +155,12 @@ export default defineConfig({
           'assets/plus-jakarta-sans-*.woff2',
           'icon-*.png',
         ],
-        maximumFileSizeToCacheInBytes: 500 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: /\/assets\/.*\.(?:js|css|woff2|woff|ttf)$/,
+            urlPattern: /\/assets\/.*\.(?:m?js|css|woff2|woff|ttf)$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'dialogia-assets',
@@ -166,6 +182,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    // The largest chunks are diagram engines, fetched by the diagram that needs one.
+    chunkSizeWarningLimit: 1500,
+    rolldownOptions: { output: { chunkFileNames } },
   },
   server: {
     port: 3000,

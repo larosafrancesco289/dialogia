@@ -3,7 +3,7 @@ import { SettingsSection } from '@/components/settings/SettingsSection';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { IconButton } from '@/components/ui/IconButton';
 import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
-import type { SystemPreset } from '@/lib/presets';
+import type { SystemPreset } from '@/lib/settings/systemPresets';
 import {
   loadSystemPresets,
   removeSystemPreset,

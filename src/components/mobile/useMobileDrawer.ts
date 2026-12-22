@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { animate, useMotionValue, useReducedMotion, type MotionValue } from 'framer-motion';
+import { useMotionValue, useReducedMotion, type MotionValue } from 'framer-motion';
 import { useChatStore } from '@/lib/store';
 import { createDrawerGesture } from '@/lib/mobile/drawerGesture';
-import { motionTransition } from '@/lib/ui/motion';
+import { loadMotionFeatures, motionTransition } from '@/lib/ui/motion';
 
 const drawerWidthFor = (viewportWidth: number) => Math.round(Math.min(viewportWidth * 0.86, 340));
 
@@ -26,6 +26,25 @@ function pansHorizontally(target: EventTarget | null): boolean {
 // A sheet, menu or dialog over the page owns the touch; the drawer waits.
 function screenIsBlocked(): boolean {
   return !!document.querySelector('[aria-modal="true"], [role="menu"], .model-picker--sheet');
+}
+
+/** Springs to `target`, carrying the finger's speed; returns the way to stop. */
+function settle(offset: MotionValue<number>, target: number, reducedMotion: boolean | null) {
+  let stopped = false;
+  void loadMotionFeatures().then(({ animate }) => {
+    if (stopped) return;
+    animate(
+      offset,
+      target,
+      reducedMotion
+        ? { duration: 0 }
+        : { ...motionTransition.follow, velocity: offset.getVelocity() },
+    );
+  });
+  return () => {
+    stopped = true;
+    offset.stop();
+  };
 }
 
 export type MobileDrawer = {
@@ -64,14 +83,7 @@ export function useMobileDrawer(): MobileDrawer {
   useEffect(() => {
     const target = open ? width : 0;
     if (offset.get() === target && !offset.isAnimating()) return;
-    const controls = animate(
-      offset,
-      target,
-      reducedMotion
-        ? { duration: 0 }
-        : { ...motionTransition.follow, velocity: offset.getVelocity() },
-    );
-    return () => controls.stop();
+    return settle(offset, target, reducedMotion);
   }, [open, width, offset, reducedMotion]);
 
   useEffect(() => {
@@ -101,13 +113,7 @@ export function useMobileDrawer(): MobileDrawer {
           return;
         }
         // Released short of switching: spring back to where it was.
-        animate(
-          offset,
-          next ? widthRef.current : 0,
-          reducedMotion
-            ? { duration: 0 }
-            : { ...motionTransition.follow, velocity: offset.getVelocity() },
-        );
+        settle(offset, next ? widthRef.current : 0, reducedMotion);
       },
     });
 

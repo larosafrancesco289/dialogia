@@ -41,7 +41,9 @@
     display: block;
     border-radius: 9999px;
     background-color: color-mix(in oklab, var(--color-fg) 62%, var(--color-surface));
-    transition: background-color var(--duration-fast) var(--ease-standard);
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
   }
   .toggle-switch[data-checked='true'] .toggle-switch-thumb {
     background-color: var(--color-surface);

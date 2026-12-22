@@ -21,13 +21,11 @@ export function ComposerLayout({
   // the shell itself shrinks to the space above the keyboard, so the
   // composer never has to be re-pinned when the keyboard opens.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     const root = document.documentElement;
     if (variant === 'hero') {
       root.style.setProperty('--composer-height', '0px');
       return;
     }
-    if (typeof ResizeObserver === 'undefined') return;
     const el = wrapperRef.current;
     if (!el) return;
 

@@ -13,7 +13,7 @@ import {
 } from '@/lib/env/keys';
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import { bareModelName } from '@/lib/models/defaultModels';
-import { getTransportClient } from '@/lib/transport/registry';
+import { getModelCatalog } from '@/lib/transport/catalogs';
 import type { ModelDescriptor } from '@/lib/types';
 
 export type SimProvider = 'anthropic' | 'openrouter';
@@ -81,7 +81,7 @@ export async function connectProvider(
     let listed: ModelDescriptor[] = [];
     if (!options.offline) {
       try {
-        listed = await getTransportClient(endpoint.kind).fetchModels(auth);
+        listed = await getModelCatalog(endpoint.kind).fetchModels(auth);
       } catch {
         listed = [];
       }

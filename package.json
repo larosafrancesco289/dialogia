@@ -2,6 +2,12 @@
   "name": "dialogia",
   "version": "0.1.0",
   "private": true,
+  "sideEffects": [
+    "**/*.css",
+    "./src/main.tsx",
+    "./src/lib/store/index.ts",
+    "./src/lib/search/providers/index.ts"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,11 +18,13 @@
     "knip": "knip --include files,dependencies,unlisted,unresolved,binaries,exports,nsExports,types,nsTypes && knip --production --include files,exports,nsExports,types,nsTypes",
     "lint:types": "tsc --noEmit",
     "check": "bun run lint:types && bun run test && bun run format:check && bun run lint && bun run knip",
-    "test": "tsx --test 'tests/**/*.test.ts' 'src/**/*.test.ts'",
+    "test": "tsx --import fake-indexeddb/auto --test 'tests/**/*.test.ts' 'src/**/*.test.ts'",
     "e2e": "playwright test",
+    "bench": "vite build && tsx e2e/bench/run.ts",
+    "budget": "tsx scripts/budget.ts",
     "mock-llm": "PORT=3999 tsx e2e/mock/server.ts",
-    "tutor:simulate": "tsx src/modules/tutor/tooling/simulate.ts",
-    "tutor:step": "tsx src/modules/tutor/tooling/step.ts",
+    "tutor:simulate": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/simulate.ts",
+    "tutor:step": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/step.ts",
     "tutor:evals": "tsx src/modules/tutor/tooling/evals.ts",
     "smoke:providers": "tsx src/lib/cli/providerSmoke.ts"
   },
@@ -26,7 +34,6 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.0",
     "@heroicons/react": "^2.1.5",
-    "@tanstack/react-router": "^1.170.18",
     "dexie": "^4.0.8",
     "framer-motion": "^12.23.24",
     "katex": "^0.16.22",

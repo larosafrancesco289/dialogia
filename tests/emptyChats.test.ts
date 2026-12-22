@@ -5,10 +5,11 @@ import { createUserMessage } from '@/lib/messages/createMessage';
 import { DEFAULT_CHAT_TITLE } from '@/lib/services/chatService';
 import { EMPTY_CHAT_GRACE_MS } from '@/lib/store/chatSlice';
 import { createChatPresence, type LockPort } from '@/lib/sync/chatPresence';
-import { writeDraft } from '@/lib/ui/composerDrafts';
+import { writeDraft } from '@/lib/composer/drafts';
 import { createTestStore } from './helpers/createTestStoreState';
 import { makeChat } from './helpers/makeChat';
 import { mockFetch } from './helpers/mockFetch';
+import { until } from './helpers/until';
 
 // An empty "New chat" leaves no row behind once the person moves on, and
 // startup tidies away what a closed tab left. Anything used stays.
@@ -48,8 +49,11 @@ async function seed() {
   return { store, used, blank };
 }
 
-/** The cleanup after leaving a chat runs on its own; give it time to land. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+/** The cleanup after leaving a chat runs on its own; give it time to have done nothing. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+const gone = (store: ReturnType<typeof createTestStore>, id: string) =>
+  until(() => !hasChat(store, id));
 
 const hasChat = (store: ReturnType<typeof createTestStore>, id: string) =>
   store.getState().chats.some((c) => c.id === id);
@@ -61,7 +65,7 @@ test('leaving an empty new chat removes it, from the list and from disk', async 
   assert.ok(hasChat(store, blank), 'kept while open');
 
   store.getState().selectChat(used);
-  await settle();
+  await gone(store, blank);
 
   assert.ok(!hasChat(store, blank));
   assert.equal(await onDisk(blank), false);
@@ -76,24 +80,24 @@ test('a new chat started from an empty one reuses it, and leaving the new one re
   assert.equal(store.getState().chats.length, before);
 
   store.getState().selectChat(used);
-  await settle();
+  await gone(store, blank);
   await store.getState().newChat();
   const fresh = store.getState().selectedChatId!;
   assert.ok(fresh !== used && hasChat(store, fresh));
   assert.ok(hasChat(store, used), 'a chat with messages is never removed');
 
   store.getState().selectChat(used);
-  await settle();
+  await gone(store, fresh);
   assert.ok(!hasChat(store, fresh));
 });
 
 test('a chat with an unsent draft, a title or a message stays after leaving', async () => {
   const drafted = await seed();
-  writeDraft(drafted.blank, 'half a thought');
+  writeDraft(drafted.blank, { text: 'half a thought' });
   drafted.store.getState().selectChat(drafted.used);
   await settle();
   assert.ok(hasChat(drafted.store, drafted.blank), 'draft');
-  writeDraft(drafted.blank, '');
+  writeDraft(drafted.blank, { text: '' });
 
   const titled = await seed();
   await titled.store.getState().renameChat(titled.blank, 'Ideas');

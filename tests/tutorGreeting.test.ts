@@ -5,7 +5,7 @@ import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repository } from '@/lib/db';
 import { deleteKey, setKey } from '@/lib/keys/store';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { createModelIndex } from '@/lib/models';
 import { sendUserTurn } from '@/lib/services/turns';

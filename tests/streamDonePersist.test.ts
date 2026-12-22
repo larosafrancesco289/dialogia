@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMessageStreamCallbacks } from '@/lib/agent/streamHandlers';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, findMessage } from '@/lib/messages/transcripts';
 import { NOTICE_SAVE_FAILED } from '@/lib/store/notices';
 import { streamChatCompletion as streamOpenRouter } from '@/lib/openrouter/stream';
 import { streamChatCompletion as streamAnthropic } from '@/lib/anthropic/stream';
@@ -38,7 +38,7 @@ test('a final save that fails shows a notice and still clears the turn', async (
   await callbacks.onDone?.('A whole answer.', { finishReason: 'stop' });
   assert.equal(state.ui.notice, NOTICE_SAVE_FAILED);
   assert.equal(cleared, true);
-  assert.equal(state.messagesById[assistant.id]?.content, 'A whole answer.');
+  assert.equal(findMessage(state, assistant.id)?.content, 'A whole answer.');
 });
 
 const sse = (lines: string[]) =>

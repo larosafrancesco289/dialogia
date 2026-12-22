@@ -67,7 +67,11 @@ export type PersistedStoreState = Pick<
 export type StoreSetter = ContractStoreSetter<StoreState>;
 export type StoreGetter = ContractStoreGetter<StoreState>;
 
-/** A slice's contribution to the persisted blob. */
+/**
+ * A slice's contribution to the persisted blob. `partialize` reads only the store
+ * keys it returns: that is how an update that touched none of them is known to
+ * need no saving (`createPersistedStateReader`).
+ */
 export type PersistFragment = {
   partialize(state: StoreState): Record<string, unknown>;
   merge?(current: StoreState, persisted: Record<string, unknown>): Partial<StoreState>;

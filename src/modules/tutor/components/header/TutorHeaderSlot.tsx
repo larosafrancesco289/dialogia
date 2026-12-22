@@ -1,4 +1,4 @@
-import { HeaderDivider } from '@/components/top-header/HeaderDivider';
+import { HeaderDivider } from '@/components/TopHeader';
 import { usePlanCallbacks } from '@/modules/tutor/ui/usePlanCallbacks';
 import { useTutorToggle } from '@/modules/tutor/ui/useTutorToggle';
 import { PlanStatusBadge } from '@/modules/tutor/components/header/PlanStatusBadge';

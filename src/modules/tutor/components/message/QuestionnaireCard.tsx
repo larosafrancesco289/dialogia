@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { CheckIcon } from '@heroicons/react/24/outline';
 import { useChatStore } from '@/lib/store';
 import type { IntakeQuestion } from '@/modules/tutor/engine';
@@ -155,7 +155,7 @@ export function QuestionnaireCard({
 
       <div className="relative min-h-[200px]">
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={activeItem.id}
             variants={contentVariants}
             initial="hidden"
@@ -198,19 +198,19 @@ export function QuestionnaireCard({
                 );
               })}
             </div>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 
       {isSubmitted ? (
-        <motion.p
+        <m.p
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           className="exercise__done"
         >
           <CheckIcon />
           {t('intake.sent')}
-        </motion.p>
+        </m.p>
       ) : isClosed ? (
         <p className="exercise__done">{t('intake.skipped')}</p>
       ) : (

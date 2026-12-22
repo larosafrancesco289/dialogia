@@ -8,7 +8,6 @@ import type { UiNextOverrides, UiSnapshot } from '@/lib/contracts/ui';
 import type { ModelCapabilityFlags } from '@/lib/models';
 import { resolveDynamicModelId, resolveTutorModelId } from '@/lib/models';
 import type { Repository } from '@/lib/db/repository';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { applyModuleSettingsDefaults } from '@/lib/settings/moduleDefaults';
 import { createModelAuthResolver, type ModelAuth } from '@/lib/services/auth';
 import { prepareAttachmentsByModel } from '@/lib/attachments/prepare';
@@ -16,7 +15,7 @@ import { describeDroppedAttachments } from '@/lib/store/notices';
 import { notify } from '@/lib/store/notify';
 import { readNextOverrides } from '@/lib/ui/next';
 import { isTutorRuntimeEnabled, selectTutorDefaultModelId } from '@/lib/policy/runtime';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 
 export type TurnModelContext = {
   modelId: string;
@@ -143,7 +142,7 @@ export const prepareSendRuntime = async ({
     notify(get, describeDroppedAttachments(prepared.droppedKinds), 'info');
   }
 
-  const persistMessage = createMessagePersister(repository);
+  const persistMessage = repository.saveMessage;
   const baseTurnContext: Omit<TurnContext, 'auth'> = {
     set,
     get,

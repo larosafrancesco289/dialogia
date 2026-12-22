@@ -225,14 +225,20 @@ export function defineA11yScans() {
       });
 
       test('Quick search', async ({ page }, testInfo) => {
-        test.skip(isPhone(page), 'Quick search header trigger is desktop-only');
         await connectMock(page);
         await send(page, 'Findable note about origami');
         await expect(page.getByRole('main').getByText(REPLY_END)).toBeVisible();
-        await page.getByRole('button', { name: 'Search chats and messages' }).click();
         const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole('combobox').fill('origami');
+        if (isPhone(page)) {
+          // A phone gets there from the chat list's own search.
+          await page.getByRole('button', { name: 'Chats' }).click();
+          await page.getByRole('textbox', { name: 'Search chats' }).fill('origami');
+          await scan(page, testInfo, 'the chat list, searched');
+          await page.getByRole('button', { name: 'Search messages for “origami”' }).click();
+        } else {
+          await page.getByRole('button', { name: 'Search chats and messages' }).click();
+          await dialog.getByRole('combobox').fill('origami');
+        }
         await expect(dialog.getByRole('option', { name: /origami/i }).first()).toBeVisible();
         await scan(page, testInfo, 'Quick search');
       });

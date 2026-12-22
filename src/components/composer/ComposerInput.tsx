@@ -9,6 +9,7 @@ import {
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
 import { useT } from '@/lib/i18n';
+import { editLastQuestion } from '@/lib/ui/focus';
 
 export type ComposerInputProps = {
   value: string;
@@ -111,6 +112,12 @@ export function ComposerInput({
               setDismissedFor(value);
               return;
             }
+          }
+          // Up from an empty field goes back to the last question, to put it better.
+          const plain = !(event.metaKey || event.ctrlKey || event.altKey || event.shiftKey);
+          if (event.key === 'ArrowUp' && plain && !value && editLastQuestion()) {
+            event.preventDefault();
+            return;
           }
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();

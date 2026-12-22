@@ -13,8 +13,8 @@ import {
   consolidationModelId,
   consolidationRequest,
   readOperations,
-  UNREADABLE_PLAN,
 } from '@/lib/memory/consolidate';
+import { UNREADABLE_PLAN } from '@/lib/memory/pass';
 import { stripThinkBlock } from '@/lib/openrouter/thinkTags';
 import { guardZdrOrNotify } from '@/lib/policy/zdr/cache';
 import { enforceZdrGate } from '@/lib/policy/runtime';

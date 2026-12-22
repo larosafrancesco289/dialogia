@@ -14,6 +14,13 @@ const messages: Translation<typeof en> = {
   'common.close': 'Fermer',
   'common.dismiss': 'Fermer',
 
+  // The page when the app itself fails
+  'crash.title': 'Quelque chose s’est mal passé',
+  'crash.body':
+    'Dialogia n’a pas pu afficher cette page. Tes discussions sont enregistrées dans ce navigateur, et rien n’est perdu.',
+  'crash.reload': 'Recharger',
+  'crash.details': 'Détails pour signaler le problème',
+
   // Welcome and first run
   'welcome.headline.first': 'Bienvenue dans {name}',
   'welcome.headline.learn': 'Que vas-tu {word} ?',
@@ -372,6 +379,7 @@ const messages: Translation<typeof en> = {
   'sidebar.folders': 'Dossiers',
   'sidebar.search': 'Rechercher dans les discussions',
   'sidebar.noMatch': 'Aucune discussion ne correspond à « {query} ».',
+  'sidebar.searchMessages': 'Chercher « {query} » dans les messages',
   'sidebar.today': 'Aujourd’hui',
   'sidebar.previous7': '7 derniers jours',
   'sidebar.previous30': '30 derniers jours',

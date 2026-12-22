@@ -1,16 +1,11 @@
 import type { PersistedAttachment } from '@/lib/types';
 import { PdfChip } from '@/components/AttachmentPreviewList';
+import { useTranscript } from '@/components/message/transcript';
 import { countLines } from '@/lib/attachments/text';
 import { useT } from '@/lib/i18n';
 
-export type MessageAttachmentsProps = {
-  attachments: PersistedAttachment[];
-  onOpenLightbox?: (
-    value: {
-      images: { src: string; name?: string }[];
-      index: number;
-    } | null,
-  ) => void;
+type MessageAttachmentsProps = {
+  attachments?: PersistedAttachment[];
   /** `user`: inside the person's own bubble, set to its edge above their words. */
   variant?: 'default' | 'user';
 };
@@ -20,12 +15,9 @@ const CONTAINER = {
   user: 'message-attachments--user flex flex-wrap items-start',
 };
 
-export function MessageAttachments({
-  attachments,
-  onOpenLightbox,
-  variant = 'default',
-}: MessageAttachmentsProps) {
+export function MessageAttachments({ attachments, variant = 'default' }: MessageAttachmentsProps) {
   const t = useT();
+  const { actions } = useTranscript();
   if (!Array.isArray(attachments) || attachments.length === 0) return null;
 
   const imageAttachments = attachments.filter(
@@ -36,23 +28,15 @@ export function MessageAttachments({
   const pdfAttachments = attachments.filter((item) => item.kind === 'pdf');
   const textAttachments = attachments.filter((item) => item.kind === 'text');
 
-  const handleOpenLightbox = (
-    index: number,
-    array: Array<PersistedAttachment & { dataURL: string }>,
-  ) => {
-    if (!onOpenLightbox) return;
-    const images = array.map((item) => ({ src: item.dataURL, name: item.name }));
-    if (images.length === 0) return;
-    onOpenLightbox({ images, index });
-  };
+  const images = imageAttachments.map((item) => ({ src: item.dataURL, name: item.name }));
 
   return (
     <div className={CONTAINER[variant]}>
-      {imageAttachments.map((attachment, index, array) => (
+      {imageAttachments.map((attachment, index) => (
         <button
           key={attachment.id}
           className="p-0 m-0 border-none bg-transparent"
-          onClick={() => handleOpenLightbox(index, array)}
+          onClick={() => actions.openImages(images, index)}
           title={t('attachments.openLarger')}
           type="button"
         >

@@ -16,7 +16,7 @@ import { removeOrphanPendingToolCalls } from '@/lib/turns/runtime';
 import { MAX_PLANNING_ROUNDS } from '@/lib/agent/policy';
 import { applyToolExecutions } from '@/lib/agent/planning/apply';
 import { followUpPrompt } from '@/lib/agent/prompts/followUp';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { updateMessage } from '@/lib/messages/transcripts';
 import { applyCacheBreakpoints, buildSystemMessage } from '@/lib/agent/cache';
 import { sumUsage } from '@/lib/api/normalizers';
 import { MEMORY_FORGET_TOOL, MEMORY_SAVE_TOOL } from '@/lib/tools/definitions/memory';
@@ -306,10 +306,9 @@ function messagesWithSystem(session: TurnSession, finalSystem: string): ModelMes
 function clearVisibleDraft(session: TurnSession, ui: MessageStreamCallbacks, kept = ''): void {
   const { turn, chatId, assistantMessage } = session.opts;
   ui.discardPendingText();
-  turn.set((store) => {
-    const result = updateMessageById(store, chatId, assistantMessage.id, (msg) =>
+  turn.set((store) =>
+    updateMessage(store, chatId, assistantMessage.id, (msg) =>
       msg.content !== kept ? { ...msg, content: kept } : msg,
-    );
-    return result ?? {};
-  });
+    ),
+  );
 }

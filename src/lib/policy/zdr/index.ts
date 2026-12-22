@@ -1,4 +1,4 @@
-import { fetchZdrLists } from '@/lib/openrouter';
+import { fetchZdrLists } from '@/lib/openrouter/zdr';
 import { findModelEndpoint } from '@/lib/transport/endpointRegistry';
 import type { ProviderEndpoint } from '@/lib/transport/endpoints';
 import { t } from '@/lib/i18n';

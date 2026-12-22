@@ -2,7 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repository } from '@/lib/db';
 import { createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/transcripts';
 import { createTestStore } from './helpers/createTestStoreState';
 import { makeChat } from './helpers/makeChat';
 import { mockFetch } from './helpers/mockFetch';
@@ -83,14 +83,6 @@ test('selecting a chat loads its messages', async () => {
   store.getState().selectChat(ids.other);
   await store.getState().ensureChatMessagesLoaded(ids.other);
   assert.equal(store.getState().selectedChatId, ids.other);
-  assert.deepEqual(messageIds(store, ids.other), [`${ids.other}-m1`]);
-});
-
-test('ensureAllChatMessagesLoaded brings every chat into memory', async () => {
-  const { store, ids } = await seed();
-  await store.getState().ensureAllChatMessagesLoaded();
-  const state = store.getState();
-  for (const id of Object.values(ids)) assert.equal(state.loadedMessageChatIds[id], true, id);
   assert.deepEqual(messageIds(store, ids.other), [`${ids.other}-m1`]);
 });
 

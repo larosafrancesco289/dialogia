@@ -16,9 +16,8 @@ import {
  * - Cmd/Ctrl+,: toggle Settings
  * - Escape: stop an active reply when no modal or inline edit is open
  */
-export function useGlobalShortcuts(enabled: boolean) {
+export function useGlobalShortcuts() {
   useEffect(() => {
-    if (!enabled || typeof document === 'undefined') return;
     const apple = isApplePlatform();
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -58,5 +57,5 @@ export function useGlobalShortcuts(enabled: boolean) {
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [enabled]);
+  }, []);
 }

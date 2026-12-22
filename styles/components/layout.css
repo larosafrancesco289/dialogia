@@ -41,11 +41,6 @@
     margin-inline: auto;
   }
 
-  .message-list__bottom-sentinel {
-    height: 1px;
-    overflow-anchor: auto;
-  }
-
   /* A slow read of an older chat: one quiet line in the reply's voice,
      shown only after a beat so a fast read never flashes it. */
   .message-list__loading {

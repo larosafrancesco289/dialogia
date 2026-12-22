@@ -6,40 +6,24 @@ import {
   PaperClipIcon,
 } from '@heroicons/react/24/outline';
 import { ComposerToolLabel } from '@/components/composer/ComposerToolLabel';
-import type { SearchMode } from '@/lib/search/providers/types';
-import type { ReasoningEffort } from '@/lib/types';
-import type { ProviderEndpoint } from '@/lib/transport/endpoints';
 import { ReasoningEffortControl } from '@/components/composer/ReasoningEffortControl';
 import { SearchModeControl } from '@/components/composer/SearchModeControl';
+import type { TurnOptions } from '@/components/composer/useTurnOptions';
 import { useT } from '@/lib/i18n';
 
-export type ComposerActionsProps = {
+type ComposerActionsProps = {
   isStreaming: boolean;
   /**
    * Another tab is writing a reply in this chat. Sending here would interleave
    * a second turn with it, and this tab cannot stop it, so there is no button.
    */
-  writingInOtherTab?: boolean;
+  writingInOtherTab: boolean;
   onStop: () => void;
   onSend: () => void;
-  openFilePicker: () => void;
-  attachmentsHint: string;
-  searchEnabled: boolean;
-  searchProvider: SearchMode;
-  toggleSearch: () => void;
-  /** Turns search on with a specific mechanism; only shown when there is a choice. */
-  selectSearchMode: (mode: SearchMode) => void;
-  /** Where the chosen model's requests go, which decides what search it can do. */
-  modelEndpoint?: ProviderEndpoint;
-  showReasoningMenu: boolean;
-  availableEfforts?: ReasoningEffort[];
-  defaultEffort?: ReasoningEffort;
-  currentEffort?: ReasoningEffort;
-  onSelectEffort: (effort: ReasoningEffort) => Promise<void> | void;
-  hasContent?: boolean;
-  /** Whether this chat reads and writes memory; absent while memory is off everywhere. */
-  memoryOn?: boolean;
-  toggleMemory: () => void;
+  hasContent: boolean;
+  onAttach: () => void;
+  attachHint: string;
+  options: TurnOptions;
 };
 
 export function ComposerActions({
@@ -47,21 +31,10 @@ export function ComposerActions({
   writingInOtherTab,
   onStop,
   onSend,
-  openFilePicker,
-  attachmentsHint,
-  searchEnabled,
-  searchProvider,
-  toggleSearch,
-  selectSearchMode,
-  modelEndpoint,
-  showReasoningMenu,
-  availableEfforts,
-  defaultEffort,
-  currentEffort,
-  onSelectEffort,
   hasContent,
-  memoryOn,
-  toggleMemory,
+  onAttach,
+  attachHint,
+  options: { search, memory, thinking },
 }: ComposerActionsProps) {
   const t = useT();
   if (isStreaming) {
@@ -95,8 +68,8 @@ export function ComposerActions({
           type="button"
           className="icon-button composer-btn-attach"
           aria-label={t('composer.attach')}
-          title={attachmentsHint || t('composer.attach')}
-          onClick={openFilePicker}
+          title={attachHint}
+          onClick={onAttach}
         >
           <PaperClipIcon className="h-4 w-4" />
         </button>
@@ -105,39 +78,39 @@ export function ComposerActions({
             the composer itself, so they open above the whole composer
             instead of over the words. */}
         <SearchModeControl
-          searchEnabled={searchEnabled}
-          searchProvider={searchProvider}
-          toggleSearch={toggleSearch}
-          selectSearchMode={selectSearchMode}
-          endpoint={modelEndpoint}
+          searchEnabled={search.enabled}
+          searchProvider={search.provider}
+          toggleSearch={search.toggle}
+          selectSearchMode={search.select}
+          endpoint={search.endpoint}
         />
 
         {/* On is the usual state and stays quiet; a chat kept out of memory says so,
             in ink, with the bookmark struck through. */}
-        {memoryOn !== undefined && (
+        {memory && (
           <button
             type="button"
-            className={`icon-button composer-btn-memory${memoryOn ? '' : ' is-active'}`}
-            aria-pressed={!memoryOn}
+            className={`icon-button composer-btn-memory${memory.on ? '' : ' is-active'}`}
+            aria-pressed={!memory.on}
             aria-label={t('composer.memory.label')}
-            title={t(memoryOn ? 'composer.memory.on' : 'composer.memory.off')}
-            onClick={toggleMemory}
+            title={t(memory.on ? 'composer.memory.on' : 'composer.memory.off')}
+            onClick={memory.toggle}
           >
-            {memoryOn ? (
+            {memory.on ? (
               <BookmarkIcon className="h-4 w-4" aria-hidden="true" />
             ) : (
               <BookmarkSlashIcon className="h-4 w-4" aria-hidden="true" />
             )}
-            <ComposerToolLabel text={memoryOn ? null : t('composer.memory.offLabel')} />
+            <ComposerToolLabel text={memory.on ? null : t('composer.memory.offLabel')} />
           </button>
         )}
 
-        {showReasoningMenu && (
+        {thinking && (
           <ReasoningEffortControl
-            availableEfforts={availableEfforts}
-            defaultEffort={defaultEffort}
-            currentEffort={currentEffort}
-            onSelectEffort={onSelectEffort}
+            availableEfforts={thinking.efforts}
+            defaultEffort={thinking.default}
+            currentEffort={thinking.current}
+            onSelectEffort={thinking.select}
           />
         )}
       </div>

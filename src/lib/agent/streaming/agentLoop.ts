@@ -19,7 +19,7 @@ import { cleanStreamedText, type MessageStreamCallbacks } from '@/lib/agent/stre
 import { sumUsage } from '@/lib/api/normalizers';
 import { applyCacheBreakpoints } from '@/lib/agent/cache';
 import { applyToolExecutions, type ToolCallOutcome } from '@/lib/agent/planning/apply';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { updateMessage } from '@/lib/messages/transcripts';
 import { isReplayTool } from '@/lib/tools';
 import type { ToolResult } from '@/lib/tools/execution';
 import { removeOrphanPendingToolCalls } from '@/lib/turns/runtime';
@@ -349,11 +349,7 @@ function toReplayCall(outcome: ToolCallOutcome): MessageToolRoundCall {
 function storeToolRounds(session: TurnSession, rounds: MessageToolRound[]): void {
   if (rounds.length === 0) return;
   const { turn, chatId, assistantMessage } = session.opts;
-  turn.set((store) => {
-    const result = updateMessageById(store, chatId, assistantMessage.id, (msg) => ({
-      ...msg,
-      toolRounds: rounds,
-    }));
-    return result ?? {};
-  });
+  turn.set((store) =>
+    updateMessage(store, chatId, assistantMessage.id, (msg) => ({ ...msg, toolRounds: rounds })),
+  );
 }

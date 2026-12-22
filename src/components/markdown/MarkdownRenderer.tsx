@@ -19,11 +19,7 @@ import { hostname, type MarkdownCitationSource } from '@/lib/markdown/citations'
 import { hasMathDelimiter, preprocessMarkdown } from '@/lib/markdown/preprocess';
 import { loadKatexPlugin, loadedKatexPlugin } from '@/components/markdown/loadKatex';
 import { CodeBlock } from '@/components/markdown/CodeBlock';
-import {
-  CodeFrame,
-  detectLanguageFromPreChildren,
-  extractCodeText,
-} from '@/components/markdown/CodeFrame';
+import { CodeFrame, readFencedCode } from '@/components/markdown/CodeFrame';
 import { MermaidBlock } from '@/components/markdown/MermaidBlock';
 import { useImageZoom } from '@/components/markdown/useImageZoom';
 import { t } from '@/lib/i18n';
@@ -165,14 +161,13 @@ function Code({
 function Pre({ children, node: _node, ...preProps }: ComponentProps<'pre'> & ExtraProps) {
   const streaming = useContext(StreamingContext);
   // Detect Mermaid blocks and render as diagrams instead of <pre>
-  const lang = detectLanguageFromPreChildren(children);
-  const code = extractCodeText(children);
-  if (lang === 'mermaid') return <MermaidBlock code={code} streaming={streaming} />;
-  if (lang === 'math')
+  const { language, code } = readFencedCode(children);
+  if (language === 'mermaid') return <MermaidBlock code={code} streaming={streaming} />;
+  if (language === 'math')
     return <div className="math-pending math-pending--display">{code.trim()}</div>;
   return (
-    <CodeFrame {...preProps} language={lang} rawText={code}>
-      <CodeBlock code={code} language={lang} streaming={streaming} />
+    <CodeFrame {...preProps} language={language} code={code}>
+      <CodeBlock code={code} language={language} streaming={streaming} />
     </CodeFrame>
   );
 }

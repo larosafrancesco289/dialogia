@@ -21,7 +21,7 @@ export function ChatPane() {
   return (
     <div className="chat-pane relative h-full min-w-0 flex flex-col" style={keyboardVars}>
       <div className="chat-pane__scroll flex-1 min-h-0 min-w-0">
-        <MessageList chatId={chat.id} />
+        <MessageList chat={chat} />
       </div>
       <div className="chat-pane__fade" aria-hidden />
       <Composer keyboardMetrics={keyboardMetrics} />

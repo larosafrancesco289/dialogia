@@ -1,12 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  buildMessageExcerpt,
-  buildMessageHits,
-  searchChats,
-  tokenizeQuery,
-} from '@/lib/ui/chatSearch';
-import { createMemoryDb } from '@/lib/db/memory';
+import { buildMessageExcerpt, buildMessageHits, searchChats } from '@/lib/ui/chatSearch';
+import { tokenizeQuery } from '@/lib/messages/search';
+import { freshDb } from '../../../tests/helpers/freshDb';
 import { createRepository } from '@/lib/db/repository';
 import { makeChat } from '../../../tests/helpers/makeChat';
 
@@ -76,7 +72,7 @@ test('buildMessageHits caps hits per chat, dedupes by id, and skips deleted chat
 });
 
 test('repository.searchMessages searches stored messages and attached text while skipping hidden rows', async () => {
-  const repo = createRepository(createMemoryDb());
+  const repo = createRepository(freshDb());
   await repo.saveMessages([
     {
       id: 'visible',

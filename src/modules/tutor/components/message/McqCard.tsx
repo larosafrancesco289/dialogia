@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import {
   CheckIcon,
   XMarkIcon,
@@ -124,7 +124,7 @@ export function McqCard({
 
       <div className={single ? 'relative' : 'relative min-h-[200px]'}>
         <AnimatePresence mode="wait">
-          <motion.div
+          <m.div
             key={activeItem.id}
             variants={contentVariants}
             initial="hidden"
@@ -169,7 +169,7 @@ export function McqCard({
                       <Markdown inline content={choice} />
                     </span>
                     {graded && (
-                      <motion.span
+                      <m.span
                         className="choice__grade"
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
@@ -182,7 +182,7 @@ export function McqCard({
                         ) : (
                           <XMarkIcon className="choice__end" aria-hidden="true" />
                         )}
-                      </motion.span>
+                      </m.span>
                     )}
                   </button>
                 );
@@ -206,7 +206,7 @@ export function McqCard({
             <div role="status">
               <AnimatePresence>
                 {answered && (
-                  <motion.div
+                  <m.div
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
@@ -230,11 +230,11 @@ export function McqCard({
                         </p>
                       )}
                     </div>
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 

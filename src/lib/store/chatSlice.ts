@@ -14,15 +14,15 @@ import type { PersistFragment, StoreSetter, StoreState } from '@/lib/store/types
 import type { Chat, ChatSettingsPatch, Folder } from '@/lib/types';
 import {
   appendMessagesToChat,
+  findMessage,
   getMessagesForChat,
   removeChatMessages,
   setMessagesForChat,
-} from '@/lib/messages/indexing';
-import { hydrateMessageList } from '@/lib/services/hydrate';
+} from '@/lib/messages/transcripts';
 import { notifyChatBranched, notifyChatDeleted } from '@/lib/modules';
 import { clearActiveTurnCount, isChatStreaming } from '@/lib/ui/streaming';
 import { abortTurn } from '@/lib/turns/runtime/abortControllers';
-import { readDraft } from '@/lib/ui/composerDrafts';
+import { hasDraft } from '@/lib/composer/drafts';
 import { compareByRecency } from '@/lib/ui/sidebar/folderTree';
 import { chatPresence } from '@/lib/sync/chatPresence';
 
@@ -46,7 +46,6 @@ export type ChatSliceActions = {
   newChat: () => Promise<void>;
   selectChat: (id: string) => void;
   ensureChatMessagesLoaded: (chatId: string) => Promise<void>;
-  ensureAllChatMessagesLoaded: () => Promise<void>;
   /**
    * Another tab saved these messages: a chat whose messages are in memory
    * takes the stored rows (a missing row was deleted); one not loaded yet only
@@ -142,7 +141,7 @@ function isUnusedChat(state: StoreState, chat: Chat): boolean {
     !!state.loadedMessageChatIds[chat.id] &&
     !state.nonEmptyChatIds[chat.id] &&
     getMessagesForChat(state, chat.id).length === 0 &&
-    !readDraft(chat.id)
+    !hasDraft(chat.id)
   );
 }
 
@@ -302,8 +301,7 @@ export function createChatSlice(
       if (inflight) return inflight;
       const load = (async () => {
         try {
-          const list = await repository.loadMessagesForChat(chatId);
-          const messages = hydrateMessageList(list);
+          const messages = await repository.loadMessagesForChat(chatId);
           set((s) => ({
             // Merge instead of replace: messages sent while the load was in
             // flight must survive (append dedupes by id).
@@ -318,15 +316,6 @@ export function createChatSlice(
       return load;
     },
 
-    async ensureAllChatMessagesLoaded() {
-      const chatIds = get().chats.map((chat) => chat.id);
-      for (const chatId of chatIds) {
-        await get()
-          .ensureChatMessagesLoaded(chatId)
-          .catch(() => undefined);
-      }
-    },
-
     async adoptStoredMessages(chatId: string, ids: string[]) {
       // A load already under way may have read the table before this write.
       await inflightMessageLoads.get(chatId)?.catch(() => undefined);
@@ -337,8 +326,8 @@ export function createChatSlice(
         return true;
       }
       if (isChatStreaming(get().ui, chatId)) return false;
-      const stored = hydrateMessageList(
-        (await repository.loadMessages(ids)).filter((message) => message.chatId === chatId),
+      const stored = (await repository.loadMessages(ids)).filter(
+        (message) => message.chatId === chatId,
       );
       let adopted = true;
       set((s) => {
@@ -402,7 +391,7 @@ export function createChatSlice(
 
     async branchChatFromMessage(messageId: string) {
       const st = get();
-      const sourceChatId = st.messagesById[messageId]?.chatId;
+      const sourceChatId = findMessage(st, messageId)?.chatId;
       if (!sourceChatId) return;
       const sourceChat = st.chats.find((c) => c.id === sourceChatId);
       if (!sourceChat) return;

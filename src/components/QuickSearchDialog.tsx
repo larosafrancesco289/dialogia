@@ -8,25 +8,22 @@ import {
 } from '@heroicons/react/24/outline';
 import { DialogOverlay, DialogPortal, DialogSurface } from '@/components/ui/Dialog';
 import { useChatStore } from '@/lib/store';
-import type { MessageSearchRecord } from '@/lib/db/repository';
+import { matchMessage, tokenizeQuery, type MessageSearchRecord } from '@/lib/messages/search';
 import { repository } from '@/lib/db';
 import { useBackToClose } from '@/lib/hooks/useBackToClose';
+import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { useModalFocus } from '@/lib/hooks/useModalFocus';
 import { getHighlightSegments } from '@/lib/models/search';
-import {
-  buildMessageHits,
-  searchChats,
-  tokenizeQuery,
-  type MessageSearchHit,
-} from '@/lib/ui/chatSearch';
+import { buildMessageHits, searchChats, type MessageSearchHit } from '@/lib/ui/chatSearch';
 import { displayChatTitle } from '@/lib/ui/chatTitle';
+import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
 import { focusComposer, indexForKey } from '@/lib/ui/focus';
 import { shortDate } from '@/lib/ui/shortDate';
 import { useT } from '@/lib/i18n';
 
 // Minimum query length before scanning message bodies in IndexedDB.
 const MIN_MESSAGE_QUERY = 2;
-const SEARCH_DEBOUNCE_MS = 220;
+const SEARCH_DEBOUNCE_MS = 120;
 
 type QuickSearchItem =
   | { kind: 'chat'; id: string; chatId: string; title: string; isTutor: boolean; updatedAt: number }
@@ -49,37 +46,11 @@ function Highlighted({ text, words }: { text: string; words: string[] }) {
   );
 }
 
-/** In-memory messages matching `terms` (covers messages sent moments ago). */
-function matchLoadedMessages(terms: string[]): MessageSearchRecord[] {
-  if (terms.length === 0) return [];
-  const { messagesById } = useChatStore.getState();
-  const hits: MessageSearchRecord[] = [];
-  for (const message of Object.values(messagesById)) {
-    if (message.metadata?.hiddenFromUser || message.ledger) continue;
-    const parts: string[] = [];
-    if (message.content?.trim()) parts.push(message.content);
-    for (const attachment of message.attachments ?? []) {
-      if (attachment?.name) parts.push(attachment.name);
-      if (attachment?.text) parts.push(attachment.text);
-    }
-    if (parts.length === 0) continue;
-    const haystack = parts.join('\n').toLowerCase();
-    if (!terms.every((term) => haystack.includes(term))) continue;
-    const matchedPart =
-      parts.find((part) => {
-        const lower = part.toLowerCase();
-        return terms.some((term) => lower.includes(term));
-      }) ?? parts[0];
-    hits.push({
-      id: message.id,
-      chatId: message.chatId,
-      role: message.role,
-      content: matchedPart || '',
-      createdAt: message.createdAt,
-    });
-  }
-  return hits;
-}
+/** Messages in memory, which may hold words not saved yet. */
+const searchLoaded = (terms: string[]): MessageSearchRecord[] =>
+  Object.values(useChatStore.getState().messagesByChatId)
+    .flat()
+    .flatMap((message) => matchMessage(message, terms) ?? []);
 
 export function QuickSearchDialog() {
   const t = useT();
@@ -93,7 +64,11 @@ export function QuickSearchDialog() {
     shallow,
   );
 
-  const [query, setQuery] = useState('');
+  // Asked from the sidebar's search, it goes on from the words typed there.
+  const [query, setQuery] = useState(() => useChatStore.getState().ui.quickSearchQuery ?? '');
+  // Those words are for this opening alone, however it is closed.
+  useEffect(() => setUI({ quickSearchQuery: undefined }), [setUI]);
+  const isMobile = useMediaQuery(MEDIA_QUERIES.mobile);
   const [messageHits, setMessageHits] = useState<MessageSearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -129,18 +104,17 @@ export function QuickSearchDialog() {
     let cancelled = false;
     setSearching(true);
     const timer = setTimeout(() => {
-      Promise.resolve(
-        repository.searchMessages(trimmed, { limit: 80, isCancelled: () => cancelled }),
-      )
+      const show = (found: MessageSearchRecord[]) =>
+        setMessageHits(buildMessageHits(found, chatsRef.current, trimmed));
+      // What is in memory shows at once; the rest of the history follows.
+      const loaded = searchLoaded(terms);
+      if (loaded.length) show(loaded);
+      repository
+        .searchMessages(trimmed, { isCancelled: () => cancelled })
+        .catch((): MessageSearchRecord[] => [])
         .then((stored) => {
           if (cancelled) return;
-          const combined = [...matchLoadedMessages(terms), ...stored];
-          setMessageHits(buildMessageHits(combined, chatsRef.current, trimmed));
-          setSearching(false);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setMessageHits(buildMessageHits(matchLoadedMessages(terms), chatsRef.current, trimmed));
+          show([...loaded, ...stored]);
           setSearching(false);
         });
     }, SEARCH_DEBOUNCE_MS);
@@ -181,25 +155,28 @@ export function QuickSearchDialog() {
 
   const choose = useCallback(
     (item: QuickSearchItem) => {
-      if (item.kind === 'chat') {
-        selectChat(item.chatId);
-        setUI({ quickSearchOpen: false, showSettings: false, memoryOpen: false });
-        requestAnimationFrame(() => focusComposer());
-        return;
-      }
-      selectChat(item.hit.chatId);
+      const isChat = item.kind === 'chat';
+      selectChat(isChat ? item.chatId : item.hit.chatId);
       setUI({
         quickSearchOpen: false,
+        // Whatever search was opened over gives way to the chat it found.
         showSettings: false,
         memoryOpen: false,
-        jumpToMessage: {
-          chatId: item.hit.chatId,
-          messageId: item.hit.messageId,
-          nonce: Date.now(),
-        },
+        mobile: { drawerOpen: false },
+        ...(isChat
+          ? {}
+          : {
+              jumpToMessage: {
+                chatId: item.hit.chatId,
+                messageId: item.hit.messageId,
+                nonce: Date.now(),
+              },
+            }),
       });
+      // Not on a phone, where focus would raise the keyboard over the chat.
+      if (isChat && !isMobile) requestAnimationFrame(() => focusComposer());
     },
-    [selectChat, setUI],
+    [isMobile, selectChat, setUI],
   );
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

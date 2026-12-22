@@ -7,11 +7,10 @@ import { runTurn } from '@/lib/agent/orchestrator/turn';
 import { composeTurn } from '@/lib/agent/compose';
 import { streamFinal } from '@/lib/agent/streaming';
 import type { Repository } from '@/lib/db/repository';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import { getMessage, updateMessage } from '@/lib/messages/transcripts';
 import type { TurnRuntimeContext } from '@/lib/turns/runtime';
 import type { Chat, Message, PersistedAttachment } from '@/lib/types';
 import type { StoreGetter, StoreSetter } from '@/lib/agent/types';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import { isFinished } from '@/lib/messages/versions';
 import { cutOffFor } from '@/lib/store/notices';
@@ -57,26 +56,24 @@ export const executeModelTurn = async ({
   const abortListener = () => controller.abort();
   masterController.signal.addEventListener('abort', abortListener);
 
-  const persistMessage = createMessagePersister(repository);
-  const updateMessage = (messageId: string, patch: Partial<Message>) => {
-    set((state) => {
-      const next = updateMessageById(state, runtime.chatId, messageId, (message) => ({
-        ...message,
+  const persistMessage = repository.saveMessage;
+  const patchReply = (patch: Partial<Message>) =>
+    set((state) =>
+      updateMessage(state, runtime.chatId, assistantMessage.id, (reply) => ({
+        ...reply,
         ...patch,
-      }));
-      return next ?? state;
-    });
-  };
+      })),
+    );
 
   // A turn that failed before its stream could say so (a request refused
   // before the first byte, say) still ends marked, on screen and on disk, or
   // the reply is an empty block with nothing to explain it once the toast is
   // gone. A reply the stream finished or already marked is left alone.
   const markUnfinished = async (error: unknown) => {
-    const current = get().messagesById[assistantMessage.id];
+    const current = getMessage(get(), runtime.chatId, assistantMessage.id);
     if (!current || current.cutOff || isFinished(current)) return;
-    updateMessage(assistantMessage.id, cutOffFor(error));
-    const marked = get().messagesById[assistantMessage.id];
+    patchReply(cutOffFor(error));
+    const marked = getMessage(get(), runtime.chatId, assistantMessage.id);
     if (marked) await persistMessage(marked).catch(() => undefined);
   };
 
@@ -105,7 +102,7 @@ export const executeModelTurn = async ({
       get,
       updateChat,
       persistChat: repository.saveChat,
-      updateMessage: (patch) => updateMessage(assistantMessage.id, patch),
+      updateMessage: patchReply,
     });
 
     const modelContext = runtime.modelContexts.get(modelId);

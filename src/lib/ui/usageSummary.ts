@@ -3,7 +3,7 @@
 // spend across time windows and models for Settings › Data.
 
 import { computeCost } from '@/lib/cost';
-import type { UsageRecord } from '@/lib/db/repository';
+import type { UsageRecord } from '@/lib/messages/usage';
 import { formatModelLabel } from '@/lib/models';
 import type { ModelDescriptor } from '@/lib/types';
 

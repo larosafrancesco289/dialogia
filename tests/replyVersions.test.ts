@@ -5,7 +5,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { repository } from '@/lib/db';
-import { createMemoryDb } from '@/lib/db/memory';
+import { freshDb } from './helpers/freshDb';
 import { createRepository } from '@/lib/db/repository';
 import { sanitizeMessageRecord } from '@/lib/db/sanitize';
 import { regenerate } from '@/lib/agent/regenerate';
@@ -14,7 +14,7 @@ import { buildTransportAuth } from '@/lib/auth/transport';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { createModelIndex } from '@/lib/models';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, getMessagesForChat, findMessage } from '@/lib/messages/transcripts';
 import {
   addVersion,
   onlyShownVersion,
@@ -179,7 +179,7 @@ function regenSetup(original: Message, earlier: Message[] = []) {
         },
       }),
     });
-  const current = () => store.getState().messagesById[original.id];
+  const current = () => findMessage(store.getState(), original.id);
   return { store, persisted, requests, run, current };
 }
 
@@ -276,7 +276,7 @@ async function storeSetup({ laterTurn = false } = {}) {
     loadedMessageChatIds: { [chatId]: true as const },
     ...appendMessagesToChat(s, chatId, messages),
   }));
-  const shown = () => store.getState().messagesById[answer.id];
+  const shown = () => findMessage(store.getState(), answer.id);
   const stored = async () => (await repository.loadMessages([answer.id]))[0];
   return { store, chatId, answer, shown, stored };
 }
@@ -357,7 +357,7 @@ test('branching copies the shown version alone', async () => {
 // ---- Persistence -------------------------------------------------------------
 
 test('a backup carries every version, and the shown one, through export and import', async () => {
-  const source = createRepository(createMemoryDb());
+  const source = createRepository(freshDb());
   const chat = makeChat({ id: 'backup-versions' });
   const answer = showVersion(
     addVersion(
@@ -369,7 +369,7 @@ test('a backup carries every version, and the shown one, through export and impo
   await source.saveChatWithMessages(chat, [answer]);
   const backup = JSON.parse(JSON.stringify(await source.exportAll()));
 
-  const target = createRepository(createMemoryDb());
+  const target = createRepository(freshDb());
   await target.importAll(backup);
   const [restored] = await target.loadMessagesForChat(chat.id);
   assert.equal(restored.content, 'One');

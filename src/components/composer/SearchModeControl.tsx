@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { GlobeAltIcon } from '@heroicons/react/24/outline';
-import { motion, AnimatePresence } from 'framer-motion';
+import { m, AnimatePresence } from 'framer-motion';
 import { motionTransition } from '@/lib/ui/motion';
 import { searchModeLabel } from '@/lib/search/ui/labels';
 import { listSearchModeOptions } from '@/lib/search/ui/modes';
@@ -87,7 +87,7 @@ export function SearchModeControl({
       </button>
       <AnimatePresence>
         {hasSearchChoice && searchMenuOpen && (
-          <motion.div
+          <m.div
             ref={searchMenuRef}
             role="menu"
             aria-label={t('search.title')}
@@ -125,7 +125,7 @@ export function SearchModeControl({
                 <span className="block text-xs text-fg-muted">{option.description}</span>
               </button>
             ))}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

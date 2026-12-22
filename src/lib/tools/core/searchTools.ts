@@ -6,13 +6,12 @@ import { numberResults } from '@/lib/search/tool/results';
 import { getSearchProvider } from '@/lib/search/providers';
 import { normalizeWebFetchArgs, normalizeWebSearchArgs } from '@/lib/search/args';
 import { setSearchUiStatus } from '@/lib/search/ui/state';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
 import { NOTICE_MISSING_SEARCH_KEY } from '@/lib/store/notices';
 import { notify } from '@/lib/store/notify';
 import { WEB_FETCH_TOOL, WEB_SEARCH_TOOL } from '@/lib/tools/definitions/webSearch';
 import { getToolExt, registerTool, type PlanningToolHandler } from '@/lib/tools/registry';
 import { t } from '@/lib/i18n';
-import { getMessagesForChat } from '@/lib/messages/indexing';
+import { getMessage, getMessagesForChat, updateMessage } from '@/lib/messages/transcripts';
 
 import type { ToolExecutionContext } from '@/lib/tools/execution';
 
@@ -50,7 +49,7 @@ export function fetchAllowed(
   for (const result of aggregatedResults) if (result.url) known.add(comparableUrl(result.url));
   if (typeof context.userContent === 'string') addFrom(context.userContent);
   const state = context.get();
-  const live = state.messagesById[context.assistantMessage.id];
+  const live = getMessage(state, context.chatId, context.assistantMessage.id);
   for (const message of [...getMessagesForChat(state, context.chatId), ...(live ? [live] : [])]) {
     if (message.role === 'user') addFrom(message.content);
     else addFrom(JSON.stringify([message.annotations ?? [], message.searchSources ?? []]));
@@ -123,13 +122,12 @@ const executeWebSearchTool: PlanningToolHandler = async ({
     });
     // The panel above lives only in this tab; the message keeps the list so
     // the reply's [n] citations stay linked after a reload and in other tabs.
-    set((state) => {
-      const result = updateMessageById(state, chatId, assistantMessage.id, (msg) => ({
+    set((state) =>
+      updateMessage(state, chatId, assistantMessage.id, (msg) => ({
         ...msg,
         searchSources: merged.map(({ url, title, description }) => ({ url, title, description })),
-      }));
-      return result ?? {};
-    });
+      })),
+    );
     // Numbered as the reply's sources are, so [n] means the same page to the
     // model, in its system prompt, and under the reply.
     const payload = numberResults(searchResult.results, merged).map((result) => ({

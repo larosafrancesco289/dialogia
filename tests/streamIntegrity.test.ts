@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { consumeSse } from '@/lib/api/stream';
 import { createMessageStreamCallbacks } from '@/lib/agent/streamHandlers';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat } from '@/lib/messages/indexing';
+import { appendMessagesToChat, findMessage } from '@/lib/messages/transcripts';
 import { streamChatCompletion as streamOpenRouter } from '@/lib/openrouter/stream';
 import { streamChatCompletion as streamAnthropic } from '@/lib/anthropic/stream';
 import { buildTransportAuth } from '@/lib/auth/transport';
@@ -27,7 +27,7 @@ function replyHarness() {
     { chatId: 'c1', assistantMessage: assistant, set, get, persistMessage: async () => undefined },
     { startedAt: 0 },
   );
-  return { reply: () => state.messagesById[assistant.id], callbacks };
+  return { reply: () => findMessage(state, assistant.id)!, callbacks };
 }
 
 async function runOpenRouter(chunks: string[], fault: Fault) {

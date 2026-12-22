@@ -1,11 +1,8 @@
 import type { ChatSettings, TutorSettings, TutorToolBudget } from '@/lib/types';
-import type { UiSnapshot } from '@/lib/contracts/ui';
 import { DEFAULT_BASE_SYSTEM } from '@/lib/settings/baseSystem';
 import { DEFAULT_MODEL_ID, DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { migrateChatSettingsRecord } from '@/lib/settings/migrations';
 import { resolveDynamicModelId } from '@/lib/models/dynamicDefaults';
-import { applyModuleSettingsDefaults } from '@/lib/settings/moduleDefaults';
-import { ChatSettingsSchema } from '@/lib/schemas/persisted';
 import { asNumber, isRecord } from '@/lib/utils/guards';
 import { ReasoningEffortEnum, type ReasoningEffort } from '@/lib/types/enums';
 import { ProviderSort } from '@/lib/models/providerSort';
@@ -14,8 +11,6 @@ type NormalizeChatSettingsOptions = {
   fallbackModelId?: string;
   fallbackSystem?: string;
   fallbackTutorModelId?: string;
-  ui?: UiSnapshot;
-  applyModuleDefaults?: boolean;
 };
 
 const normalizeTutorToolBudget = (value: unknown): TutorToolBudget | undefined => {
@@ -52,7 +47,7 @@ export function normalizeChatSettings(
   const tutorRecord = isRecord(featuresRecord.tutor) ? featuresRecord.tutor : {};
   const memoryOff = isRecord(featuresRecord.memory) && featuresRecord.memory.enabled === false;
 
-  const settings: ChatSettings = {
+  const base: ChatSettings = {
     modelId,
     system,
     generation: {
@@ -94,6 +89,12 @@ export function normalizeChatSettings(
         enabled: typeof tutorRecord.enabled === 'boolean' ? tutorRecord.enabled : false,
         defaultModelId:
           typeof tutorRecord.defaultModelId === 'string' ? tutorRecord.defaultModelId : undefined,
+        // The model a chat goes back to when tutoring ends. Dropped here, the chat
+        // would stay on the tutor's without a word.
+        modelIdBeforeTutor:
+          typeof tutorRecord.modelIdBeforeTutor === 'string'
+            ? tutorRecord.modelIdBeforeTutor
+            : undefined,
         toolBudget: normalizeTutorToolBudget(tutorRecord.toolBudget),
         learningPlan: isRecord(tutorRecord.learningPlan)
           ? (tutorRecord.learningPlan as TutorSettings['learningPlan'])
@@ -127,18 +128,6 @@ export function normalizeChatSettings(
       ...(memoryOff ? { memory: { enabled: false } } : {}),
     },
   };
-
-  const parsed = ChatSettingsSchema.safeParse(settings);
-  const base = parsed.success ? parsed.data : settings;
-
-  if (opts.applyModuleDefaults) {
-    const ensured = applyModuleSettingsDefaults({
-      chat: { settings: base },
-      ui: opts.ui,
-      phase: 'write',
-    });
-    if (ensured.changed) return ensured.nextSettings;
-  }
 
   if (base.features.tutor?.enabled && !base.features.tutor?.defaultModelId) {
     return {

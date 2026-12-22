@@ -1,3 +1,4 @@
+import { findMessage } from '@/lib/messages/transcripts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { removeOrphanPendingToolCalls } from '@/lib/turns/runtime/toolCallLog';
@@ -33,8 +34,7 @@ const buildState = (toolCalls: ToolCallLogEntry[]) => {
     })),
   } as unknown as Message;
   return {
-    messagesById: { m1: message },
-    messageIdsByChatId: { c1: ['m1'] },
+    messagesByChatId: { c1: [message] },
   };
 };
 
@@ -54,7 +54,7 @@ test('removeOrphanPendingToolCalls drops pre-logged entries that never executed'
     messageId: 'm1',
   });
 
-  const message = state.messagesById.m1;
+  const message = findMessage(state, 'm1')!;
   assert.deepEqual(
     (message.toolCalls ?? []).map((entry) => entry.id),
     ['running', 'done'],
@@ -80,5 +80,5 @@ test('removeOrphanPendingToolCalls leaves messages without orphans untouched', (
   });
 
   assert.equal(calls, 1);
-  assert.equal((state.messagesById.m1.toolCalls ?? []).length, 1);
+  assert.equal((findMessage(state, 'm1')!.toolCalls ?? []).length, 1);
 });

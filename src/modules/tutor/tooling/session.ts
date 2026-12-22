@@ -1,6 +1,6 @@
 // Module: tutor tooling session
 // Responsibility: one tutor chat driven headlessly through the app's own turn pipeline
-// (store, compose, agent loop, tool registry, engine) with the in-memory database, plus
+// (store, compose, agent loop, tool registry, engine) with IndexedDB in memory (`fake-indexeddb`), plus
 // the learner's side: card commands through `dispatchTutor` and the messages the UI sends.
 
 import type { StoreApi } from 'zustand/vanilla';
@@ -16,10 +16,13 @@ import {
 import type { TransportAuth } from '@/lib/auth/transport';
 import { repository } from '@/lib/db';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
-import { appendMessagesToChat, getMessagesForChat } from '@/lib/messages/indexing';
-import { updateMessageById } from '@/lib/messages/updateMessageById';
+import {
+  appendMessagesToChat,
+  getMessage,
+  getMessagesForChat,
+  updateMessage,
+} from '@/lib/messages/transcripts';
 import { createModelIndex } from '@/lib/models';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import type { StoreState } from '@/lib/store/types';
 import type { ModelMessage } from '@/lib/transport/contracts';
@@ -134,7 +137,7 @@ export class HeadlessTutorSession {
   readonly store: StoreApi<StoreState>;
   private readonly pipeline: PipelineClient;
   private readonly resolveAuth: (modelId: string) => TransportAuth;
-  private readonly persistMessage = createMessagePersister(repository);
+  private readonly persistMessage = repository.saveMessage;
   private requests: RequestRecord[] = [];
   private dropped: string[] = [];
   private clock = Date.now();
@@ -245,9 +248,7 @@ export class HeadlessTutorSession {
       set,
       get,
       updateMessage: (patch) =>
-        set(
-          (s) => updateMessageById(s, this.chatId, assistant.id, (m) => ({ ...m, ...patch })) ?? {},
-        ),
+        set((s) => updateMessage(s, this.chatId, assistant.id, (m) => ({ ...m, ...patch }))),
     });
 
     let error: string | undefined;
@@ -284,7 +285,7 @@ export class HeadlessTutorSession {
       error = caught instanceof Error ? caught.message : String(caught);
     }
 
-    const final = get().messagesById[assistant.id] ?? assistant;
+    const final = getMessage(get(), this.chatId, assistant.id) ?? assistant;
     return {
       user,
       assistant: final,

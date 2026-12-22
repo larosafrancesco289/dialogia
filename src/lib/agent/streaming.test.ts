@@ -27,8 +27,7 @@ test('streamFinal rebuilds multipart system prompt when stable split is provided
   });
 
   const { state, set, get } = createTestStoreState({
-    messagesById: { [assistantMessage.id]: assistantMessage },
-    messageIdsByChatId: { [chatId]: [assistantMessage.id] },
+    messagesByChatId: { [chatId]: [assistantMessage] },
   });
 
   const systemStable = 'Stable tutor preamble';
@@ -117,8 +116,7 @@ test('streamFinal sends a request the provider was too busy for again, without e
   };
   const chat = makeChat({ id: chatId, title: 'Busy', settings: { modelId: 'openrouter/test' } });
   const { state, set, get } = createTestStoreState({
-    messagesById: { [assistantMessage.id]: assistantMessage },
-    messageIdsByChatId: { [chatId]: [assistantMessage.id] },
+    messagesByChatId: { [chatId]: [assistantMessage] },
   });
   const saved: Message[] = [];
   let calls = 0;

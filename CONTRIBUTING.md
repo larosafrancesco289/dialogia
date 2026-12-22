@@ -26,8 +26,10 @@ defaults.
 | `bun run lint`            | ESLint, including the layer boundaries.                                                                                                                                    |
 | `bun run format`          | Prettier.                                                                                                                                                                  |
 | `bun run knip`            | Dead-code gate. See below.                                                                                                                                                 |
-| `scripts/ci.sh`           | All of the above, in the order CI runs them.                                                                                                                               |
+| `scripts/ci.sh`           | All of the above and the hygiene check, side by side. A check that fails prints its output.                                                                                |
 | `bun run e2e`             | Browser tests (Playwright) against the mock model. See Testing.                                                                                                            |
+| `bun run budget`          | What a first visit downloads, against its limit. Reads `dist/`, so build first.                                                                                            |
+| `bun run bench`           | Builds, then measures opening, switching, typing, searching and a long reply for someone with years of chats. See "What keeps it fast" in ARCHITECTURE.md.                 |
 | `bun run mock-llm`        | The mock model on :3999, to try the app by hand without a key.                                                                                                             |
 | `bun run smoke:providers` | Real calls to the Claude API and OpenRouter through the app's transports (keys from `.env.local`): models, stream, tool round trip, Stop, a bad key. A fraction of a cent. |
 
@@ -86,13 +88,14 @@ If a helper is needed on both sides of a boundary, it belongs in a layer both ma
 These are not style preferences. Breaking one of them causes a real regression that tests may not
 catch on their own.
 
-- **Message hydration is lazy.** Startup loads only the selected chat's messages. Code that needs
-  every message in memory must call `ensureAllChatMessagesLoaded` first.
-- **Token flushes are batched** (32 ms, the `flushIntervalMs` constant in
-  `src/lib/agent/streaming/accumulator.ts`) and **the partial assistant message is checkpointed to
-  IndexedDB during the stream.** Preserve both when touching the stream pipeline.
-- **Never re-render the full markdown document per flush.** `StreamingMarkdown` memoizes completed
-  blocks and re-parses only the tail.
+- **Only the open chat's messages are sure to be in memory.** Work over all of them goes to the
+  repository.
+- **Token flushes are batched** (32 ms, on a frame) and **the partial assistant message is
+  checkpointed to IndexedDB during the stream.** Preserve both when touching the stream pipeline.
+- **A finished message must not re-render while another is written.** Pass a card its own facts; put
+  what all of them share in the transcript's context, and keep its actions' identity.
+- **Do not measure the page as words arrive.** Reading a size in an effect forces the browser to lay
+  out the whole reply again.
 - **`AppModule.load` must stay a dynamic import** and **module panels must stay `React.lazy`.** The
   first keeps a module's turn half out of the boot bundle. The second avoids an initialisation cycle
   through the store.
@@ -106,10 +109,14 @@ catch on their own.
 
 ## Testing
 
-Plain `node:test` with `assert/strict`, run through `tsx`. Files are named `*.test.ts`, the only
+Plain `node:test` with `assert/strict`, run through `tsx`, over `fake-indexeddb`: a test that saves
+something uses the app's own schema and queries. `freshDb()` (`tests/helpers/freshDb.ts`) gives one of
+its own. Files are named `*.test.ts`, the only
 pattern the runner and knip match, and live either in `tests/` or beside the code they cover.
 
 - **No network in tests.** Stub `fetch` with `tests/helpers/mockFetch.ts`.
+- Work that finishes on its own time is waited for with `until(() => condition)`
+  (`tests/helpers/until.ts`), not a fixed sleep.
 - Build store state from `buildStoreInitializer()` rather than hand-writing a state literal. There
   are no mirrors to maintain and there should not be new ones.
 - Pure logic in `src/lib/**` is the preferred surface. That means selectors, request builders,

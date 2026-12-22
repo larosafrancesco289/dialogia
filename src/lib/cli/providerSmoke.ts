@@ -14,15 +14,16 @@ import {
 } from '@/lib/env/keys';
 import { isAbortLike } from '@/lib/store/notices';
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
-import { getTransportClient } from '@/lib/transport/registry';
+import { getModelCatalog } from '@/lib/transport/catalogs';
+import { getChatTransport } from '@/lib/transport/registry';
 import type { ModelMessage, ToolCall, ToolDefinition } from '@/lib/transport/contracts';
-import type { StreamDoneExtras, TransportClient } from '@/lib/transport/types';
+import type { ChatTransport, ModelCatalog, StreamDoneExtras } from '@/lib/transport/types';
 
 type Provider = {
   name: string;
   auth: TransportAuth;
   badAuth: TransportAuth;
-  client: TransportClient;
+  client: ModelCatalog & ChatTransport;
   /** Picks the cheap model to call from the listed ids. */
   pick: (ids: string[]) => string | undefined;
 };
@@ -182,7 +183,7 @@ async function main(): Promise<number> {
       name: 'Claude API',
       auth: buildTransportAuth({ endpoint, apiKey: anthropicKey }),
       badAuth: buildTransportAuth({ endpoint, apiKey: 'sk-ant-smoke-test-invalid' }),
-      client: getTransportClient('anthropic'),
+      client: { ...getModelCatalog('anthropic'), ...getChatTransport('anthropic') },
       pick: haiku,
     });
   }
@@ -195,7 +196,7 @@ async function main(): Promise<number> {
         endpoint: OPENROUTER_ENDPOINT,
         apiKey: 'sk-or-smoke-test-invalid',
       }),
-      client: getTransportClient('openrouter'),
+      client: { ...getModelCatalog('openrouter'), ...getChatTransport('openrouter') },
       pick: haiku,
     });
   }

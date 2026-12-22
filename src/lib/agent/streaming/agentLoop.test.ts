@@ -1,3 +1,4 @@
+import { findMessage } from '@/lib/messages/transcripts';
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
@@ -9,7 +10,6 @@ import { buildTransportAuth } from '@/lib/auth/transport';
 import { createModelIndex } from '@/lib/models';
 import { loadModuleRuntimes } from '@/lib/modules';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
-import { buildMessageIndex } from '@/lib/messages/indexing';
 import { registerTool, type PlanningToolHandler } from '@/lib/tools';
 import { registerMemoryTools } from '@/lib/tools/core/memoryTools';
 import type { ModelMessage, ToolCall, ToolDefinition } from '@/lib/agent/types';
@@ -156,11 +156,10 @@ async function runAgentTurn(
     model: model.id,
     createdAt: Date.now(),
   });
-  const { messagesById, messageIdsByChatId } = buildMessageIndex({ [chatId]: [assistantMessage] });
+  const messagesByChatId = { [chatId]: [assistantMessage] };
   const { state, set, get } = createTestStoreState({
     chats: [chat],
-    messagesById,
-    messageIdsByChatId,
+    messagesByChatId,
     models: [model],
     modelIndex: createModelIndex([model]),
   });
@@ -171,7 +170,7 @@ async function runAgentTurn(
   const pipeline = createPipelineClient({
     streamChatCompletion: async (params) => {
       requests.push(params);
-      visibleAtRoundStart.push(get().messagesById[assistantMessage.id]?.content ?? '');
+      visibleAtRoundStart.push(findMessage(get(), assistantMessage.id)?.content ?? '');
       await script(requests.length, params.callbacks, params);
     },
   });
@@ -261,7 +260,7 @@ async function runAgentTurn(
     requests,
     visibleAtRoundStart,
     persisted,
-    message: () => get().messagesById[assistantMessage.id],
+    message: () => findMessage(get(), assistantMessage.id),
     retryAt: () => get().ui.retryAtByMessageId?.[assistantMessage.id],
   };
 }

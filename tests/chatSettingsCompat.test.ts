@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolveNewChatSettings } from '@/lib/settings/resolve';
+import { buildDefaultUIState } from '@/lib/ui/defaults';
 import { normalizeChatSettings } from '@/lib/settings/normalize';
 import { ChatSettingsSchema } from '@/lib/schemas/persisted';
 
@@ -58,4 +60,21 @@ test('a chat with no tutor block at all is valid and normalizes', () => {
   });
   assert.equal(settings.features.search.enabled, false);
   assert.equal(settings.features.tutor?.enabled, false);
+});
+
+test('a lesson remembers the model its chat came from, so leaving it gives that model back', () => {
+  const settings = resolveNewChatSettings({
+    ui: { ...buildDefaultUIState(), overrides: { tutorMode: true } },
+    fallbackModelId: 'openai/mine',
+    fallbackSystem: 'Be kind.',
+    lastUsedModelId: 'openai/mine',
+    tutorEnabled: true,
+    forceTutorMode: false,
+  });
+  assert.equal(settings.features.tutor?.enabled, true);
+  assert.notEqual(settings.modelId, 'openai/mine', 'the tutor runs on its own model');
+  assert.equal(settings.features.tutor?.modelIdBeforeTutor, 'openai/mine');
+  // A backup brings it back too.
+  const restored = normalizeChatSettings(JSON.parse(JSON.stringify(settings)));
+  assert.equal(restored.features.tutor?.modelIdBeforeTutor, 'openai/mine');
 });

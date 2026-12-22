@@ -38,16 +38,33 @@
     font-size: 0.9375rem;
     color: var(--color-fg-muted);
   }
-  .chat-item:focus-visible {
+  /* Under a search's results: the way on, from titles to what was said. */
+  .sidebar-further {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    margin-top: var(--space-2);
+    padding: 0.5rem 1rem;
+    min-height: 2.25rem;
+    border-radius: var(--radius-editorial);
+    font-size: 0.875rem;
+    text-align: start;
+    color: var(--color-fg-muted);
+  }
+  .sidebar-further:focus-visible {
     outline: none;
     box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
-  @supports (content-visibility: auto) {
-    .chat-item,
-    .folder-row {
-      content-visibility: auto;
-      contain-intrinsic-size: 1px 36px;
+  @media (hover: hover) {
+    .sidebar-further:hover {
+      color: var(--color-fg);
+      background: color-mix(in oklab, var(--color-fg) 4%, transparent);
     }
+  }
+  .chat-item:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus-ring);
   }
   /* Only where there is a pointer to hover with: a tap would leave the tint
      stuck on. */
@@ -214,12 +231,6 @@
     }
     .sidebar-group__label {
       padding-top: var(--space-2);
-    }
-    @supports (content-visibility: auto) {
-      .chat-item,
-      .folder-row {
-        contain-intrinsic-size: 1px 44px;
-      }
     }
   }
   /* A drop target: a rubric hairline, the mark of a place in the book. */

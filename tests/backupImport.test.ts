@@ -34,7 +34,7 @@ test('only the keys this build persists are merged from a backup', () => {
     selectedChatId: 'chat-from-backup',
     favoriteModelIds: ['a/b'],
     chats: [{ id: 'injected' }],
-    messagesById: { injected: { id: 'injected' } },
+    messagesByChatId: { injected: [{ id: 'injected' }] },
     sendUserMessage: 'not a function',
     hydrated: 'yes',
   } as unknown as PersistedStoreState;
@@ -44,7 +44,7 @@ test('only the keys this build persists are merged from a backup', () => {
   assert.equal(merged.selectedChatId, 'chat-from-backup');
   assert.deepEqual(merged.favoriteModelIds, ['a/b']);
   assert.equal(merged.chats, current.chats);
-  assert.equal(merged.messagesById, current.messagesById);
+  assert.equal(merged.messagesByChatId, current.messagesByChatId);
   assert.equal(merged.sendUserMessage, current.sendUserMessage);
   assert.equal(merged.hydrated, current.hydrated);
 });

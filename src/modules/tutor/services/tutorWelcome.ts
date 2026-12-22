@@ -6,8 +6,7 @@ import type { StoreGetter, StoreSetter } from '@/lib/store/types';
 import type { Repository } from '@/lib/db/repository';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { nextReadyNode } from '@/modules/tutor/engine';
-import { createMessagePersister } from '@/lib/services/messagePersistence';
-import { getMessagesForChat, setMessagesForChat } from '@/lib/messages/indexing';
+import { getMessagesForChat, setMessagesForChat } from '@/lib/messages/transcripts';
 import { createTutorWelcomeMessage } from '@/lib/messages/createMessage';
 import { isTutorRuntimeEnabled } from '@/lib/policy/runtime';
 import { joinSentences, withoutEnd } from '@/modules/tutor/lib/text';
@@ -105,6 +104,6 @@ export async function prepareTutorWelcomeMessage({
       ...list.slice(before),
     ]);
   });
-  await createMessagePersister(repository)(welcome!).catch(() => undefined);
+  await repository.saveMessage(welcome!).catch(() => undefined);
   return content;
 }
