@@ -200,6 +200,10 @@ tests and the upgrade check included, and only if it passes builds and deploys t
 `CLOUDFLARE_API_TOKEN` repository secret. Ship by fast-forwarding `release` to `main` once the
 changes queued there are worth a deploy.
 
+Cloudflare's own builds are turned off on purpose (the `dialogia` Worker, Settings › Builds, "Disable
+builds"). They deployed every push to `main`, tests or not; leave them off, or a release can go
+around its checks.
+
 ```bash
 git log --oneline release..main   # what is queued
 git push origin main:release      # ship it
