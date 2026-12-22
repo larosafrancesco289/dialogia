@@ -165,6 +165,16 @@ export default defineConfig({
             options: {
               cacheName: 'dialogia-assets',
               expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              // For a file a release has removed the host answers with the page. Kept under a
+              // script's address, that would break the script if the release is taken back.
+              plugins: [
+                {
+                  cacheWillUpdate: async ({ response }) =>
+                    response.ok && !response.headers.get('content-type')?.includes('text/html')
+                      ? response
+                      : null,
+                },
+              ],
             },
           },
         ],

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { serveBuild } from './bench/servers';
 import { connectMock, expect, REPLY_END, test } from './fixtures';
 
@@ -102,5 +103,27 @@ test.describe('offline', () => {
     await expect(page.getByRole('heading', { name: 'Welcome to Dialogia' })).toBeVisible();
     await page.getByRole('button', { name: 'Open settings' }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  });
+
+  test('a file the site no longer has is not kept as if it were there', async ({ page }) => {
+    // The host answers with the page itself, and under a script's address that would stand in
+    // for the script after a release is taken back.
+    const site = await serveBuild('dist');
+    await page.goto(site.url);
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state))
+      .toBe('activated');
+    const [real] = readdirSync('dist/assets/on-demand').filter((name) => name.endsWith('.js'));
+    await page.evaluate(async (real) => {
+      for (const name of ['gone-1234.js', real]) await fetch(`/assets/on-demand/${name}`);
+    }, real);
+    const kept = () =>
+      page.evaluate(async () => {
+        const cache = await caches.open('dialogia-assets');
+        return (await cache.keys()).map(({ url }) => url.split('/').at(-1));
+      });
+    await expect.poll(kept).toContain(real);
+    expect(await kept()).toEqual([real]);
+    site.close();
   });
 });

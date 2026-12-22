@@ -42,7 +42,7 @@ export function serveBuild(dir: string | (() => string)): Promise<Running> {
       const send = (file: string, body: Buffer) => {
         res.writeHead(200, {
           'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-          'cache-control': path.startsWith('/assets/') ? 'max-age=31536000, immutable' : 'no-cache',
+          'cache-control': 'max-age=0, must-revalidate',
         });
         res.end(body);
       };
@@ -50,7 +50,7 @@ export function serveBuild(dir: string | (() => string)): Promise<Running> {
       const file = join(root, path === '/' ? 'index.html' : path);
       readFile(file)
         .then((body) => send(file, body))
-        .catch(() => readFile(join(root, 'index.html')).then((body) => send('.html', body)));
+        .catch(() => readFile(join(root, 'index.html')).then((body) => send('index.html', body)));
     }),
   );
 }
