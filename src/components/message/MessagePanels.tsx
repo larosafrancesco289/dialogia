@@ -1,13 +1,14 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { ResponseContextPanel } from '@/components/message/ResponseContextPanel';
 import { useTranscript } from '@/components/message/transcript';
 import type { Message } from '@/lib/types';
 import { resolveDeveloperPanel } from '@/lib/ui/developerPanel';
+import { lazyComponent } from '@/lib/ui/lazy';
 import type { SearchSourcesData } from '@/lib/ui/responseActivity';
 
 // Behind two switches in Settings that most people never turn on.
-const DebugPanel = lazy(() =>
-  import('@/components/message/DebugPanel').then((mod) => ({ default: mod.DebugPanel })),
+const DebugPanel = lazyComponent(() =>
+  import('@/components/message/DebugPanel').then((mod) => mod.DebugPanel),
 );
 
 type MessagePanelsProps = {
@@ -55,17 +56,15 @@ export function MessagePanels({
         />
       )}
       {developer && (
-        <Suspense fallback={null}>
-          <DebugPanel
-            body={developer.body}
-            toolCalls={toolCalls}
-            showToolCalls={developer.showToolCalls}
-            showRawJson={display.showDebugRawJson}
-            highlightToolCalls={isLast}
-            expanded={debugOpen}
-            onToggle={() => setDebugOpen((open) => !open)}
-          />
-        </Suspense>
+        <DebugPanel
+          body={developer.body}
+          toolCalls={toolCalls}
+          showToolCalls={developer.showToolCalls}
+          showRawJson={display.showDebugRawJson}
+          highlightToolCalls={isLast}
+          expanded={debugOpen}
+          onToggle={() => setDebugOpen((open) => !open)}
+        />
       )}
     </>
   );

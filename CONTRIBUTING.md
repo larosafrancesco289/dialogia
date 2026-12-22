@@ -96,7 +96,7 @@ catch on their own.
   what all of them share in the transcript's context, and keep its actions' identity.
 - **Do not measure the page as words arrive.** Reading a size in an effect forces the browser to lay
   out the whole reply again.
-- **`AppModule.load` must stay a dynamic import** and **module panels must stay `React.lazy`.** The
+- **`AppModule.load` must stay a dynamic import** and **module panels must stay `lazyComponent`.** The
   first keeps a module's turn half out of the boot bundle. The second avoids an initialisation cycle
   through the store.
 - **Persisted key names are a compatibility surface.** Users' `localStorage` and IndexedDB must

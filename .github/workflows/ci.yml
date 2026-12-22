@@ -27,7 +27,9 @@ jobs:
       - run: bun run budget
 
   e2e:
-    runs-on: ubuntu-latest
+    # Named, not `latest`: Playwright supports a new Ubuntu some time after GitHub moves
+    # `latest` to it, and until then has no browser to install.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 

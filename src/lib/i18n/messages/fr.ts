@@ -865,6 +865,8 @@ const messages: Translation<typeof en> = {
   'notice.exportedChats': 'Tes discussions ont été exportées.',
   'notice.planApplyFailed': 'Le plan n’a pas pu être appliqué. Réessaie.',
   'notice.planChangesFailed': 'Ta suggestion n’a pas pu être envoyée. Réessaie.',
+  'notice.partMissing':
+    'Cette partie de l’app ne s’est pas chargée. Vérifie ta connexion, puis recharge la page.',
   'notice.copyFailed': 'Copie impossible : le navigateur a bloqué le presse-papiers.',
   'notice.replyInOtherTab':
     'Un autre onglet écrit une réponse dans cette discussion. Envoie quand il a fini, pour que les deux onglets montrent la même discussion.',

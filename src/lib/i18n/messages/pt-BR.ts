@@ -846,6 +846,8 @@ const messages: Translation<typeof en> = {
   'notice.exportedChats': 'Suas conversas foram exportadas.',
   'notice.planApplyFailed': 'Não foi possível aplicar o plano. Tente de novo.',
   'notice.planChangesFailed': 'Não foi possível enviar sua sugestão. Tente de novo.',
+  'notice.partMissing':
+    'Esta parte do app não carregou. Verifique sua conexão e recarregue a página.',
   'notice.copyFailed': 'Não foi possível copiar: o navegador bloqueou a área de transferência.',
   'notice.replyInOtherTab':
     'Outra aba está escrevendo uma resposta nesta conversa. Envie quando ela terminar, para as duas abas mostrarem a mesma conversa.',

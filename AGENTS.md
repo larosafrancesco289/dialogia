@@ -61,7 +61,7 @@ A reply changes the store about twenty times a second. Anything done "on every u
 - **Layers are lint-enforced**, dynamic and relative imports included (`eslint.config.js`). A helper
   both sides need belongs in a layer both may import. There are no import cycles; keep it so.
 - **`src/lib/modules.ts` is the only door to `src/modules/*`.** `AppModule.load` stays a dynamic
-  import and panels stay `React.lazy`: static, they load the module for everyone and close a cycle
+  import and panels stay `lazyComponent`: static, they load the module for everyone and close a cycle
   through the store.
 - **A module that acts when imported is listed in `package.json`'s `sideEffects`**, or the bundler may
   drop it. `tests/sideEffects.test.ts` checks.

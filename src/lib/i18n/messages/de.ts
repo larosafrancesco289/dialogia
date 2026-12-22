@@ -855,6 +855,8 @@ const messages: Translation<typeof en> = {
   'notice.planApplyFailed': 'Der Plan konnte nicht übernommen werden. Versuch es noch einmal.',
   'notice.planChangesFailed':
     'Dein Vorschlag konnte nicht gesendet werden. Versuch es noch einmal.',
+  'notice.partMissing':
+    'Dieser Teil der App wurde nicht geladen. Prüfe deine Verbindung und lade die Seite neu.',
   'notice.copyFailed': 'Kopieren nicht möglich: Der Browser hat die Zwischenablage blockiert.',
   'notice.replyInOtherTab':
     'Ein anderer Tab schreibt gerade eine Antwort in diesem Chat. Sende erst, wenn er fertig ist, damit beide Tabs denselben Chat zeigen.',

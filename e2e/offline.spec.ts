@@ -27,6 +27,44 @@ test.describe('when a part of the app will not download', () => {
     expect(await page.evaluate(isSamePage), 'the page was never reloaded').toBe(true);
   });
 
+  test('a page that will not come says so, and the reply under it goes on', async ({ page }) => {
+    await page.route(/\/assets\/MemoryPage-[^/]+\.js$/, (route) => route.abort());
+    await connectMock(page);
+    await page.evaluate(markPage);
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill('Hello [tick=150]');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Open memory' }).click();
+    await expect(page.getByText('This part of the app did not load.')).toBeVisible();
+    await expect(page.getByText(REPLY_END)).toBeVisible({ timeout: 20_000 });
+    expect(await page.evaluate(isSamePage), 'the page was never reloaded').toBe(true);
+  });
+
+  test('a reply is plain text when what draws it will not come', async ({ page }) => {
+    await page.route(/\/assets\/MarkdownRenderer-[^/]+\.js$/, (route) => route.abort());
+    await connectMock(page);
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill('Hello');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(REPLY_END)).toBeVisible();
+  });
+
+  test('a module’s panels are left out, and the chat works without them', async ({ page }) => {
+    await page.route(/\/assets\/(Tutor|Welcome|Learn)[^/]+\.js$/, (route) => route.abort());
+    await connectMock(page);
+    await page.getByRole('textbox', { name: 'Ask anything' }).fill('Hello');
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(REPLY_END)).toBeVisible();
+  });
+
+  test('Settings slides in even if the animation engine took two tries', async ({ page }) => {
+    // Chromium fails a module it once could not fetch again without asking for it.
+    await page.route(/\/assets\/motionFeatures-[^/]+\.js/, (route) => route.abort(), { times: 1 });
+    await connectMock(page);
+    await page.getByRole('button', { name: 'Open settings' }).click();
+    await expect(page.getByRole('tab', { name: 'Appearance' })).toBeInViewport();
+  });
+
   test('a tab left open across a release reloads into the new build', async ({ page }) => {
     await connectMock(page);
     await page.getByRole('textbox', { name: 'Ask anything' }).fill('Hello');

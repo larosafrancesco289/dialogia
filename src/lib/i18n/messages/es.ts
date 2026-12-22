@@ -852,6 +852,8 @@ const messages: Translation<typeof en> = {
   'notice.exportedChats': 'Se exportaron tus chats.',
   'notice.planApplyFailed': 'No se pudo aplicar el plan. Inténtalo de nuevo.',
   'notice.planChangesFailed': 'No se pudo enviar tu sugerencia. Inténtalo de nuevo.',
+  'notice.partMissing':
+    'Esta parte de la app no se ha cargado. Comprueba tu conexión y recarga la página.',
   'notice.copyFailed': 'No se pudo copiar: el navegador bloqueó el portapapeles.',
   'notice.replyInOtherTab':
     'Otra pestaña está escribiendo una respuesta en este chat. Envía cuando termine, para que las dos pestañas muestren el mismo chat.',

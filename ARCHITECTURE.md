@@ -426,7 +426,7 @@ Two things must not be undone.
 
 - **`AppModule.load` must stay a dynamic import.** It is what keeps a module's turn half out of the
   boot bundle, and making it static puts that whole turn half back in.
-- **Module panels must stay `React.lazy`.** Panel components import the store, which imports
+- **Module panels must stay lazy (`lazyComponent`).** Panel components import the store, which imports
   `@/lib/modules`, so a static import there creates an initialisation cycle. That is worse than a
   bundle regression.
 
@@ -645,8 +645,10 @@ server). Only the last two, the heaviest by far, are left out: they are built in
 `assets/on-demand/` and kept from their first use. Anything any reply may need belongs in the
 download, because someone running a model on their own machine may have no internet to fetch it from.
 
-A chunk that will not load is survived by whatever asked for it (code stays plain, a diagram says it
-could not be drawn). `ui/newBuild.ts` reloads the page only when the site really serves a newer build,
+A chunk that will not load is survived by whatever asked for it: code and prose stay plain, a diagram
+or a dialog says it did not come. Components load through `lazyComponent` (`ui/lazy.ts`), which sees to
+that; a bare `React.lazy` would hand the failure to `CrashBoundary`, and the app with it. The notice
+that says so ships with the app. `ui/newBuild.ts` reloads the page only when the site really serves a newer build,
 and never over a reply being written.
 
 ## Deployment

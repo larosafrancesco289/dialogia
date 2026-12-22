@@ -2,62 +2,46 @@
 // Responsibility: The tutor module's contribution to the shell's UI slots. This is
 // the only place the module names where in the app it appears.
 //
-// Every entry is `React.lazy`, for two reasons: the components import the store,
+// Every entry is a `lazyComponent`, for two reasons: the components import the store,
 // which imports `@/lib/modules`, so a static import here would be a cycle; and it
 // keeps the tutor UI out of the first-load bundle.
 
-import { lazy } from 'react';
+import { lazyComponent } from '@/lib/ui/lazy';
 import type { ModulePanels } from '@/lib/ui/panels';
 
 export const tutorPanels: ModulePanels = {
-  rightPanel: lazy(() =>
-    import('@/modules/tutor/components/learning-panel/LearningPanel').then((m) => ({
-      default: m.LearningPanel,
-    })),
+  rightPanel: lazyComponent(() =>
+    import('@/modules/tutor/components/learning-panel/LearningPanel').then((m) => m.LearningPanel),
   ),
-  headerControls: lazy(() =>
-    import('@/modules/tutor/components/header/TutorHeaderSlot').then((m) => ({
-      default: m.TutorHeaderSlot,
-    })),
+  headerControls: lazyComponent(() =>
+    import('@/modules/tutor/components/header/TutorHeaderSlot').then((m) => m.TutorHeaderSlot),
   ),
-  phoneDrawer: lazy(() =>
-    import('@/modules/tutor/components/phone/TutorDrawerRow').then((m) => ({
-      default: m.TutorDrawerRow,
-    })),
+  phoneDrawer: lazyComponent(() =>
+    import('@/modules/tutor/components/phone/TutorDrawerRow').then((m) => m.TutorDrawerRow),
   ),
-  phoneHeaderLine: lazy(() =>
-    import('@/modules/tutor/components/phone/TutorHeaderLine').then((m) => ({
-      default: m.TutorHeaderLine,
-    })),
+  phoneHeaderLine: lazyComponent(() =>
+    import('@/modules/tutor/components/phone/TutorHeaderLine').then((m) => m.TutorHeaderLine),
   ),
-  welcomeModes: lazy(() =>
-    import('@/modules/tutor/components/welcome/WelcomeModes').then((m) => ({
-      default: m.WelcomeModes,
-    })),
+  welcomeModes: lazyComponent(() =>
+    import('@/modules/tutor/components/welcome/WelcomeModes').then((m) => m.WelcomeModes),
   ),
-  welcomeBelow: lazy(() =>
-    import('@/modules/tutor/components/welcome/WelcomeRefreshers').then((m) => ({
-      default: m.WelcomeRefreshers,
-    })),
+  welcomeBelow: lazyComponent(() =>
+    import('@/modules/tutor/components/welcome/WelcomeRefreshers').then((m) => m.WelcomeRefreshers),
   ),
-  settingsSection: lazy(() =>
-    import('@/modules/tutor/components/settings/TutorSettingsSection').then((m) => ({
-      default: m.TutorSettingsSection,
-    })),
+  settingsSection: lazyComponent(() =>
+    import('@/modules/tutor/components/settings/TutorSettingsSection').then(
+      (m) => m.TutorSettingsSection,
+    ),
   ),
-  messagePanel: lazy(() =>
-    import('@/modules/tutor/components/message/TutorMessagePanel').then((m) => ({
-      default: m.TutorMessagePanel,
-    })),
+  messagePanel: lazyComponent(() =>
+    import('@/modules/tutor/components/message/TutorMessagePanel').then((m) => m.TutorMessagePanel),
   ),
-  messageFooter: lazy(() =>
-    import('@/modules/tutor/components/message/LearnerModelUpdates').then((m) => ({
-      default: m.LearnerModelUpdates,
-    })),
+  messageFooter: lazyComponent(() =>
+    import('@/modules/tutor/components/message/LearnerModelUpdates').then(
+      (m) => m.LearnerModelUpdates,
+    ),
   ),
-  messageAfter: lazy(() =>
-    import('@/modules/tutor/components/message/LearnerModelUpdates').then((m) => ({
-      default: m.TopicCompleted,
-    })),
+  messageAfter: lazyComponent(() =>
+    import('@/modules/tutor/components/message/LearnerModelUpdates').then((m) => m.TopicCompleted),
   ),
 };

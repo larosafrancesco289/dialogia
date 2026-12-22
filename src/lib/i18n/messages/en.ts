@@ -828,6 +828,8 @@ const en = {
   'notice.exportedChats': 'Your chats were exported.',
   'notice.planApplyFailed': 'The plan could not be applied. Try again.',
   'notice.planChangesFailed': 'Your suggestion could not be sent. Try again.',
+  'notice.partMissing':
+    'This part of the app did not load. Check your connection, then reload the page.',
   'notice.copyFailed': 'Could not copy: the browser blocked clipboard access.',
   'notice.replyInOtherTab':
     'Another tab is writing a reply in this chat. Send once it has finished, so both tabs show the same chat.',

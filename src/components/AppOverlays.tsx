@@ -1,25 +1,41 @@
 import { shallow } from 'zustand/shallow';
+import { GlobalNotice } from '@/components/GlobalNotice';
+import type { UIStatePartial } from '@/lib/store/uiTypes';
+import { t } from '@/lib/i18n';
 import { useChatStore } from '@/lib/store';
 import { selectSetupSheetOpen } from '@/lib/store/selectors';
 import { lazyComponent } from '@/lib/ui/lazy';
 
-const SettingsDrawer = lazyComponent(() =>
-  import('@/components/settings/SettingsDrawer').then((mod) => mod.SettingsDrawer),
+/** What did not load says so and counts as closed, so asking again tries again. */
+const missing = (closed: UIStatePartial) => ({
+  onMissing: () => {
+    const { setUI, setNotice } = useChatStore.getState();
+    setUI(closed);
+    setNotice(t('notice.partMissing'));
+  },
+});
+
+const SettingsDrawer = lazyComponent(
+  () => import('@/components/settings/SettingsDrawer').then((mod) => mod.SettingsDrawer),
+  missing({ showSettings: false }),
 );
-const MemoryPage = lazyComponent(() =>
-  import('@/components/memory/MemoryPage').then((mod) => mod.MemoryPage),
+const MemoryPage = lazyComponent(
+  () => import('@/components/memory/MemoryPage').then((mod) => mod.MemoryPage),
+  missing({ memoryOpen: false, memoryFolderId: undefined }),
 );
-const QuickSearchDialog = lazyComponent(() =>
-  import('@/components/QuickSearchDialog').then((mod) => mod.QuickSearchDialog),
+const QuickSearchDialog = lazyComponent(
+  () => import('@/components/QuickSearchDialog').then((mod) => mod.QuickSearchDialog),
+  missing({ quickSearchOpen: false }),
 );
-const SetupSheet = lazyComponent(() =>
-  import('@/components/SetupSheet').then((mod) => mod.SetupSheet),
-);
-const GlobalNotice = lazyComponent(() =>
-  import('@/components/GlobalNotice').then((mod) => mod.GlobalNotice),
+const SetupSheet = lazyComponent(
+  () => import('@/components/SetupSheet').then((mod) => mod.SetupSheet),
+  missing({ setupOpen: false }),
 );
 
-/** What opens over the app, on a desktop and a phone alike; each loads when first asked for. */
+/**
+ * What opens over the app, on a desktop and a phone alike. Each loads when first asked for,
+ * but for the notice, which comes with the app: it is what says that something did not load.
+ */
 export function AppOverlays({ onPhone = false }: { onPhone?: boolean }) {
   const open = useChatStore(
     ({ ui, ...state }) => ({
