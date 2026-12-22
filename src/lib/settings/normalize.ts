@@ -95,6 +95,8 @@ export function normalizeChatSettings(
           typeof tutorRecord.modelIdBeforeTutor === 'string'
             ? tutorRecord.modelIdBeforeTutor
             : undefined,
+        // Dropped here, a sample lesson would come back as a chat waiting for a model.
+        sample: typeof tutorRecord.sample === 'string' ? tutorRecord.sample : undefined,
         toolBudget: normalizeTutorToolBudget(tutorRecord.toolBudget),
         learningPlan: isRecord(tutorRecord.learningPlan)
           ? (tutorRecord.learningPlan as TutorSettings['learningPlan'])

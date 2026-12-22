@@ -229,6 +229,15 @@
   align-items: center;
 }
 
+/* The lesson to try, above the box that asks for a key. Its chunk arrives after the page
+   too, so its room is held, and filled: a title and two lines, which most languages need,
+   and on a phone the button under them. */
+.try {
+  display: grid;
+  min-height: 102px;
+  margin-bottom: var(--space-3);
+}
+
 /* A segment, the track's padding and hairline, and the space under it; on a
    phone each segment is a full touch target. */
 .modes[data-reserved] {
@@ -238,6 +247,10 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 499px) and (max-width: 1023px) {
   .modes[data-reserved] {
     min-height: calc(var(--touch-target-min) + 6px + var(--space-4));
+  }
+  .try {
+    min-height: 158px;
+    margin-bottom: 0;
   }
   .subline {
     margin-top: var(--space-3);

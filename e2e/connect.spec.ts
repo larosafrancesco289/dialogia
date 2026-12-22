@@ -18,7 +18,7 @@ test('a server address that does not answer is said in the box, with what to che
   await expect(alert).toContainText('OLLAMA_ORIGINS');
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'First, connect a model' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Or connect a model' })).toBeVisible();
 });
 
 test('one-click server presets pre-fill name and address in Settings > Connections', async ({

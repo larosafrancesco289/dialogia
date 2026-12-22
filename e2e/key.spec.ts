@@ -58,7 +58,7 @@ test('a wrong key is said once, in the box, and never kept; the right one connec
 
   // Never saved: the next visit asks again, with nothing to complain about.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'First, connect a model' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Or connect a model' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   await field.fill(RIGHT_KEY);

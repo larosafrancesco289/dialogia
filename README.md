@@ -14,6 +14,8 @@ and it will run entirely against a model on your own machine if you want it to.
   a hosted provider at all.
 - **Everything stays local.** Chats, messages and folders live in IndexedDB. There is no account,
   no sync, and no server at all.
+- **Try it with no key.** The welcome page has a three-minute sample lesson, written in advance, with
+  the tutor's real plan, quiz and estimates.
 - **Tutor mode.** An optional structured-learning mode. It generates a plan, tracks mastery, and
   runs diagnostics that adapt as you go.
 - **Real model control.** A curated picker with favorites, per-model capability flags, reasoning
@@ -34,10 +36,10 @@ bun install
 bun run dev
 ```
 
-Open http://localhost:3000. The welcome page asks for a key where the composer will be: paste an
-OpenRouter key (or choose an Anthropic key under **Other ways to connect**), press **Connect**, and
-send a message. That is the whole setup. There is no `.env` file to write and no build flags to
-set.
+Open http://localhost:3000. The welcome page offers a sample lesson that needs no key, and asks for
+a key where the composer will be: paste an OpenRouter key (or choose an Anthropic key under **Other
+ways to connect**), press **Connect**, and send a message. That is the whole setup. There is no
+`.env` file to write and no build flags to set.
 
 Get a key from [openrouter.ai/keys](https://openrouter.ai/keys) (one key, most models) or
 [console.anthropic.com](https://console.anthropic.com) (Claude, direct).

@@ -31,6 +31,7 @@ const messages: Translation<typeof en> = {
     'Συζήτησε με τα κορυφαία μοντέλα τεχνητής νοημοσύνης ή μάθε κάτι με έναν δάσκαλο.',
   'welcome.subline': 'Συζήτησε με τα κορυφαία μοντέλα τεχνητής νοημοσύνης.',
   'welcome.connectTitle': 'Πρώτα, σύνδεσε ένα μοντέλο',
+  'welcome.connectTitle.afterTry': 'Ή σύνδεσε ένα μοντέλο',
   'welcome.connected': 'Συνδέθηκε',
   'setup.title': 'Σύνδεση μοντέλου',
   'setup.needsKey':

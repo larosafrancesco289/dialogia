@@ -13,8 +13,10 @@ import { rememberSettingsTab } from '@/components/settings/sections/config';
 import { SidebarIcon } from '@/components/ui/icons';
 import { useTutorModel } from '@/lib/hooks/useTutorModel';
 import { useT } from '@/lib/i18n';
+import { playsFromScript } from '@/lib/modules';
 import { useChatStore } from '@/lib/store';
-import { selectIsTutorEnabled } from '@/lib/store/selectors';
+import { selectCurrentChat, selectIsTutorEnabled } from '@/lib/store/selectors';
+import { displayChatTitle } from '@/lib/ui/chatTitle';
 import { modKeyPrefix } from '@/lib/ui/globalShortcuts';
 
 export const HeaderDivider = () => <div className="header-divider" aria-hidden="true" />;
@@ -92,9 +94,19 @@ const ModelName = () => (
   />
 );
 
+/** A chat a module plays from a script has no model to name: its title stands there. */
+function ScriptTitle() {
+  const title = useChatStore((s) => selectCurrentChat(s)?.title);
+  return (
+    <p className="top-header__title model-picker-trigger__name truncate">
+      {displayChatTitle(title)}
+    </p>
+  );
+}
+
 export function TopHeader() {
   const t = useT();
-  const { collapsed, settingsOpen, memoryOpen, searchOpen, tutorActive, setUI, newChat } =
+  const { collapsed, settingsOpen, memoryOpen, searchOpen, tutorActive, scripted, setUI, newChat } =
     useChatStore(
       (s) => ({
         collapsed: s.ui.sidebarCollapsed ?? false,
@@ -102,6 +114,7 @@ export function TopHeader() {
         memoryOpen: s.ui.memoryOpen ?? false,
         searchOpen: s.ui.quickSearchOpen ?? false,
         tutorActive: selectIsTutorEnabled(s),
+        scripted: playsFromScript(s, s.selectedChatId),
         setUI: s.setUI,
         newChat: s.newChat,
       }),
@@ -122,7 +135,9 @@ export function TopHeader() {
           <SidebarIcon className="h-5 w-5" />
         </button>
         <HeaderDivider />
-        <div className="top-header__center">{tutorActive ? <TutorModelName /> : <ModelName />}</div>
+        <div className="top-header__center">
+          {scripted ? <ScriptTitle /> : tutorActive ? <TutorModelName /> : <ModelName />}
+        </div>
         <HeaderDivider />
         <ModuleSlot slot="headerControls" />
         <div className="header-controls">

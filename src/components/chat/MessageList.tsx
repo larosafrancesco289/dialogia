@@ -17,7 +17,7 @@ import { useTranscriptActions } from '@/components/message/useTranscriptActions'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { useT } from '@/lib/i18n';
-import { latestExchangeOnly } from '@/lib/modules';
+import { latestExchangeOnly, playsFromScript } from '@/lib/modules';
 import { resolveDisplayPreferences } from '@/lib/settings/chatDefaults';
 import { useChatStore } from '@/lib/store';
 import {
@@ -45,6 +45,7 @@ export function MessageList({ chat }: { chat: Chat }) {
     writingHere,
     writtenElsewhere,
     latestOnly,
+    scripted,
     followsReply,
   } = useChatStore(
     (s) => ({
@@ -56,6 +57,7 @@ export function MessageList({ chat }: { chat: Chat }) {
       writingHere: selectIsStreamingForChat(chatId)(s),
       writtenElsewhere: selectRepliesInOtherTab(chatId)(s),
       latestOnly: latestExchangeOnly(s, chatId),
+      scripted: playsFromScript(s, chatId),
       // Like every chat app: a reply is written under the sent message, which
       // stays at the top. A tutor chat may follow instead (Settings › Tutor).
       followsReply: selectIsTutorEnabledForChat(chatId)(s) && !!s.ui.tutor?.autoScroll,
@@ -97,6 +99,7 @@ export function MessageList({ chat }: { chat: Chat }) {
     isStreaming: busy,
     isMobile,
     autoScrollPreference: followsReply,
+    placeLedgerLines: scripted,
     suppressInitialBottomScroll: !!jumpTo,
   });
   const { containerRef, contentRef, roomRef, atBottom, showJump } = scrolling;
@@ -164,7 +167,7 @@ export function MessageList({ chat }: { chat: Chat }) {
               // A phone has no hover: the latest reply keeps its actions in view,
               // as phone chat apps do, and older ones answer a long press.
               showActions={!isMobile || message.id === lastReplyId}
-              canRedo={!latestOnly || latestExchange.has(message)}
+              canRedo={!scripted && (!latestOnly || latestExchange.has(message))}
               canSwitchVersion={latestExchange.has(message)}
             />
           ))}
@@ -199,7 +202,7 @@ export function MessageList({ chat }: { chat: Chat }) {
             message={sheetMessage}
             isEditing={!!sheetId && sheetId === editingId}
             onClose={list.closeSheet}
-            canRedo={!latestOnly || sheetInLatest}
+            canRedo={!scripted && (!latestOnly || sheetInLatest)}
             canSwitchVersion={sheetInLatest}
           />
         )}

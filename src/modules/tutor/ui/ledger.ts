@@ -7,6 +7,7 @@ import { useCallback } from 'react';
 import { useChatStore } from '@/lib/store';
 import { isChatStreaming } from '@/lib/ui/streaming';
 import { createSerialQueue } from '@/modules/tutor/lib/serial';
+import { isSampleLesson } from '@/modules/tutor/store/selectors';
 
 /** Resolves once the chat has no reply streaming, so a line never cuts a reply short. */
 function whenIdle(chatId: string): Promise<void> {
@@ -43,6 +44,15 @@ export function useLedger(): (line: string) => Promise<void> {
       return enqueue(async () => {
         await whenIdle(chatId);
         if (useChatStore.getState().selectedChatId !== chatId) return;
+        if (isSampleLesson(useChatStore.getState(), chatId)) {
+          const { takeAction } = await import('@/modules/tutor/sample/player');
+          await takeAction(
+            { get: useChatStore.getState, set: useChatStore.setState },
+            chatId,
+            line,
+          );
+          return;
+        }
         await sendUserMessage(line, { ledger: true });
       });
     },

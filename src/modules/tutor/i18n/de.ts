@@ -219,6 +219,25 @@ const messages: Translation<typeof en> = {
   'welcome.ask': 'Stell eine Frage oder bitte um eine Übung, wann immer du bereit bist',
   'welcome.addNotes': 'Du kannst jederzeit Notizen oder Texte hinzufügen',
 
+  // The sample lesson: the way in, what stands in the composer's place, and its end
+  'sample.name': 'Probelektion',
+  'sample.title': 'Probelektion: warum es Jahreszeiten gibt',
+  'sample.invite': 'Sieh dir an, wie der Tutor lehrt',
+  'sample.inviteBody':
+    'Eine Probelektion von drei Minuten über die Jahreszeiten. Ohne Schlüssel, ohne Konto.',
+  'sample.try': 'Lektion ausprobieren',
+  'sample.resume': 'Weitermachen',
+  'sample.choose': 'Wähle eine Antwort',
+  'sample.approve': 'Nimm oben den Plan an, um weiterzumachen.',
+  'sample.quiz': 'Beantworte oben beide Fragen, um weiterzumachen.',
+  'sample.goOn': 'Weiter',
+  'sample.overTitle': 'Lerne jetzt etwas Eigenes',
+  'sample.overConnect': 'Verbinde ein Modell, dann kann dir der Tutor jedes Thema so beibringen.',
+  'sample.overReady': 'Der Tutor kann dir jedes Thema so beibringen.',
+  'sample.connect': 'Modell verbinden',
+  'sample.start': 'Lektion beginnen',
+  'sample.again': 'Noch einmal',
+
   // The learner's actions, as lines in the transcript
   'ledger.score': { one: '{right} von {count} richtig', other: '{right} von {count} richtig' },
   'ledger.intake': 'Die Einstiegsfragen beantwortet',

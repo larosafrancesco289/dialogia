@@ -35,6 +35,11 @@ export type TutorSettings = {
   defaultModelId?: string;
   /** The chat's model before tutor mode swapped in its own; restored when it ends. */
   modelIdBeforeTutor?: string;
+  /**
+   * The sample lesson only: where its script has come to. Such a chat is played by the
+   * tutor module from words written in advance, and no model ever answers in it.
+   */
+  sample?: string;
   toolBudget?: TutorToolBudget;
   /**
    * The approved plan from before the tutor's event log.

@@ -169,6 +169,7 @@ export function migrateChatSettingsRecord(input: unknown): unknown {
       readString(settings.tutorDefaultModel) ??
       readString(settings.tutor_default_model),
     modelIdBeforeTutor: readString(tutor?.modelIdBeforeTutor),
+    sample: readString(tutor?.sample),
     toolBudget:
       readRecord(tutor?.toolBudget) ??
       readRecord(settings.tutorToolBudget) ??

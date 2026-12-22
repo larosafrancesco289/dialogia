@@ -31,6 +31,7 @@ const messages: Translation<typeof en> = {
     'Discute avec les meilleurs modèles d’IA, ou apprends quelque chose avec un tuteur.',
   'welcome.subline': 'Discute avec les meilleurs modèles d’IA.',
   'welcome.connectTitle': 'D’abord, connecte un modèle',
+  'welcome.connectTitle.afterTry': 'Ou connecte un modèle',
   'welcome.connected': 'Connecté',
   'setup.title': 'Connecter un modèle',
   'setup.needsKey': '{model} passe par {provider}. Ajoute ta clé {provider} pour l’utiliser.',
