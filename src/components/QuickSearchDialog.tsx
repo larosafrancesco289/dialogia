@@ -20,6 +20,7 @@ import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
 import { focusComposer, indexForKey } from '@/lib/ui/focus';
 import { shortDate } from '@/lib/ui/shortDate';
 import { useT } from '@/lib/i18n';
+import { isComposing } from '@/lib/ui/composing';
 
 // Minimum query length before scanning message bodies in IndexedDB.
 const MIN_MESSAGE_QUERY = 2;
@@ -169,6 +170,7 @@ export function QuickSearchDialog() {
               jumpToMessage: {
                 chatId: item.hit.chatId,
                 messageId: item.hit.messageId,
+                words: trimmed,
                 nonce: Date.now(),
               },
             }),
@@ -176,14 +178,11 @@ export function QuickSearchDialog() {
       // Not on a phone, where focus would raise the keyboard over the chat.
       if (isChat && !isMobile) requestAnimationFrame(() => focusComposer());
     },
-    [isMobile, selectChat, setUI],
+    [isMobile, selectChat, setUI, trimmed],
   );
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    // Enter and Escape belong to the input method while a conversion is open
-    // (Japanese, Chinese, Korean): they confirm or cancel it, never a result.
-    // Safari ends the composition first and sends that key as keyCode 229.
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (isComposing(event.nativeEvent)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

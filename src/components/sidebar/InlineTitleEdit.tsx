@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
+import { isComposing } from '@/lib/ui/composing';
 
 /**
  * Rename in place, in the row's own type: the old name is selected so typing
@@ -62,6 +63,7 @@ export function InlineTitleEdit({
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         event.stopPropagation();
+        if (isComposing(event.nativeEvent)) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           finish(true, true);

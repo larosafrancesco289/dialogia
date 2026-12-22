@@ -85,6 +85,7 @@ export function UserMessage({ message, isEditing, showActions, canRedo }: Messag
       <div
         ref={clamp.bodyRef}
         id={bodyId}
+        data-words
         className={cn('message-user-body', clamp.clamped && 'is-clamped')}
         style={clamp.overflows ? CLAMP_STYLE : undefined}
       >

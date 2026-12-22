@@ -40,6 +40,9 @@ export function editLastQuestion(): boolean {
   return true;
 }
 
+/** Whether the person is in the composer, or was until what they just did. */
+export const isInComposer = () => !!document.activeElement?.matches(COMPOSER_FIELD_SELECTOR);
+
 /**
  * Sends focus to the composer: where the reader goes next when what held
  * focus (a reply's footer) goes away as a new reply starts.

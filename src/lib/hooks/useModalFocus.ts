@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { canFocus, createLayerStack, tabbableIn, trapTarget } from '@/lib/ui/focus';
+import { isComposing } from '@/lib/ui/composing';
 
 type Layer = {
   container: () => HTMLElement | null;
@@ -26,12 +27,10 @@ function onTab(event: KeyboardEvent) {
 }
 
 // Bubble, so a field inside that uses Escape (clearing itself, closing its
-// list) gets it first and marks it handled. Escape while an input method is
-// composing (Japanese, Chinese, Korean) cancels the conversion, not the dialog;
-// Safari sends that Escape after the composition ends, as keyCode 229.
+// list) gets it first and marks it handled.
 function onEscape(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.defaultPrevented) return;
-  if (event.isComposing || event.keyCode === 229) return;
+  if (isComposing(event)) return;
   const close = layers.top()?.onEscape();
   if (!close) return;
   event.preventDefault();

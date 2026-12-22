@@ -72,6 +72,8 @@ A reply changes the store about twenty times a second. Anything done "on every u
 
 ## Easy to mistake
 
+- A text field that acts on Enter or Escape asks `isComposing` (`lib/ui/composing.ts`) first: with a
+  Japanese or Chinese input method those keys confirm or cancel a word, not the field.
 - A store patch with nothing to change is `{}`, never the state itself: patches get spread beside
   others, and a stale state spread last undoes them.
 - Endpoint _config_ lives in the store; the request path reads `transport/endpointRegistry.ts`, which

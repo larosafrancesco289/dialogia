@@ -40,3 +40,19 @@ test('on a phone the chat list opens even before its animation has downloaded', 
   await expect(drawer).toBeInViewport();
   await expect(drawer).toBeFocused();
 });
+
+test('on a phone, Copy in the sheet a long press opens says it copied', async ({ page }) => {
+  await connectMock(page);
+  await send(page, 'Hello from a phone');
+  await expect(page.getByRole('main').getByText(REPLY_END)).toBeVisible();
+  // Not every engine lets a test read the clipboard, so what is written is kept here.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text });
+  });
+
+  const reply = page.getByRole('article', { name: 'Reply' });
+  await reply.dispatchEvent('pointerdown', { pointerType: 'touch', button: 0, bubbles: true });
+  await page.getByRole('dialog', { name: 'Reply actions' }).getByText('Copy').click();
+  await expect(page.getByText('Copied', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as { copied?: string }).copied)).toContain(REPLY_END);
+});

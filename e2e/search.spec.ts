@@ -1,5 +1,8 @@
 import { test, expect, connectMock, send, REPLY_END } from './fixtures';
 
+/** The words the page marks as the ones searched for. */
+const markedWords = () => [...(CSS.highlights.get('found-words') ?? [])].join();
+
 test('quick search finds a message in another chat and jumps to it', async ({ page }) => {
   await connectMock(page);
   await send(page, 'First conversation about marmalade');
@@ -78,4 +81,57 @@ test('the sidebar’s search goes on from titles to what was said', async ({ pag
   await dialog.getByRole('option', { name: /Tell me about lighthouses/ }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.is-jump-highlight')).toContainText('Tell me about lighthouses');
+});
+
+test('a match far up a long reply is brought on screen and marked', async ({ page }) => {
+  await connectMock(page);
+  await page.locator('.model-picker-trigger').first().click();
+  await page.getByRole('option', { name: /mock-long/ }).click();
+  await send(page, 'Write me something long');
+  const main = page.getByRole('main');
+  await expect(main.getByText('That is the end.')).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
+  await dialog.getByRole('combobox').fill('italic');
+  await dialog
+    .getByRole('option', { name: /italic/ })
+    .first()
+    .click();
+
+  await expect.poll(() => page.evaluate(markedWords)).toBe('italic');
+  // The message is washed with colour too, not only given a class for it.
+  await expect(main.getByRole('article', { name: 'Reply' })).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(main.getByText('italic', { exact: true })).toBeInViewport();
+});
+
+test('a match in the folded part of a long question is unfolded', async ({ page }) => {
+  await connectMock(page);
+  const lines = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long question`);
+  await send(page, [...lines, 'and a pomegranate at the end'].join('\n'));
+  const main = page.getByRole('main');
+  await expect(main.getByText(REPLY_END)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
+  await dialog.getByRole('combobox').fill('pomegranate');
+  await dialog
+    .getByRole('option', { name: /pomegranate/ })
+    .first()
+    .click();
+  await expect(main.getByRole('button', { name: 'Show less' })).toBeVisible();
+  await expect.poll(() => page.evaluate(markedWords)).toBe('pomegranate');
+  // Where the words are, not only the message they are in.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const [range] = CSS.highlights.get('found-words') ?? [];
+        const { top, bottom } = (range as Range).getBoundingClientRect();
+        return top > 0 && bottom < window.innerHeight;
+      }),
+    )
+    .toBe(true);
 });

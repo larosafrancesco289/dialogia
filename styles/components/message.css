@@ -119,16 +119,12 @@
     font-family: var(--font-sans);
   }
 
-  /* Brief wash on a message jumped to from search. */
-  [data-mid].is-jump-highlight {
-    border-radius: var(--radius-editorial);
-    background: color-mix(in oklab, var(--color-accent) 16%, transparent);
+  /* The words a search found it by (lib/ui/foundWords), marked a little longer than it is.
+     The build warns that it does not know ::highlight; browsers do. */
+  ::highlight(found-words) {
+    background-color: color-mix(in oklab, var(--color-accent) 45%, transparent);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    [data-mid].is-jump-highlight {
-      transition: background-color 600ms var(--ease-standard);
-    }
-  }
+
   .message-edit-bar__hint {
     margin-right: auto;
     font-size: 0.75rem;

@@ -5,6 +5,7 @@ import { useAutogrowTextarea } from '@/lib/hooks/useAutogrowTextarea';
 import { useT } from '@/lib/i18n';
 import type { Message } from '@/lib/types';
 import { cn } from '@/lib/ui/cn';
+import { isComposing } from '@/lib/ui/composing';
 
 /** As much of the window as the field takes before it scrolls. */
 const MAX_HEIGHT_RATIO = 0.55;
@@ -35,6 +36,7 @@ export function MessageEditor({ message }: { message: Message }) {
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
+          if (isComposing(event.nativeEvent)) return;
           const saves = (event.metaKey || event.ctrlKey) && event.key === 'Enter';
           if (!saves && event.key !== 'Escape') return;
           event.preventDefault();

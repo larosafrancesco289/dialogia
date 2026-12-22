@@ -306,3 +306,16 @@
     pointer-events: auto;
   }
 }
+
+/* Brief wash on a message jumped to from search. Here, since a shared style would lose to the
+   backgrounds above. */
+.messageCard:global(.is-jump-highlight) {
+  border-radius: var(--radius-editorial);
+  background: color-mix(in oklab, var(--color-accent) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .messageCard:global(.is-jump-highlight) {
+    transition: background-color 600ms var(--ease-standard);
+  }
+}

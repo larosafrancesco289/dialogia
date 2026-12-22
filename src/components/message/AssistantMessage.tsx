@@ -82,7 +82,7 @@ export function AssistantMessage({
       />
       <MessageAttachments attachments={message.attachments} />
 
-      <div className="px-4 py-3">
+      <div className="px-4 py-3" data-words>
         {isEditing ? (
           <MessageEditor message={message} />
         ) : (

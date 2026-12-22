@@ -83,8 +83,11 @@ export type UiSnapshot = {
   quickSearchOpen?: boolean;
   /** What quick search opens on, when it was asked from the sidebar's own search. */
   quickSearchQuery?: string;
-  /** Message a search result asked to reveal in its chat; session-scoped, never persisted. */
-  jumpToMessage?: { chatId: string; messageId: string; nonce: number };
+  /**
+   * Message a search result asked to reveal in its chat, and the words it was found by;
+   * session-scoped, never persisted.
+   */
+  jumpToMessage?: { chatId: string; messageId: string; words: string; nonce: number };
   /**
    * The sidebar is folded because the window is phone-width, not because the
    * reader folded it; session-scoped, and the fold is not saved as their choice.

@@ -8,6 +8,7 @@ import type { MemoryFolder, MemoryNote } from '@/lib/types';
 import { useT } from '@/lib/i18n';
 import { displayChatTitle } from '@/lib/ui/chatTitle';
 import { folderDescription, folderName } from '@/lib/ui/memoryFolder';
+import { isComposing } from '@/lib/ui/composing';
 
 /** Opens a chat from the Memory page, which steps aside for it. */
 export function useOpenChat() {
@@ -139,12 +140,13 @@ function TextField({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => (draft.trim() ? onSave(draft) : onCancel())}
       onKeyDown={(e) => {
+        if (isComposing(e.nativeEvent)) return;
         if (e.key === 'Escape') {
           // Handled here, so the page does not close too.
           e.preventDefault();
           onCancel();
         }
-        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           e.currentTarget.blur();
         }

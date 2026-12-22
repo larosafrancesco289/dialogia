@@ -4,11 +4,12 @@
 // over it. The actions read the store when called, so they never change identity and a
 // message arriving re-renders no other.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { LightboxImage, TranscriptActions } from '@/components/message/transcript';
 import { getMessage, getMessagesForChat } from '@/lib/messages/transcripts';
 import { useChatStore } from '@/lib/store';
 import { selectIsStreamingForChat, selectRepliesInOtherTab } from '@/lib/store/selectors';
+import { focusComposer, isInComposer } from '@/lib/ui/focus';
 
 /** The message before a reply that was typed, if any: a ledger line has no words to reword. */
 function questionBefore(chatId: string, replyId: string): string | undefined {
@@ -20,14 +21,23 @@ function questionBefore(chatId: string, replyId: string): string | undefined {
 
 export function useTranscriptActions(chatId: string) {
   const [editingId, setEditingId] = useState<string>();
+  // Up in the composer opened the editor, so leaving it goes back there.
+  const fromComposer = useRef(false);
   const [sheetId, setSheetId] = useState<string>();
   const [versionToDelete, setVersionToDelete] = useState<string>();
   const [lightbox, setLightbox] = useState<{ images: LightboxImage[]; index: number }>();
 
   const actions = useMemo<TranscriptActions>(
     () => ({
-      startEditing: setEditingId,
-      stopEditing: () => setEditingId(undefined),
+      startEditing(messageId) {
+        fromComposer.current = isInComposer();
+        setEditingId(messageId);
+      },
+      stopEditing() {
+        // While the editor is still there: focus that goes with it goes to the Edit button.
+        if (fromComposer.current) focusComposer();
+        setEditingId(undefined);
+      },
       saveEdit(messageId, content) {
         if (!content.trim()) return;
         setEditingId(undefined);

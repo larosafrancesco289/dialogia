@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useT } from '@/lib/i18n';
+import { isComposing } from '@/lib/ui/composing';
 
 export type SettingsSearchProps = {
   value: string;
@@ -61,7 +62,7 @@ export function SettingsSearch({
         value={localValue}
         onChange={(e) => handleChange(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape' && localValue) {
+          if (e.key === 'Escape' && localValue && !isComposing(e.nativeEvent)) {
             e.preventDefault();
             handleClear();
           }

@@ -14,6 +14,7 @@ import type { RenderSection } from '@/components/settings/types';
 import type { ReasoningEffort } from '@/lib/types';
 import { useChatStore } from '@/lib/store';
 import { useT } from '@/lib/i18n';
+import { isComposing } from '@/lib/ui/composing';
 
 const EFFORTS: ReasoningEffort[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -127,6 +128,7 @@ export function ChatPanel(props: ChatPanelProps) {
                   onChange={(e) => setPresetName(e.target.value)}
                   onKeyDown={(e) => {
                     e.stopPropagation();
+                    if (isComposing(e.nativeEvent)) return;
                     if (e.key === 'Enter') void commitPresetName();
                     if (e.key === 'Escape') finish();
                   }}

@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
 import { useT } from '@/lib/i18n';
 import { editLastQuestion } from '@/lib/ui/focus';
+import { isComposing } from '@/lib/ui/composing';
 
 export type ComposerInputProps = {
   value: string;
@@ -80,7 +81,7 @@ export function ComposerInput({
         aria-activedescendant={hasSuggestions ? `slash-opt-${activeIndex}` : undefined}
         aria-autocomplete="list"
         onKeyDown={(event) => {
-          if (isStreaming) return;
+          if (isStreaming || isComposing(event.nativeEvent)) return;
           if (hasSuggestions) {
             if (event.key === 'ArrowDown') {
               event.preventDefault();

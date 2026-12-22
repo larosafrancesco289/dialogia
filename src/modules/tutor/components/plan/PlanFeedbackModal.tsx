@@ -8,6 +8,7 @@ import { XMarkIcon } from '@heroicons/react/24/outline';
 import { Markdown } from '@/components/Markdown';
 import { ENTER_MODIFIER } from '@/components/message/MessageActions';
 import { useT } from '@/modules/tutor/i18n';
+import { isComposing } from '@/lib/ui/composing';
 
 export type PlanFeedbackContext =
   | { type: 'plan_proposal' }
@@ -79,6 +80,7 @@ export function PlanFeedbackModal({
             ref={surfaceRef}
             tabIndex={-1}
             onKeyDown={(e) => {
+              if (isComposing(e.nativeEvent)) return;
               // Portalled, but React bubbles its keys through the panel or card
               // that rendered it: its Escape must not reach them too.
               if (e.key === 'Escape') {

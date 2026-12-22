@@ -15,6 +15,7 @@ import type { KeyboardMetrics } from '@/lib/hooks/useKeyboardInsets';
 import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { isModalOpen } from '@/lib/hooks/useModalFocus';
 import { t } from '@/lib/i18n';
+import { logger } from '@/lib/logger';
 import { canSendWithModel } from '@/lib/services/auth';
 import { useChatStore } from '@/lib/store';
 import {
@@ -66,6 +67,7 @@ async function sendDraft(
   const store = useChatStore.getState();
   const openScope = () => useChatStore.getState().selectedChatId ?? NO_CHAT;
   let sentFrom: string | undefined;
+  let ranCommand = false;
   try {
     return await submitComposer(
       {
@@ -89,13 +91,23 @@ async function sendDraft(
           writeDraft(scope, { text: '', attachments: [] });
           onLeave();
         },
-        onCommandHandled: () => writeDraft(scope, { text: '' }),
+        onCommandHandled: () => {
+          ranCommand = true;
+          writeDraft(scope, { text: '' });
+        },
       },
     );
   } catch (error) {
-    if (sentFrom === undefined) throw error;
-    writeDraft(sentFrom, { text, attachments: draft.attachments });
-    const here = sentFrom === openScope();
+    logger.warn('[composer] Not sent', error);
+    if (ranCommand) {
+      // What was typed while the setting was being saved is newer than the command.
+      if (!readDraft(scope).text) writeDraft(scope, { text });
+      store.setNotice(t('settings.saveFailed'));
+      return 'failed';
+    }
+    // Before it left, the draft was never cleared: it is only said that nothing went.
+    if (sentFrom !== undefined) writeDraft(sentFrom, { text, attachments: draft.attachments });
+    const here = (sentFrom ?? scope) === openScope();
     store.setNotice(t(here ? 'composer.sendFailed' : 'composer.sendFailedElsewhere'));
     // In another chat by now, the person's focus is not this message's to take.
     return here ? 'failed' : 'noop';

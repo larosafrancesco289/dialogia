@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useT } from '@/lib/i18n';
+import { isComposing } from '@/lib/ui/composing';
 
 type SidebarSearchProps = {
   value: string;
@@ -29,10 +30,11 @@ export function SidebarSearch({
         onChange={(event) => onChange(event.target.value)}
         aria-label={t('sidebar.search')}
         onKeyDown={(event) => {
+          if (isComposing(event.nativeEvent)) return;
           if (event.key === 'Escape' && value) {
             event.preventDefault();
             onChange('');
-          } else if (event.key === 'Enter' && value.trim() && !event.nativeEvent.isComposing) {
+          } else if (event.key === 'Enter' && value.trim()) {
             event.preventDefault();
             onSubmit();
           }

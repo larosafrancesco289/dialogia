@@ -72,6 +72,11 @@ export function MessageActionSheet({
     return card;
   };
 
+  // The row goes with the sheet, so it cannot say it worked as a button does.
+  const copyAndSay = async (words: string) => {
+    if (await copyText(words)) useChatStore.getState().setNotice(t('message.copied'), 'success');
+  };
+
   /** Closes the sheet with the action, which is how every row but the versions' works. */
   const andClose = (act: () => void) => () => {
     act();
@@ -105,7 +110,7 @@ export function MessageActionSheet({
           <>
             <SheetItem
               icon={<ClipboardIcon />}
-              onClick={andClose(() => void copyText(message.content))}
+              onClick={andClose(() => void copyAndSay(message.content))}
             >
               {t('message.copy')}
             </SheetItem>
