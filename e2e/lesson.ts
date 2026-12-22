@@ -7,7 +7,7 @@ import { isPhone, openSettings, openSettingsPage } from './backup';
 import { connectMock, expect, send, test } from './fixtures';
 
 /** A server starts with every capability off; the tutor needs tools. */
-async function allowTools(page: Page) {
+export async function allowTools(page: Page) {
   await openSettings(page);
   await openSettingsPage(page, 'Connections');
   const tools = page.getByRole('checkbox', { name: /^Tools/ });

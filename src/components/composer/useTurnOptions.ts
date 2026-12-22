@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { shallow } from 'zustand/shallow';
 import { changeNextMessage } from '@/lib/composer/nextMessage';
 import { useDefaultModelId } from '@/lib/hooks/useModelCatalog';
+import { useTutorModel } from '@/lib/hooks/useTutorModel';
 import { chatAllowsMemory } from '@/lib/memory/notebook';
 import {
   findModelById,
@@ -37,7 +38,7 @@ export function useTurnOptions() {
     (s) => ({
       chat: selectCurrentChat(s),
       models: s.models,
-      modelId: selectResolvedModelId(defaultModelId)(s),
+      chatModelId: selectResolvedModelId(defaultModelId)(s),
       tutorEnabled: selectIsTutorEnabled(s),
       searchEnabled: selectSearchEnabled(s),
       searchProvider: selectSearchProvider(s),
@@ -49,7 +50,11 @@ export function useTurnOptions() {
     }),
     shallow,
   );
-  const { chat, models, modelId } = state;
+  const { chat, models } = state;
+  // A lesson's chat names the tutor's default until its first turn settles on a model that is
+  // on offer; asking about that name would ask for a key the turn does not need.
+  const tutorModelId = useTutorModel().id;
+  const modelId = (state.tutorEnabled && tutorModelId) || state.chatModelId;
   const next = useChatStore((s) => s.ui.overrides?.reasoning);
   const model = useMemo(() => findModelById(models, modelId), [models, modelId]);
   const thinks = isReasoningSupported(model);

@@ -1,4 +1,5 @@
-import { test, expect, connectMock } from './fixtures';
+import { test, expect, connectMock, REPLY_END, send } from './fixtures';
+import { allowTools } from './lesson';
 
 test('Learn on a model that cannot use tools says so and offers a way out', async ({ page }) => {
   // A server starts with every capability off, tools included.
@@ -20,4 +21,19 @@ test('Learn on a model that cannot use tools says so and offers a way out', asyn
 test('Chat says nothing about tools', async ({ page }) => {
   await connectMock(page);
   await expect(page.getByText(/cannot use tools/)).toHaveCount(0);
+});
+
+test('Learn after an earlier chat starts on one’s own server, asking for no key', async ({
+  page,
+}) => {
+  await connectMock(page);
+  await send(page, 'Hello');
+  await expect(page.getByRole('main').getByText(REPLY_END)).toBeVisible();
+  await allowTools(page);
+
+  await page.getByRole('button', { name: 'New chat', exact: true }).click();
+  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await send(page, 'Teach me linear equations');
+  await expect(page.getByRole('main').getByText('When is the test?')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Connect a model' })).toHaveCount(0);
 });
