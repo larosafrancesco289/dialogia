@@ -69,15 +69,26 @@ function buildOf(ref: string): { sha: string; dist: string } {
 const build = (page: Page) =>
   page.evaluate(() => document.querySelector('script[type="module"][src]')?.getAttribute('src'));
 
-/** Comes back until the other build is the one running: once its files are in, a reload is enough. */
+/**
+ * Comes back until the other build is the one running: once its files are in, a reload is
+ * enough. A reload in the very moment one service worker takes over from the other can get
+ * lost, in Chrome too, or meet the one the app does itself for a file that is gone. Another
+ * then works, as it does for a person, so one that fails is only tried again.
+ */
 async function reloadInto(page: Page, leaving: string | null | undefined) {
   const comeBack = async () => {
-    await page.reload();
-    return build(page);
+    try {
+      await page.reload({ timeout: 5_000 });
+      return await build(page);
+    } catch {
+      return leaving;
+    }
   };
   await expect
     .poll(comeBack, { message: 'the other build takes over', timeout: 45_000, intervals: [2_000] })
     .not.toBe(leaving);
+  // A page the app is about to reload again has settled once its chats are there.
+  await expect(page.getByText('Saved conversation 1', { exact: true }).first()).toBeVisible();
 }
 
 /** The rest of a long-time user, beside the chats: a folder, a note, a lesson, a key. */
@@ -220,7 +231,6 @@ async function journey(engine: BrowserType, live: string, next: string) {
     // The old page may have asked for a file the new build no longer has; only the new one's
     // errors are this checkout's.
     errors.length = 0;
-    await expect(chat(1)).toBeVisible();
     await expect(page.getByText('Harbour notes').first()).toBeVisible();
     say('the new build takes over');
 
