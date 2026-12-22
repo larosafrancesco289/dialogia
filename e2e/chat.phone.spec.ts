@@ -52,7 +52,10 @@ test('on a phone, Copy in the sheet a long press opens says it copied', async ({
 
   const reply = page.getByRole('article', { name: 'Reply' });
   await reply.dispatchEvent('pointerdown', { pointerType: 'touch', button: 0, bubbles: true });
-  await page.getByRole('dialog', { name: 'Reply actions' }).getByText('Copy').click();
+  const sheet = page.getByRole('dialog', { name: 'Reply actions' });
+  // iOS selects what is under the finger when a press turns long, which is the sheet by then.
+  expect(await sheet.evaluate((el) => getComputedStyle(el).webkitUserSelect)).toBe('none');
+  await sheet.getByText('Copy').click();
   await expect(page.getByText('Copied', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as { copied?: string }).copied)).toContain(REPLY_END);
 });

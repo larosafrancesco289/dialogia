@@ -59,6 +59,16 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    /* A long press opens it under the finger, a moment before iOS starts selecting what the
+       finger is on: with nothing here to select, it does not select the page. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* iOS types nothing into a field that cannot be selected. */
+  .bottom-sheet-layer :is(input, textarea) {
+    -webkit-user-select: text;
+    user-select: text;
   }
   .bottom-sheet-scrim {
     position: absolute;

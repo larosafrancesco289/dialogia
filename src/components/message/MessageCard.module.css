@@ -9,6 +9,12 @@
   touch-action: manipulation;
 }
 
+/* It holds focus only when its sheet closes, to keep the reader's place: it is no control, and
+   a ring around a whole message says it is. */
+.messageCard:focus {
+  outline: none;
+}
+
 /* Assistant: Clean, full-width scholarly passage — no box, just text */
 .assistant {
   background: transparent;
