@@ -20,6 +20,24 @@ import { chatId, seedUser } from '../bench/seed';
 const HISTORY = { chats: 60, messagesPerChat: 12, chatsWithImages: 4, imageBytes: 50_000 };
 const KEY = 'a-key-kept-across-releases';
 
+/** What the page went through, to print when a step fails: its loads, and what it could not get. */
+function follow(page: Page) {
+  const started = Date.now();
+  const trail: string[] = [];
+  const note = (what: string) =>
+    trail.push(`${((Date.now() - started) / 1000).toFixed(1)}s ${what.slice(0, 200)}`);
+  const name = (url: string) => new URL(url).pathname;
+  page.on('framenavigated', (frame) => note(`opened ${name(frame.url())}`));
+  page.on('requestfailed', (r) => note(`failed ${name(r.url())}: ${r.failure()?.errorText}`));
+  page.on('response', (r) => {
+    const html = r.headers()['content-type']?.includes('html');
+    if (html && name(r.url()) !== '/') note(`got a page for ${name(r.url())}`);
+  });
+  page.on('console', (message) => message.type() === 'error' && note(message.text()));
+  page.on('pageerror', (error) => note(error.message));
+  return trail;
+}
+
 /** What a person would miss, by table. Any other field is the app's own to change. */
 const KEPT: Record<string, string[]> = {
   chats: ['title', 'folderId', 'createdAt'],
@@ -51,14 +69,15 @@ function buildOf(ref: string): { sha: string; dist: string } {
 const build = (page: Page) =>
   page.evaluate(() => document.querySelector('script[type="module"][src]')?.getAttribute('src'));
 
-/** Reloads until the other build is the one running, as a visitor would by coming back. */
-async function reloadInto(page: Page, leaving: string | null | undefined): Promise<number> {
-  for (let reloads = 1; reloads <= 4; reloads += 1) {
+/** Comes back until the other build is the one running: once its files are in, a reload is enough. */
+async function reloadInto(page: Page, leaving: string | null | undefined) {
+  const comeBack = async () => {
     await page.reload();
-    if ((await build(page)) !== leaving) return reloads;
-    await page.waitForTimeout(1500);
-  }
-  throw new Error('Still on the old build after four reloads');
+    return build(page);
+  };
+  await expect
+    .poll(comeBack, { message: 'the other build takes over', timeout: 45_000, intervals: [2_000] })
+    .not.toBe(leaving);
 }
 
 /** The rest of a long-time user, beside the chats: a folder, a note, a lesson, a key. */
@@ -160,9 +179,9 @@ async function ask(page: Page, text: string) {
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
 }
 
-async function journey(engine: BrowserType, live: { sha: string; dist: string }, next: string) {
+async function journey(engine: BrowserType, live: string, next: string) {
   const say = (line: string) => console.log(`  ${engine.name().padEnd(8)} ${line}`);
-  let serving = live.dist;
+  let serving = live;
   const [site, model] = await Promise.all([
     serveBuild(() => serving),
     serveModel('A short answer. The end.'),
@@ -170,57 +189,78 @@ async function journey(engine: BrowserType, live: { sha: string; dist: string },
   const browser = await engine.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   page.setDefaultTimeout(15_000);
+  const trail = follow(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   // tsx names the functions it compiles through a helper the page does not have.
   await page.addInitScript('globalThis.__name ??= (fn) => fn');
-  await page.route(/^https?:\/\/(?!localhost[:/])/, (route) =>
-    route.fulfill({ json: { data: [] } }),
-  );
-  const chat = (n: number) => page.getByText(`Saved conversation ${n}`, { exact: true }).first();
+  // Watched, not intercepted: with requests intercepted, Chromium now and then stops loading
+  // the page as one service worker takes over from another. On a server of one's own nothing
+  // goes anywhere else.
+  page.on('request', (sent) => {
+    if (/^https?:/.test(sent.url()) && new URL(sent.url()).hostname !== 'localhost')
+      errors.push(`asked ${sent.url()}`);
+  });
+  const comeAndGo = async () => {
+    const chat = (n: number) => page.getByText(`Saved conversation ${n}`, { exact: true }).first();
 
-  await page.goto(site.url);
-  await seedUser(page, model.url, HISTORY);
-  await seedTheRest(page);
-  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
-  await page.reload();
-  await chat(1).click();
-  await ask(page, 'Asked before the release');
-  const oldBuild = await build(page);
+    await page.goto(site.url);
+    await seedUser(page, model.url, HISTORY);
+    await seedTheRest(page);
+    await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+    await page.reload();
+    await chat(1).click();
+    await ask(page, 'Asked before the release');
+    const oldBuild = await build(page);
 
-  serving = next;
-  await ask(page, 'Asked in a tab left open across the release');
-  const before = await readSaved(page);
-  const reloads = await reloadInto(page, oldBuild);
-  // The old page may have asked for a file the new build no longer has; only the new one's
-  // errors are this checkout's.
-  errors.length = 0;
-  await expect(chat(1)).toBeVisible();
-  await expect(page.getByText('Harbour notes').first()).toBeVisible();
-  say(`the new build runs after ${reloads === 1 ? 'one reload' : `${reloads} reloads`}`);
+    serving = next;
+    await ask(page, 'Asked in a tab left open across the release');
+    const before = await readSaved(page);
+    await reloadInto(page, oldBuild);
+    // The old page may have asked for a file the new build no longer has; only the new one's
+    // errors are this checkout's.
+    errors.length = 0;
+    await expect(chat(1)).toBeVisible();
+    await expect(page.getByText('Harbour notes').first()).toBeVisible();
+    say('the new build takes over');
 
-  await chat(3).click();
-  await expect(page.getByText('Question 10 in chat 3')).toBeVisible();
-  await ask(page, 'Asked on the new build');
-  await page.reload();
-  await expect(page.getByText('Asked on the new build').first()).toBeVisible();
-  const after = await readSaved(page);
-  expectKept(before, after);
-  say(`kept ${before.tables.chats.length} chats, ${before.tables.messages.length} messages,`);
-  say('the folder, the note, the lesson, the key and the server');
-
-  expect(errors, 'errors on the new build').toEqual([]);
-
-  if (after.version === before.version) {
-    serving = live.dist;
-    await reloadInto(page, await build(page));
     await chat(3).click();
+    await expect(page.getByText('Question 10 in chat 3')).toBeVisible();
+    await ask(page, 'Asked on the new build');
+    await page.reload();
     await expect(page.getByText('Asked on the new build').first()).toBeVisible();
-    await ask(page, 'Asked after going back');
-    expectKept(after, await readSaved(page));
-    say('a rollback opens the same chats');
-  } else {
-    say(`a rollback cannot open this data: the database went ${before.version} → ${after.version}`);
+    const after = await readSaved(page);
+    expectKept(before, after);
+    say(`kept ${before.tables.chats.length} chats, ${before.tables.messages.length} messages,`);
+    say('the folder, the note, the lesson, the key and the server');
+
+    expect(errors, 'errors on the new build').toEqual([]);
+
+    if (after.version === before.version) {
+      serving = live;
+      await reloadInto(page, await build(page));
+      await chat(3).click();
+      await expect(page.getByText('Asked on the new build').first()).toBeVisible();
+      await ask(page, 'Asked after going back');
+      expectKept(after, await readSaved(page));
+      say('a rollback opens the same chats');
+    } else {
+      say(
+        `a rollback cannot open this data: the database went ${before.version} → ${after.version}`,
+      );
+    }
+  };
+
+  try {
+    await comeAndGo();
+  } catch (error) {
+    console.error(
+      `  ${engine.name()} failed. Before that, the page:\n    ${trail.slice(-25).join('\n    ')}`,
+    );
+    await page
+      .screenshot({ path: `test-results/upgrade-${engine.name()}.png`, timeout: 5_000 })
+      .catch(() => undefined);
+    throw error;
   }
   await browser.close();
   site.close();
@@ -233,7 +273,7 @@ async function main() {
   const next = resolve('dist');
   if (!existsSync(join(next, 'index.html'))) throw new Error('No build in dist/');
   console.log(`From ${live.sha} to this checkout:`);
-  await Promise.all([chromium, webkit].map((engine) => journey(engine, live, next)));
+  await Promise.all([chromium, webkit].map((engine) => journey(engine, live.dist, next)));
 }
 
 main().then(

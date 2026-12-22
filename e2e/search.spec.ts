@@ -33,13 +33,17 @@ test('quick search finds a message in another chat and jumps to it', async ({ pa
 
 test('desktop keyboard shortcuts open quick search, toggle the sidebar, and open Settings', async ({
   page,
-  browserName,
 }) => {
   await connectMock(page);
 
-  // By the machine the device says it is, whatever this one is: Playwright's desktop
-  // Chrome is on Windows, its Safari on a Mac, where the app takes Cmd and leaves Ctrl alone.
-  const mod = browserName === 'webkit' ? 'Meta' : 'Control';
+  // The app takes Cmd on a Mac and Ctrl elsewhere, by what the browser says it runs on. That
+  // is not always this machine: Playwright's desktop Chrome says Windows wherever it is.
+  const platform = await page.evaluate(
+    () =>
+      (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ??
+      navigator.platform,
+  );
+  const mod = /mac/i.test(platform) ? 'Meta' : 'Control';
   await page.keyboard.press(`${mod}+k`);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await expect(dialog).toBeVisible();

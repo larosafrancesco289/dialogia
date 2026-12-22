@@ -82,3 +82,10 @@ jobs:
       - run: bun run upgrade --from "$LIVE"
         env:
           LIVE: ${{ github.ref == 'refs/heads/release' && github.event.before || 'origin/release' }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: upgrade-pictures
+          path: test-results/
+          retention-days: 7
