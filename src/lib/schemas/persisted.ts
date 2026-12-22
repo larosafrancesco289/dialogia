@@ -66,6 +66,7 @@ export const TutorSettingsSchema = z
     enabled: z.boolean().optional(),
     defaultModelId: z.string().optional(),
     modelIdBeforeTutor: z.string().optional(),
+    sample: z.string().optional(),
     toolBudget: TutorToolBudgetSchema.optional(),
     learningPlan: LearningPlanSchema.optional(),
     planGenerated: z.boolean().optional(),

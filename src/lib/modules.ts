@@ -25,6 +25,7 @@ import { tutorSettingsDefaults } from '@/modules/tutor/lib/defaults';
 import { tutorPanels } from '@/modules/tutor/panels';
 import {
   hasTutorPlan,
+  isSampleLesson,
   messageCarriesTutorCard,
   tutorFollowsTranscript,
 } from '@/modules/tutor/store/selectors';
@@ -148,6 +149,12 @@ export type AppModule = {
    */
   latestExchangeOnly?(state: StoreState, chatId: string): boolean;
   /**
+   * The module plays this chat from words written in advance: no model answers in it, so
+   * nothing in it can be redone, and the module's `scriptedReplies` stand where the
+   * composer would. Boot half.
+   */
+  playsFromScript?(state: StoreState, chatId: string): boolean;
+  /**
    * The module shows something of its own with this assistant message (a
    * card), so the reply is not empty even when it has no text. Boot half.
    */
@@ -207,6 +214,7 @@ const tutorModule: AppModule = {
     return tutorLearningRecords(get().chats, get().ensureTutorSession);
   },
   latestExchangeOnly: tutorFollowsTranscript,
+  playsFromScript: isSampleLesson,
   messageHasContent: messageCarriesTutorCard,
   load: async () => (await import('@/modules/tutor/moduleEntry')).tutorRuntime,
 };
@@ -251,12 +259,22 @@ export async function notifyChatBranched(
 /**
  * Whether a reply may be regenerated, or the user message before it edited and
  * rerun: always, unless a module keeps a record that follows this chat's
- * transcript, and then only in the latest exchange.
+ * transcript, and then only in the latest exchange. Never in a chat played from
+ * a script, which has no model to ask again.
  */
 export function canRedoReply(state: StoreState, chatId: string, messageId: string): boolean {
   return (
-    !latestExchangeOnly(state, chatId) ||
-    inLatestExchange(getMessagesForChat(state, chatId), messageId)
+    !playsFromScript(state, chatId) &&
+    (!latestExchangeOnly(state, chatId) ||
+      inLatestExchange(getMessagesForChat(state, chatId), messageId))
+  );
+}
+
+/** Whether a module plays this chat from words written in advance, with no model in it. */
+export function playsFromScript(state: StoreState, chatId: string | undefined): boolean {
+  return (
+    !!chatId &&
+    ENABLED_MODULES.some((appModule) => appModule.playsFromScript?.(state, chatId) === true)
   );
 }
 

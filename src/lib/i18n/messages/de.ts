@@ -31,6 +31,7 @@ const messages: Translation<typeof en> = {
     'Chatte mit den führenden KI-Modellen oder lerne etwas mit einem Tutor.',
   'welcome.subline': 'Chatte mit den führenden KI-Modellen.',
   'welcome.connectTitle': 'Verbinde zuerst ein Modell',
+  'welcome.connectTitle.afterTry': 'Oder verbinde ein Modell',
   'welcome.connected': 'Verbunden',
   'setup.title': 'Modell verbinden',
   'setup.needsKey':

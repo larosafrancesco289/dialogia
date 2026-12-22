@@ -225,6 +225,26 @@ const messages: Translation<typeof en> = {
   'welcome.ask': 'Κάνε μια ερώτηση ή ζήτα εξάσκηση, όποτε θέλεις',
   'welcome.addNotes': 'Μπορείς να προσθέσεις σημειώσεις ή κείμενα οποιαδήποτε στιγμή',
 
+  // The sample lesson: the way in, what stands in the composer's place, and its end
+  'sample.name': 'Δοκιμαστικό μάθημα',
+  'sample.title': 'Δοκιμαστικό μάθημα: γιατί υπάρχουν εποχές',
+  'sample.invite': 'Δες πώς διδάσκει ο δάσκαλος',
+  'sample.inviteBody':
+    'Ένα δοκιμαστικό μάθημα τριών λεπτών για τις εποχές. Χωρίς κλειδί, χωρίς λογαριασμό.',
+  'sample.try': 'Δοκίμασε το μάθημα',
+  'sample.resume': 'Συνέχισε',
+  'sample.choose': 'Διάλεξε μια απάντηση',
+  'sample.approve': 'Έγκρινε το πλάνο παραπάνω για να συνεχίσεις.',
+  'sample.quiz': 'Απάντησε στις δύο ερωτήσεις παραπάνω για να συνεχίσεις.',
+  'sample.goOn': 'Συνέχεια',
+  'sample.overTitle': 'Τώρα μάθε κάτι δικό σου',
+  'sample.overConnect':
+    'Σύνδεσε ένα μοντέλο και ο δάσκαλος μπορεί να σου διδάξει έτσι οποιοδήποτε θέμα.',
+  'sample.overReady': 'Ο δάσκαλος μπορεί να σου διδάξει έτσι οποιοδήποτε θέμα.',
+  'sample.connect': 'Σύνδεση μοντέλου',
+  'sample.start': 'Ξεκίνα ένα μάθημα',
+  'sample.again': 'Ξανά από την αρχή',
+
   // The learner's actions, as lines in the transcript
   'ledger.score': { one: '{right} από {count} σωστή', other: '{right} από {count} σωστές' },
   'ledger.intake': 'Απάντησα στις αρχικές ερωτήσεις',

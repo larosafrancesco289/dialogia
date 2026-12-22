@@ -118,6 +118,12 @@
     text-align: left;
   }
 
+  /* A title in the model's place: nothing to press, so no ground of its own. */
+  .top-header__title {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+  }
+
   .model-picker-trigger__chevron {
     color: var(--color-fg-muted);
     opacity: 0.5;

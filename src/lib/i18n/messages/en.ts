@@ -29,6 +29,7 @@ const en = {
   'welcome.subline.withTutor': 'Chat with the leading AI models, or learn something with a tutor.',
   'welcome.subline': 'Chat with the leading AI models.',
   'welcome.connectTitle': 'First, connect a model',
+  'welcome.connectTitle.afterTry': 'Or connect a model',
   'welcome.connected': 'Connected',
   'setup.title': 'Connect a model',
   'setup.needsKey': '{model} runs on {provider}. Add your {provider} key to use it.',

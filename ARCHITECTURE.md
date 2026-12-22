@@ -414,9 +414,11 @@ A module has two halves.
   before a reply is regenerated, including an edit that reruns it), `onChatBranched` (awaited
   before a branch opens, with the source-to-copy message id map) and `latestExchangeOnly` (the
   module's record follows this chat's transcript, so regenerate and edit-and-rerun are offered
-  and accepted only in the latest exchange; see `canRedoReply`) and `messageHasContent` (the
+  and accepted only in the latest exchange; see `canRedoReply`), `messageHasContent` (the
   module shows something of its own with a reply, such as a card, so a reply with no text is
-  not empty). It is statically imported.
+  not empty) and `playsFromScript` (the module plays this chat from words written in advance: no
+  model is named or asked, nothing is redone, and its `scriptedReplies` panel stands in the
+  composer's place). It is statically imported.
 - **The turn half** is `load()`, returning a `ModuleRuntime` with `registerTools`, `compose`,
   `planning` and `turnEffects`. It is loaded on demand with the turn pipeline. `compose` receives
   the turn's store, so a module can read (and first load) its own slice, and may return a
@@ -589,18 +591,35 @@ with Review now (a ledger line, "Asked to review: …"), and the Learn page list
 chats through the `welcomeBelow` slot, read from the learning records
 (`LearningTopic.dueForReview`), so a chat with memory off is offered only in its own Hub.
 
+#### The sample lesson
+
+Someone with no key can play a lesson from the welcome page (the `welcomeTry` slot). It is an
+ordinary tutor chat, saved like any other, in which a script takes the model's place:
+`src/modules/tutor/sample/script.ts` is a table of beats, each saying what the tutor says, which of
+its tools it calls, and where each reply leads. `player.ts` writes a beat into the chat and sends its
+tool calls through `dispatchTutor`, so the plan, the quiz, the estimates, "Why N%" and the
+corrections are the real engine's and need no copy to keep in step. `tests/sampleLesson.test.ts`
+walks every path and fails on any call the engine refuses.
+
+The chat's place in the script is `settings.features.tutor.sample`, saved with the exchange that
+reached it, so a page closed halfway comes back to the same choice. The plan cannot be edited there
+(`planEditable: false`), since a reordered plan would leave the script talking past the visitor, and
+memory is off, so it is never listed as something studied nor offered as a refresher. A ledger line
+in it goes to the player instead of starting a turn (`ui/ledger.ts`). Its words are a catalogue of
+their own (`sample/words/`), fetched with the lesson.
+
 ## Languages
 
 The app speaks English (the source), Italian, French, Spanish, German, Brazilian Portuguese and
 Greek. Every word on screen comes from a typed catalogue: `src/lib/i18n/messages/en.ts` for core,
-`src/modules/tutor/i18n/en.ts` for the tutor, so deleting the module deletes its words. Each other
-language is a file typed from the English one (`Translation<typeof en>`), so a missing key, an extra
-one or a plural written as a plain string fails the type check, and `tests/i18n.test.ts` checks
-placeholders and plural forms too. Components call `useT()` (it re-renders them when the language
-changes); code outside React calls `t()` when it speaks. `{name}` is a placeholder, an object of
-forms is a plural chosen by `Intl.PluralRules`, and `t.rich` puts elements in placeholders.
-Numbers, money, dates and lists go through `src/lib/i18n/format.ts`, in the reader's own regional
-variant of the language shown.
+`src/modules/tutor/i18n/en.ts` for the tutor and `src/modules/tutor/sample/words/en.ts` for its
+sample lesson, so deleting the module deletes its words. Each other language is a file typed from
+the English one (`Translation<typeof en>`), so a missing key, an extra one or a plural written as a
+plain string fails the type check, and `tests/i18n.test.ts` checks placeholders and plural forms
+too. Components call `useT()` (it re-renders them when the language changes); code outside React
+calls `t()` when it speaks. `{name}` is a placeholder, an object of forms is a plural chosen by
+`Intl.PluralRules`, and `t.rich` puts elements in placeholders. Numbers, money, dates and lists go
+through `src/lib/i18n/format.ts`, in the reader's own regional variant of the language shown.
 
 `src/lib/i18n/**` imports nothing above it, so every layer may use it. English ships in the boot
 bundle; another language is fetched before the first render (`src/main.tsx`) and on a switch, each

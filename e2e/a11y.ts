@@ -187,6 +187,16 @@ export function defineA11yScans() {
         await scan(page, testInfo, 'welcome, other ways open');
       });
 
+      test('the sample lesson', async ({ page }, testInfo) => {
+        await page.getByRole('button', { name: 'Try the lesson' }).click();
+        await page.getByRole('button', { name: 'I’m not sure.' }).click();
+        await expect(page.getByRole('button', { name: 'Approve plan' })).toBeVisible();
+        await scan(page, testInfo, 'sample lesson, its plan');
+        await page.getByRole('button', { name: 'Approve plan' }).click();
+        await expect(page.getByRole('button', { name: /^Then it can’t be/ })).toBeVisible();
+        await scan(page, testInfo, 'sample lesson, its replies');
+      });
+
       test('chat with a long reply, and the model picker', async ({ page }, testInfo) => {
         await connectMock(page);
         const picker = page.locator('.model-picker-trigger').first();

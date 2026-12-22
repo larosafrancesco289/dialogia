@@ -212,6 +212,24 @@ const en = {
   'welcome.ask': "Ask a question, or ask for practice, whenever you're ready",
   'welcome.addNotes': 'You can add notes or readings at any point',
 
+  // The sample lesson: the way in, what stands in the composer's place, and its end
+  'sample.name': 'Sample lesson',
+  'sample.title': 'Sample lesson: why there are seasons',
+  'sample.invite': 'See how the tutor teaches',
+  'sample.inviteBody': 'A three-minute sample lesson on the seasons. No key, no account.',
+  'sample.try': 'Try the lesson',
+  'sample.resume': 'Carry on',
+  'sample.choose': 'Choose a reply',
+  'sample.approve': 'Approve the plan above to go on.',
+  'sample.quiz': 'Answer both questions above to go on.',
+  'sample.goOn': 'Go on',
+  'sample.overTitle': 'Now learn something of your own',
+  'sample.overConnect': 'Connect a model, and the tutor can teach you any subject this way.',
+  'sample.overReady': 'The tutor can teach you any subject this way.',
+  'sample.connect': 'Connect a model',
+  'sample.start': 'Start a lesson',
+  'sample.again': 'Play it again',
+
   // The learner's actions, as lines in the transcript
   'ledger.score': { one: '{right} of {count} right', other: '{right} of {count} right' },
   'ledger.intake': 'Answered the opening questions',

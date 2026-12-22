@@ -12,6 +12,20 @@ import { effectiveEvents } from '@/modules/tutor/engine/log';
 export const isSharedTutorChat = (chat: Chat) =>
   !!chat.settings?.features?.tutor?.enabled && chatAllowsMemory(chat);
 
+/** The sample lesson: a tutor chat played from `sample/script.ts`, with no model in it. */
+export const isSampleLesson = (state: Pick<StoreState, 'chats'>, chatId: string): boolean =>
+  !!state.chats.find((chat) => chat.id === chatId)?.settings.features.tutor?.sample;
+
+/** The sample's position once its script has run out. */
+export const SAMPLE_OVER = 'over';
+
+/** A sample under way, to go back to rather than start a second one. */
+export const unfinishedSample = (chats: readonly Chat[]): Chat | undefined =>
+  chats.find((chat) => {
+    const at = chat.settings.features.tutor?.sample;
+    return !!at && at !== SAMPLE_OVER;
+  });
+
 /** The selected chat has an approved plan in its (loaded) tutor session. */
 export function hasTutorPlan(state: StoreState): boolean {
   const chatId = state.selectedChatId;

@@ -4,12 +4,15 @@ import { WelcomeHero } from '@/components/WelcomeHero';
 import { Composer } from '@/components/chat/Composer';
 import { useKeyboardInsets } from '@/lib/hooks/useKeyboardInsets';
 import { type CSSProperties } from 'react';
+import { ModuleSlot } from '@/components/ModuleSlot';
+import { playsFromScript } from '@/lib/modules';
 import { selectCurrentChat, selectOnWelcomePage } from '@/lib/store/selectors';
 
 export function ChatPane() {
   const chat = useChatStore(selectCurrentChat);
   const hydrated = useChatStore((s) => s.hydrated);
   const onWelcome = useChatStore(selectOnWelcomePage);
+  const scripted = useChatStore((s) => playsFromScript(s, s.selectedChatId));
   const keyboardMetrics = useKeyboardInsets();
   const keyboardVars = {
     '--keyboard-offset': `${Math.max(0, Math.round(keyboardMetrics.offset))}px`,
@@ -24,7 +27,11 @@ export function ChatPane() {
         <MessageList chat={chat} />
       </div>
       <div className="chat-pane__fade" aria-hidden />
-      <Composer keyboardMetrics={keyboardMetrics} />
+      {scripted ? (
+        <ModuleSlot slot="scriptedReplies" />
+      ) : (
+        <Composer keyboardMetrics={keyboardMetrics} />
+      )}
       {/* Settings drawer is rendered at the app level so it's available on the welcome page too */}
     </div>
   );

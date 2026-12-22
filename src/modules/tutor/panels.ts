@@ -28,6 +28,12 @@ export const tutorPanels: ModulePanels = {
   welcomeBelow: lazyComponent(() =>
     import('@/modules/tutor/components/welcome/WelcomeRefreshers').then((m) => m.WelcomeRefreshers),
   ),
+  welcomeTry: lazyComponent(() =>
+    import('@/modules/tutor/components/sample/SampleInvite').then((m) => m.SampleInvite),
+  ),
+  scriptedReplies: lazyComponent(() =>
+    import('@/modules/tutor/components/sample/SampleReplies').then((m) => m.SampleReplies),
+  ),
   settingsSection: lazyComponent(() =>
     import('@/modules/tutor/components/settings/TutorSettingsSection').then(
       (m) => m.TutorSettingsSection,

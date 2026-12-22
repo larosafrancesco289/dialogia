@@ -1,5 +1,7 @@
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import { useTutorModel } from '@/lib/hooks/useTutorModel';
+import { useChatStore } from '@/lib/store';
+import { isSampleLesson } from '@/modules/tutor/store/selectors';
 import { usePlanCallbacks } from '@/modules/tutor/ui/usePlanCallbacks';
 import { useT } from '@/modules/tutor/i18n';
 
@@ -12,13 +14,17 @@ import { useT } from '@/modules/tutor/i18n';
 export function TutorHeaderLine() {
   const t = useT();
   const modelLabel = useTutorModel().label;
+  const sample = useChatStore((s) => isSampleLesson(s, s.selectedChatId ?? ''));
   const { learningPlan, hasPlan, planProgress, onOpenRightPanel, rightPanelOpen } =
     usePlanCallbacks();
 
   const canOpen = hasPlan && !!planProgress && !!learningPlan;
   const detail = canOpen
     ? t('hub.topicsOf', { done: planProgress.completed, count: learningPlan.nodes.length })
-    : modelLabel;
+    : // The sample lesson is played from a script, with no model to name.
+      sample
+      ? ''
+      : modelLabel;
 
   return (
     <button

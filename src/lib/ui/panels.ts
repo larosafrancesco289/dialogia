@@ -20,7 +20,11 @@ export type StandalonePanelSlot =
   // On a fresh page, above the composer: the modes a chat can begin in.
   | 'welcomeModes'
   // On a fresh page, below the composer: where to pick up from.
-  | 'welcomeBelow';
+  | 'welcomeBelow'
+  // On the first page, above the box that asks for a key: something to try without one.
+  | 'welcomeTry'
+  // In a chat a module plays from a script, in the composer's place: what can be said.
+  | 'scriptedReplies';
 
 /** Slots rendered per assistant message. */
 export type MessagePanelSlot =

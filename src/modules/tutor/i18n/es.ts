@@ -221,6 +221,25 @@ const messages: Translation<typeof en> = {
   'welcome.ask': 'Haz una pregunta, o pide práctica, cuando quieras',
   'welcome.addNotes': 'Puedes añadir apuntes o lecturas en cualquier momento',
 
+  // The sample lesson: the way in, what stands in the composer's place, and its end
+  'sample.name': 'Lección de prueba',
+  'sample.title': 'Lección de prueba: por qué hay estaciones',
+  'sample.invite': 'Mira cómo enseña el tutor',
+  'sample.inviteBody':
+    'Una lección de prueba de tres minutos sobre las estaciones. Sin clave ni cuenta.',
+  'sample.try': 'Probar la lección',
+  'sample.resume': 'Continuar',
+  'sample.choose': 'Elige una respuesta',
+  'sample.approve': 'Aprueba el plan de arriba para continuar.',
+  'sample.quiz': 'Responde a las dos preguntas de arriba para continuar.',
+  'sample.goOn': 'Seguir',
+  'sample.overTitle': 'Ahora aprende algo tuyo',
+  'sample.overConnect': 'Conecta un modelo, y el tutor puede enseñarte así cualquier materia.',
+  'sample.overReady': 'El tutor puede enseñarte así cualquier materia.',
+  'sample.connect': 'Conectar un modelo',
+  'sample.start': 'Empezar una lección',
+  'sample.again': 'Repetirla',
+
   // The learner's actions, as lines in the transcript
   'ledger.score': { one: '{right} de {count} bien', other: '{right} de {count} bien' },
   'ledger.intake': 'He respondido las preguntas iniciales',

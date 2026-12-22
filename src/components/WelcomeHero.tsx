@@ -54,8 +54,22 @@ export function WelcomeHero({ keyboardMetrics }: { keyboardMetrics: KeyboardMetr
       ? t('welcome.subline.withTutor')
       : t('welcome.subline');
 
+  // Something to try comes before the key it would take to do more, so the key's field
+  // does not take focus from it.
   const connectBox = (
-    <ConnectForm id="welcome-connect" title={t('welcome.connectTitle')} variant="box" autoFocus />
+    <>
+      {tutorOffered && (
+        <div className={styles.try}>
+          <ModuleSlot slot="welcomeTry" />
+        </div>
+      )}
+      <ConnectForm
+        id="welcome-connect"
+        title={t(tutorOffered ? 'welcome.connectTitle.afterTry' : 'welcome.connectTitle')}
+        variant="box"
+        autoFocus={!tutorOffered}
+      />
+    </>
   );
   const status = (
     <p className="sr-only" role="status">

@@ -2,12 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coreMessages, t } from '@/lib/i18n';
 import { tutorMessages } from '@/modules/tutor/i18n';
+import { sampleMessages } from '@/modules/tutor/sample/words';
 import { LOCALES, matchLocale, resolveLanguage, type Locale } from '@/lib/i18n/locales';
 import { getLocale, setLocale } from '@/lib/i18n/state';
 import { formatList, formatPercent } from '@/lib/i18n/format';
 import type { MessageSource, PluralMessage } from '@/lib/i18n/catalogue';
 
-const CATALOGUES = { core: coreMessages, tutor: tutorMessages } as const;
+const CATALOGUES = {
+  core: coreMessages,
+  tutor: tutorMessages,
+  sample: sampleMessages,
+} as const;
 const OTHERS = LOCALES.map((l) => l.code).filter((code) => code !== 'en') as Exclude<
   Locale,
   'en'

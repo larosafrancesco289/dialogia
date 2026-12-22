@@ -15,6 +15,11 @@ export type MessageScrollingOptions = {
    * the top on send and the reply is written under it while the list stays still.
    */
   autoScrollPreference?: boolean;
+  /**
+   * A ledger line moves the view like a typed message. For a chat whose next choice stands at
+   * the foot of the page, where the question it answers has to be in sight.
+   */
+  placeLedgerLines?: boolean;
   /** Skip the initial jump to the bottom when opening a chat to reveal a specific message. */
   suppressInitialBottomScroll?: boolean;
 };
@@ -99,6 +104,7 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     isStreaming,
     isMobile,
     autoScrollPreference = true,
+    placeLedgerLines = false,
     suppressInitialBottomScroll = false,
   } = options;
 
@@ -524,7 +530,7 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     // A tutor's ledger line was not typed here: it can arrive while the
     // person reads further up (a Hub choice, a line queued behind a reply),
     // so it moves the view only for someone already at the end.
-    if (sent?.ledger && !atBottomRef.current) {
+    if (sent?.ledger && !placeLedgerLines && !atBottomRef.current) {
       applySnapshot(readSnapshot());
       return;
     }
@@ -542,6 +548,7 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     chatId,
     fitTurnRoom,
     isEmpty,
+    placeLedgerLines,
     prefersReducedMotion,
     readSnapshot,
     scrollToBottom,
