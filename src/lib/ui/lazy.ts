@@ -63,20 +63,25 @@ export function whenIdle(work: () => void, timeoutMs: number): () => void {
 }
 
 /**
- * Asks for a module until it comes, for one the app cannot do without. Chromium remembers a
- * module it could not fetch and fails it again without asking, but its error names the
- * address, and under another query that is a module it has not met. `load` is a bare
- * `import()`, since that is what the address gives back.
+ * Asks for a module until it comes, for one the app cannot do without. A browser remembers a
+ * module it could not fetch and fails it again without asking, but under another query it is
+ * one it has not met. Its address is on the preload link the build adds for it, found by the
+ * module's `name`; only Chromium's error says it. `load` is a bare `import()`, since that is
+ * what the address gives back.
  */
-export async function untilLoaded<T>(load: () => Promise<T>, waitMs = 500): Promise<T> {
+export async function untilLoaded<T>(
+  load: () => Promise<T>,
+  name: string,
+  waitMs = 500,
+): Promise<T> {
   try {
     return await load();
-  } catch (error) {
+  } catch {
     await new Promise((resolve) => setTimeout(resolve, waitMs));
-    const address = /https?:\/\/[^\s?]+/.exec(String(error))?.[0];
+    const address = document.querySelector<HTMLLinkElement>(`link[href*="/${name}-"]`)?.href;
     const again = address
       ? () => import(/* @vite-ignore */ `${address}?again=${Date.now()}`)
       : load;
-    return untilLoaded(again, Math.min(waitMs * 2, 15_000));
+    return untilLoaded(again, name, Math.min(waitMs * 2, 15_000));
   }
 }

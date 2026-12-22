@@ -27,4 +27,4 @@ let features: Promise<typeof import('@/lib/ui/motionFeatures')> | undefined;
  * comes, since a surface that slides in stays where it starts without it.
  */
 export const loadMotionFeatures = () =>
-  (features ??= untilLoaded(() => import('@/lib/ui/motionFeatures')));
+  (features ??= untilLoaded(() => import('@/lib/ui/motionFeatures'), 'motionFeatures'));
