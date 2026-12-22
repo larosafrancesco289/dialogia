@@ -577,5 +577,7 @@ export function useMessageScrolling(options: MessageScrollingOptions) {
     showJump,
     scrollToBottom,
     jumpToLatest,
+    /** Moved by something else than the person's hand (a search result), and to stay there. */
+    leaveEnd: markUserScrolledAway,
   };
 }

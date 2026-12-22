@@ -119,10 +119,12 @@
     font-family: var(--font-sans);
   }
 
-  /* The words a search found it by (lib/ui/foundWords), marked a little longer than it is.
-     The build warns that it does not know ::highlight; browsers do. */
-  ::highlight(found-words) {
-    background-color: color-mix(in oklab, var(--color-accent) 45%, transparent);
+  /* The words a search found it by (lib/ui/foundWords), marked a little longer than it is. */
+  .found-words > span {
+    position: absolute;
+    border-radius: 2px;
+    background: color-mix(in oklab, var(--color-accent) 38%, transparent);
+    pointer-events: none;
   }
 
   .message-edit-bar__hint {

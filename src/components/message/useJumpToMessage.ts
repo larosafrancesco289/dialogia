@@ -3,10 +3,9 @@
 // by, and mark both for a moment, once its chat's messages have loaded and it is on the page.
 
 import { useEffect, useRef, type RefObject } from 'react';
-import { useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { useChatStore } from '@/lib/store';
 import type { Message } from '@/lib/types';
-import { findWords, markWords, unmarkWords } from '@/lib/ui/foundWords';
+import { findWords, markWords } from '@/lib/ui/foundWords';
 
 const MARKED_CLASS = 'is-jump-highlight';
 const MARKED_MS = 1800;
@@ -15,22 +14,26 @@ const WORDS_MARKED_MS = 5000;
 
 /** Marks one message at a time, and words in it, for a while, whatever re-renders meanwhile. */
 function useMark() {
-  const marked = useRef<{ element: HTMLElement; timers: ReturnType<typeof setTimeout>[] }>();
+  const marked = useRef<{
+    element: HTMLElement;
+    timers: ReturnType<typeof setTimeout>[];
+    unmark?: () => void;
+  }>();
   const clear = () => {
     if (!marked.current) return;
-    const { element, timers } = marked.current;
+    const { element, timers, unmark } = marked.current;
     timers.forEach(clearTimeout);
     element.classList.remove(MARKED_CLASS);
-    unmarkWords();
+    unmark?.();
     marked.current = undefined;
   };
   useEffect(() => clear, []);
   return (element: HTMLElement, words?: Range) => {
     clear();
     element.classList.add(MARKED_CLASS);
-    if (words) markWords(words);
     marked.current = {
       element,
+      unmark: words && markWords(element, words),
       timers: [
         setTimeout(() => element.classList.remove(MARKED_CLASS), MARKED_MS),
         setTimeout(clear, WORDS_MARKED_MS),
@@ -49,11 +52,14 @@ function unfold(body: Element, words: Range): boolean {
   return !!toggle;
 }
 
-/** Scrolls `list` until the words are in the middle of it. */
-function scrollToWords(list: HTMLElement, words: Range, behavior: ScrollBehavior) {
+/**
+ * Puts the words in the middle of `list`, at once: a phone's keyboard slides away as a result
+ * is picked, and the list growing under a glide would send it back to its end.
+ */
+function scrollToWords(list: HTMLElement, words: Range) {
   const { top, height } = words.getBoundingClientRect();
   const middle = list.getBoundingClientRect().top + list.clientHeight / 2;
-  list.scrollBy({ top: top + height / 2 - middle, behavior });
+  list.scrollBy({ top: top + height / 2 - middle, behavior: 'auto' });
 }
 
 /** The message this chat was opened on, while the list has yet to reach it. */
@@ -70,6 +76,7 @@ export function useJumpToMessage({
   loaded,
   listRef,
   scrollToEnd,
+  leaveEnd,
 }: {
   messageId?: string;
   messages: Message[];
@@ -77,12 +84,13 @@ export function useJumpToMessage({
   loaded: boolean;
   listRef: RefObject<HTMLElement>;
   scrollToEnd: () => void;
+  /** Tells the list it has been moved off its end, so it does not keep to it. */
+  leaveEnd: () => void;
 }) {
   const mark = useMark();
   const setUI = useChatStore((s) => s.setUI);
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const latest = useRef({ mark, scrollToEnd, reducedMotion });
-  latest.current = { mark, scrollToEnd, reducedMotion };
+  const latest = useRef({ mark, scrollToEnd, leaveEnd });
+  latest.current = { mark, scrollToEnd, leaveEnd };
 
   const known = !!messageId && messages.some((message) => message.id === messageId);
   const shown = known && visibleMessages.some((message) => message.id === messageId);
@@ -101,15 +109,18 @@ export function useJumpToMessage({
         latest.current.scrollToEnd();
         return;
       }
-      const behavior = latest.current.reducedMotion ? 'auto' : 'smooth';
       const body = target.querySelector('[data-words]');
       // None when the match is in a file that came with the message.
       const words = body ? findWords(body, query) : undefined;
-      latest.current.mark(target, words);
-      if (!body || !words) target.scrollIntoView({ block: 'center', behavior });
-      else if (!unfold(body, words)) scrollToWords(list, words, behavior);
-      // Its new height is there to measure once the page has drawn it.
-      else requestAnimationFrame(() => scrollToWords(list, words, behavior));
+      const show = () => {
+        if (words) scrollToWords(list, words);
+        else target.scrollIntoView({ block: 'center', behavior: 'auto' });
+        latest.current.leaveEnd();
+        latest.current.mark(target, words);
+      };
+      // Unfolded, its new height is there to measure once the page has drawn it.
+      if (body && words && unfold(body, words)) requestAnimationFrame(show);
+      else show();
     });
     return () => cancelAnimationFrame(frame);
   }, [known, listRef, loaded, messageId, setUI, shown]);

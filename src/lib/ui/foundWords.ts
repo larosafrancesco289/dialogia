@@ -1,11 +1,9 @@
 // Module: ui/foundWords
 // Responsibility: Where on the page the words of a search are, inside the message it found,
-// and marking them there. The page itself is not changed: React owns its nodes.
+// and marking them there. The words themselves are left alone: React owns their nodes.
 
 import { tokenizeQuery } from '@/lib/messages/search';
 
-/** Styled in styles/components/message.css. */
-const HIGHLIGHT = 'found-words';
 /** On the page, but not part of what the message says. */
 const NOT_WORDS = 'button, .sr-only, .katex-mathml, [aria-hidden="true"]';
 const BLOCK = 'p, li, td, th, pre, blockquote, h1, h2, h3, h4, h5, h6, div';
@@ -52,11 +50,36 @@ export function findWords(root: Element, query: string): Range | undefined {
   return range;
 }
 
-/** Marks the words where the browser can (from Safari 17.2, Chrome 105, Firefox 140). */
-export function markWords(range: Range) {
-  if (typeof Highlight !== 'undefined') CSS.highlights.set(HIGHLIGHT, new Highlight(range));
-}
-
-export function unmarkWords() {
-  if (typeof Highlight !== 'undefined') CSS.highlights.delete(HIGHLIGHT);
+/**
+ * Draws a mark over the words, inside `card`, and keeps it on them if the card's size changes
+ * (maths settling, a phone turned). Returns the way to take it off. Boxes of its own rather
+ * than a CSS highlight, which Safari does not draw on text that cannot be selected, as a
+ * message's cannot on a phone.
+ */
+export function markWords(card: HTMLElement, words: Range): () => void {
+  const mark = document.createElement('div');
+  mark.className = 'found-words';
+  mark.ariaHidden = 'true';
+  mark.dataset.marks = words.toString();
+  const place = () => {
+    const origin = card.getBoundingClientRect();
+    mark.replaceChildren(
+      ...[...words.getClientRects()].map(({ left, top, width, height }) => {
+        const box = document.createElement('span');
+        box.style.left = `${left - origin.left}px`;
+        box.style.top = `${top - origin.top}px`;
+        box.style.width = `${width}px`;
+        box.style.height = `${height}px`;
+        return box;
+      }),
+    );
+  };
+  place();
+  card.append(mark);
+  const observer = new ResizeObserver(place);
+  observer.observe(card);
+  return () => {
+    observer.disconnect();
+    mark.remove();
+  };
 }

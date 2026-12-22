@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test';
 import { test, expect, connectMock, send, REPLY_END } from './fixtures';
 
 /** The words the page marks as the ones searched for. */
-const markedWords = () => [...(CSS.highlights.get('found-words') ?? [])].join();
+const marked = (page: Page, words: string) =>
+  expect(page.locator(`[data-marks="${words}"] > span`).first());
 
 test('quick search finds a message in another chat and jumps to it', async ({ page }) => {
   await connectMock(page);
@@ -99,12 +101,56 @@ test('a match far up a long reply is brought on screen and marked', async ({ pag
     .first()
     .click();
 
-  await expect.poll(() => page.evaluate(markedWords)).toBe('italic');
+  await marked(page, 'italic').toBeVisible();
   // The message is washed with colour too, not only given a class for it.
   await expect(main.getByRole('article', { name: 'Reply' })).not.toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',
   );
+  const word = main.getByText('italic', { exact: true });
+  await expect(word).toBeInViewport();
+  const [mark, on] = await Promise.all([
+    page.locator('[data-marks] > span').first().boundingBox(),
+    word.boundingBox(),
+  ]);
+  expect(Math.abs(mark!.x - on!.x), 'the mark is on the word').toBeLessThan(3);
+  expect(Math.abs(mark!.y - on!.y), 'the mark is on the word').toBeLessThan(8);
+});
+
+test('a phone’s keyboard going away as a result is picked does not lose the match', async ({
+  page,
+}) => {
+  await connectMock(page);
+  await page.locator('.model-picker-trigger').first().click();
+  await page.getByRole('option', { name: /mock-long/ }).click();
+  await send(page, 'Write me something long');
+  const main = page.getByRole('main');
+  await expect(main.getByText('That is the end.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+
+  // The list stands at its end, shortened as by a keyboard, and grows back over the frames
+  // after the tap, as it does when the keyboard slides away.
+  await page.evaluate(() => {
+    const list = document.querySelector<HTMLElement>('.message-list')!;
+    list.style.height = '40%';
+    list.scrollTop = list.scrollHeight;
+    const grow = (percent: number) => {
+      list.style.height = `${percent}%`;
+      if (percent < 100) requestAnimationFrame(() => grow(percent + 4));
+    };
+    document.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('[role="option"]')) grow(40);
+    });
+  });
+  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
+  await dialog.getByRole('combobox').fill('italic');
+  await dialog
+    .getByRole('option', { name: /italic/ })
+    .first()
+    .click();
+  await marked(page, 'italic').toBeVisible();
+  await page.waitForTimeout(1000);
   await expect(main.getByText('italic', { exact: true })).toBeInViewport();
 });
 
@@ -123,15 +169,6 @@ test('a match in the folded part of a long question is unfolded', async ({ page 
     .first()
     .click();
   await expect(main.getByRole('button', { name: 'Show less' })).toBeVisible();
-  await expect.poll(() => page.evaluate(markedWords)).toBe('pomegranate');
   // Where the words are, not only the message they are in.
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const [range] = CSS.highlights.get('found-words') ?? [];
-        const { top, bottom } = (range as Range).getBoundingClientRect();
-        return top > 0 && bottom < window.innerHeight;
-      }),
-    )
-    .toBe(true);
+  await marked(page, 'pomegranate').toBeInViewport();
 });

@@ -107,6 +107,7 @@ export function MessageList({ chat }: { chat: Chat }) {
     loaded,
     listRef: containerRef,
     scrollToEnd: scrolling.scrollToBottom,
+    leaveEnd: scrolling.leaveEnd,
   });
   useEndAboveKeyboard(containerRef, isMobile && atBottom);
   const arrived = useArrivals(chatId, loaded, messages);
