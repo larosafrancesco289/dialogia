@@ -10,6 +10,10 @@
  * faces drawn to sit beside them: Source Serif 4 for Newsreader, which matches
  * its x-height and colour, and Manrope for Plus Jakarta Sans. The unicode-range
  * means a page with no Greek on it never fetches them.
+ *
+ * Every face of one family and style declares the same weight range, even where its file reaches
+ * further. Chrome treats faces with different ranges as different fonts and picks one: with
+ * Source Serif at 200 900 it picked the Greek, and set all Latin text in Georgia.
  */
 
 @font-face {
@@ -62,7 +66,7 @@
   font-family: 'Newsreader Variable';
   font-style: normal;
   font-display: swap;
-  font-weight: 200 900;
+  font-weight: 200 800;
   src: url('@fontsource-variable/source-serif-4/files/source-serif-4-greek-standard-normal.woff2')
     format('woff2-variations');
   unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
@@ -72,7 +76,7 @@
   font-family: 'Newsreader Variable';
   font-style: italic;
   font-display: swap;
-  font-weight: 200 900;
+  font-weight: 200 800;
   src: url('@fontsource-variable/source-serif-4/files/source-serif-4-greek-standard-italic.woff2')
     format('woff2-variations');
   unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
