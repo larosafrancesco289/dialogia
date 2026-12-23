@@ -16,6 +16,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // Half the cores is Playwright's own choice. Three quarters was fastest here (8 cores); all of
+  // them was slower again.
+  workers: process.env.CI ? undefined : '75%',
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   timeout: 30_000,
   use: {
@@ -23,7 +26,9 @@ export default defineConfig({
     // The production build registers a service worker, which would serve a
     // stale build to the next run.
     serviceWorkers: 'block',
-    trace: 'retain-on-failure',
+    // Recording every test costs a quarter of the run. On a machine at hand, run the one that
+    // failed again with `--trace=on`.
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
   },
   // Every journey in Chrome's engine and in Safari's, where an iPhone's own browser is. The
   // accessibility scans read the page, not the browser, so they run once.

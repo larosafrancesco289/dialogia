@@ -55,6 +55,10 @@ ${Array.from({ length: 14 }, (_, i) => `Paragraph ${i + 1}. Lorem ipsum dolor si
 
 That is the end.`;
 
+/** How long a model takes over each piece. A long reply still arrives in hundreds of them, but
+ *  at a reader's pace every test that wants one would sit watching it for eight seconds. */
+const TICK_MS: Record<string, number> = { 'mock-slow': 90, 'mock-long': 3 };
+
 const THINKING = 'Let me think about this. I should consider the options and then reply concisely.';
 
 const CORS = {
@@ -125,7 +129,7 @@ async function chat(req: IncomingMessage, res: ServerResponse) {
   }
 
   const delay = Number(marker('delay')?.[1] ?? (model === 'mock-slow' ? 2500 : 100));
-  const tick = Number(marker('tick')?.[1] ?? (model === 'mock-slow' ? 90 : 15));
+  const tick = Number(marker('tick')?.[1] ?? TICK_MS[model] ?? 15);
   const think = model === 'mock-think' || !!marker('think');
   const lesson = isLesson(body.tools) ? tutorRound(messages, textOf) : undefined;
   const reply = lesson?.text ?? (model === 'mock-long' ? LONG_REPLY : SHORT_REPLY);
