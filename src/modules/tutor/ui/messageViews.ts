@@ -160,9 +160,6 @@ export function marginChanges(effects: MessageEffects): MasteryChange[] {
   return effects.masteryChanges.filter((change) => change.from !== change.to);
 }
 
-/** A margin note's reasons folded to this many (the latest); the rest wait behind "+N more". */
-const REASONS_SHOWN = 2;
-
 // The engine's own record of a graded answer: `Quiz, right: "question"`. The
 // tutor reads it as it is; the learner is shown it in words.
 const GRADED = /^(Quiz|Diagnostic), (right|wrong): "([\s\S]*)"$/;
@@ -205,18 +202,15 @@ function gradedSummary(graded: RegExpExecArray[]): string | undefined {
 }
 
 /**
- * The reason a margin note gives: every note that moved the estimate, as
- * sentences, or (folded) the latest two and how many more there are. Graded
- * answers are counted into one sentence rather than quoted back. Nothing is
+ * The reason a margin note gives: every note that moved the estimate, as sentences, oldest
+ * first. Graded answers are counted into one sentence rather than quoted back. Nothing is
  * ever dropped silently.
  */
-export function marginReason(notes: string[], unfolded: boolean): { text: string; more: number } {
+export function marginReason(notes: string[]): string {
   const clean = notes.map((note) => note.trim()).filter(Boolean);
   const graded = clean.map((note) => GRADED.exec(note)).filter((g) => g !== null);
   const summary = gradedSummary(graded);
-  const reasons = [...(summary ? [summary] : []), ...clean.filter((note) => !GRADED.test(note))];
-  const shown = unfolded ? reasons : reasons.slice(-REASONS_SHOWN);
-  return { text: joinSentences(...shown), more: reasons.length - shown.length };
+  return joinSentences(...(summary ? [summary] : []), ...clean.filter((n) => !GRADED.test(n)));
 }
 
 /**

@@ -17,7 +17,6 @@ const messages: Translation<typeof en> = {
   'idea.youThought': 'Νόμιζες ότι {belief}',
 
   // The Learning Hub
-  'hub.goal': 'Ο στόχος σου',
   'hub.topicsDone': {
     one: '{done} από {count} ενότητα ολοκληρώθηκε',
     other: '{done} από {count} ενότητες ολοκληρώθηκαν',
@@ -97,7 +96,6 @@ const messages: Translation<typeof en> = {
   'note.feltLow': 'Είπες ότι η εκτίμηση σου φάνηκε πολύ χαμηλή',
   'common.close': 'Κλείσιμο',
   'common.cancel': 'Ακύρωση',
-  'common.previous': 'Πίσω',
   'common.next': 'Επόμενο',
 
   // Learn: starting and leaving a learning session
@@ -170,16 +168,12 @@ const messages: Translation<typeof en> = {
   'intake.thanks': 'Ευχαριστώ. Το πλάνο θα φτιαχτεί με βάση αυτά.',
   'intake.skippedHint': 'Παραλείφθηκαν. Ο δάσκαλος συνέχισε χωρίς αυτές τις απαντήσεις.',
   'intake.chooseAny': 'Διάλεξε όσα σου ταιριάζουν.',
-  'intake.chooseOne': 'Διάλεξε ένα.',
-  'intake.sent': 'Οι απαντήσεις στάλθηκαν',
-  'intake.skipped': 'Παραλείφθηκαν',
   'intake.sending': 'Αποστολή…',
   'intake.send': 'Αποστολή απαντήσεων',
 
   // Margin notes beside a reply
   'margin.label': 'Τι σημείωσε ο δάσκαλος',
   'margin.change': 'από {from} σε {to}',
-  'margin.more': { one: '+{count} ακόμα', other: '+{count} ακόμα' },
   'margin.now': 'Τώρα {percent}.',
 
   // Asking the tutor to change the plan

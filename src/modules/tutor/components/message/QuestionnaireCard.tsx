@@ -7,7 +7,8 @@ import type { IntakeView } from '@/modules/tutor/ui/messageViews';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import { useLedger } from '@/modules/tutor/ui/ledger';
 import { contentVariants, safeKey } from '@/modules/tutor/components/message/shared';
-import { StepperDots } from '@/modules/tutor/components/message/StepperDots';
+import { ExerciseFoot } from '@/modules/tutor/components/message/ExerciseFoot';
+import { useFollowToQuestion } from '@/modules/tutor/components/message/hooks/useFollowToQuestion';
 import { useStepper } from '@/modules/tutor/components/message/hooks/useStepper';
 import { Markdown } from '@/components/Markdown';
 import { useT } from '@/modules/tutor/i18n';
@@ -35,6 +36,7 @@ export function QuestionnaireCard({
   }, [questions, responses]);
   const [selections, setSelections] = useState<Record<string, string[]>>(initialSelections);
   const [submitting, setSubmitting] = useState(false);
+  const { follow, questionRef } = useFollowToQuestion();
   const dispatchTutor = useChatStore((s) => s.dispatchTutor);
   const ledger = useLedger();
   const isSubmitted = !!responses;
@@ -47,7 +49,7 @@ export function QuestionnaireCard({
     (question: QuestionnaireItem) => !(selections[question.id] ?? []).length,
     [selections],
   );
-  const { activeIndex, setActiveIndex, goToIndex, goPrevious, goNext, activeItem } = useStepper(
+  const { activeIndex, setActiveIndex, goToIndex, goNext, activeItem } = useStepper(
     questions,
     isPending,
   );
@@ -86,6 +88,7 @@ export function QuestionnaireCard({
       window.setTimeout(() => {
         setActiveIndex((prev) => {
           if (prev >= questionCount - 1) return prev;
+          follow();
           return prev + 1;
         });
       }, 250);
@@ -101,6 +104,8 @@ export function QuestionnaireCard({
   const activeSelected = selections[activeItem.id] ?? [];
   const isCurrentAnswered = activeSelected.length > 0;
   const allowMultiple = !!activeItem.allowMultiple;
+  // One answer is what a list of choices asks for; any number has to be said.
+  const hint = allowMultiple && !isLocked ? 'intake.chooseAny' : undefined;
 
   const handleSubmit = async () => {
     if (!allAnswered || submitting || isLocked) return;
@@ -122,36 +127,7 @@ export function QuestionnaireCard({
 
   return (
     <div className="exercise">
-      <div>
-        <h4 className="exercise__title">{t('intake.title')}</h4>
-        <p className="exercise__meta">
-          {t(
-            isSubmitted
-              ? 'intake.thanks'
-              : isClosed
-                ? 'intake.skippedHint'
-                : allowMultiple
-                  ? 'intake.chooseAny'
-                  : 'intake.chooseOne',
-          )}
-        </p>
-      </div>
-
-      <div className="exercise__bar">
-        <span className="exercise__kicker">
-          {t('quiz.question', { at: activeIndex + 1, count: questionCount })}
-        </span>
-        <StepperDots
-          items={questions}
-          activeIndex={activeIndex}
-          resolveStatus={(question) => {
-            if (isSubmitted) return 'answered';
-            const selected = selections[question.id] ?? [];
-            return selected.length > 0 ? 'answered' : 'pending';
-          }}
-          onSelect={goToIndex}
-        />
-      </div>
+      <h4 className="exercise__kicker">{t('intake.title')}</h4>
 
       <div className="relative min-h-[200px]">
         <AnimatePresence mode="wait">
@@ -165,9 +141,10 @@ export function QuestionnaireCard({
           >
             <div>
               {activeItem.category && <p className="exercise__tag mb-1">{activeItem.category}</p>}
-              <p className="exercise__question">
+              <p ref={questionRef} tabIndex={-1} className="exercise__question">
                 <Markdown inline content={activeItem.question} />
               </p>
+              {hint && <p className="exercise__meta">{t(hint)}</p>}
             </div>
 
             <div className="exercise__choices">
@@ -202,50 +179,42 @@ export function QuestionnaireCard({
         </AnimatePresence>
       </div>
 
-      {isSubmitted ? (
-        <m.p
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="exercise__done"
-        >
-          <CheckIcon />
-          {t('intake.sent')}
-        </m.p>
-      ) : isClosed ? (
-        <p className="exercise__done">{t('intake.skipped')}</p>
-      ) : (
-        <div className="exercise__nav">
-          <div className="ml-auto flex items-center gap-2">
+      <ExerciseFoot
+        statuses={questions.map((question) =>
+          selections[question.id]?.length ? 'answered' : 'pending',
+        )}
+        activeIndex={activeIndex}
+        onSelect={goToIndex}
+        action={
+          isLocked ? (
+            <p className="exercise__done" role="status">
+              {isSubmitted && <CheckIcon aria-hidden="true" />}
+              {t(isSubmitted ? 'intake.thanks' : 'intake.skippedHint')}
+            </p>
+          ) : activeIndex === questionCount - 1 ? (
             <button
               type="button"
-              className="btn-ghost btn-sm"
-              onClick={goPrevious}
-              disabled={activeIndex === 0}
+              className="btn btn-sm"
+              onClick={() => void handleSubmit()}
+              disabled={!allAnswered || submitting}
             >
-              {t('common.previous')}
+              {t(submitting ? 'intake.sending' : 'intake.send')}
             </button>
-            {activeIndex === questionCount - 1 ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={handleSubmit}
-                disabled={!allAnswered || submitting}
-              >
-                {t(submitting ? 'intake.sending' : 'intake.send')}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn-outline btn-sm"
-                onClick={goNext}
-                disabled={!isCurrentAnswered}
-              >
-                {t('common.next')}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+          ) : (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                follow();
+                goNext();
+              }}
+              disabled={!isCurrentAnswered}
+            >
+              {t('common.next')}
+            </button>
+          )
+        }
+      />
     </div>
   );
 }

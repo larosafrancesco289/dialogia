@@ -1,5 +1,4 @@
 import { m, MotionConfig, useReducedMotion } from 'framer-motion';
-import { AcademicCapIcon } from '@heroicons/react/24/outline';
 import { cardVariants } from '@/modules/tutor/components/message/shared';
 import { QuestionnaireCard } from '@/modules/tutor/components/message/QuestionnaireCard';
 import { PlanProposalCard } from '@/modules/tutor/components/message/PlanProposalCard';
@@ -44,12 +43,13 @@ export function TutorPanel(props: {
           initial={shouldAnimate ? 'hidden' : false}
           animate={shouldAnimate ? 'visible' : false}
           variants={cardVariants}
-          className="exercise-sheet"
+          className={`exercise-sheet${proposal ? ' is-framed' : ''}`}
+          role="group"
+          aria-label={title || t('cards.exercises')}
         >
-          <div className="exercise-sheet__head">
-            <AcademicCapIcon aria-hidden="true" />
-            <span className="truncate">{title || t('cards.exercises')}</span>
-          </div>
+          {/* A quiz on the topic in hand starts with its question: the reply above has just
+              been about it. What the words do not say, a refresher or a plan, is said. */}
+          {(refresher || proposal) && <p className="exercise-sheet__head">{title}</p>}
           <div className="exercise-sheet__body">
             {intake && intake.questions.length ? (
               <QuestionnaireCard chatId={chatId} messageId={messageId} intake={intake} />

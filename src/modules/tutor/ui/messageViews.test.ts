@@ -24,19 +24,14 @@ const session = (h: ReturnType<typeof harness>) => ({
   loaded: true,
 });
 
-test('a margin note never drops a reason silently: the latest two, then "+N more"', () => {
+test('a margin note gives every reason, the graded answers counted first', () => {
   const notes = [
     'Quiz, right: "What does P(A|B) describe?"',
     'Applied the rule to the test example.',
     'Explained the base rate',
   ];
-  const folded = marginReason(notes, false);
-  assert.equal(folded.more, 1);
-  assert.equal(folded.text, 'Applied the rule to the test example. Explained the base rate.');
-  const open = marginReason(notes, true);
-  assert.equal(open.more, 0);
   assert.equal(
-    open.text,
+    marginReason(notes),
     'Got the quiz question right. Applied the rule to the test example. Explained the base rate.',
   );
 });
@@ -47,7 +42,7 @@ test('graded answers are counted in words, never quoted back from the log', () =
     'Quiz, wrong: "Which is larger?"',
     'Quiz, right: "What is a base rate?"',
   ];
-  assert.equal(marginReason(notes, false).text, 'Got 2 of 3 quiz questions right.');
+  assert.equal(marginReason(notes), 'Got 2 of 3 quiz questions right.');
   assert.equal(
     readableNote('Diagnostic, wrong: "Which is larger?"'),
     'You missed a quick check question: “Which is larger?”',
@@ -68,7 +63,7 @@ test('a quiz answer and the tutor’s own observation in one reply are both in i
   );
   const [change] = effectsByMessage(h.events).get('reply-1')!.masteryChanges;
   assert.equal(change.notes.length, 2);
-  assert.match(marginReason(change.notes, false).text, /Saw why\.$/);
+  assert.match(marginReason(change.notes), /Saw why\.$/);
 });
 
 test('a carried-over start says where it came from, in the note under the approval and in words', () => {

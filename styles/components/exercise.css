@@ -1,44 +1,33 @@
 @layer components {
   /* ===== Tutor exercises =====
-     Set like the exercises at the end of a textbook chapter: one ruled sheet
-     with a rubric label, questions in the book face, choices as hairline
-     rows. A choice you pick is marked in ink; only grading brings colour
-     (success or crimson). Gold never appears here: nothing is live. */
+     Set in the reply like an exercise in a textbook: the question first, in the
+     book face, then the choices, the only boxes here, then the one thing to do
+     and how far along this is. A choice you pick is marked in ink; only
+     grading brings colour (success or crimson). A plan is a paper of its own,
+     to be read and signed, so it alone is framed. */
   .exercise-sheet {
     min-width: 0;
     /* A long formula in a question, a choice or its feedback wraps inside
        the sheet rather than running out of it (or under its clipping). */
     overflow-wrap: anywhere;
-    margin: var(--space-4) 0 var(--space-2);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-editorial);
+    margin: var(--space-6) 0 var(--space-4);
     font-family: var(--font-sans);
     font-size: 0.9375rem;
     line-height: 1.55;
     letter-spacing: 0;
   }
-  .exercise-sheet__head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--chrome-rule);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
+  .exercise-sheet.is-framed {
+    padding: var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-editorial);
   }
-  .exercise-sheet__head svg {
-    width: 15px;
-    height: 15px;
-    flex: none;
+  .exercise-sheet__head {
+    margin: 0 0 var(--space-2);
   }
   .exercise-sheet__body {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    padding: var(--space-4);
   }
 
   .exercise {
@@ -59,7 +48,7 @@
     font-size: 0.8125rem;
     color: var(--color-fg-muted);
   }
-  /* A proposal's topics by name, numbered in rubric like a contents page. */
+  /* A proposal's topics by name, numbered like a contents page. */
   .exercise__topics {
     margin: var(--space-2) 0 0;
     padding-left: 1.4em;
@@ -69,34 +58,18 @@
     color: var(--color-fg-muted);
   }
   .exercise__topics li::marker {
-    color: var(--color-rubric);
+    color: var(--color-fg-muted);
     font-variant-numeric: tabular-nums;
-  }
-  .exercise__bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
   }
   .exercise__kicker {
     white-space: nowrap;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
-  }
-  .exercise__tag {
-    font-size: 0.6875rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-fg-muted);
   }
   .exercise__question {
     margin: 0;
     font-family: var(--font-serif-assistant);
-    font-size: 1.125rem;
-    line-height: 1.5;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.4;
     color: var(--color-fg);
     text-wrap: pretty;
   }
@@ -104,18 +77,18 @@
     display: grid;
     gap: var(--space-2);
   }
-  .exercise__nav {
+  .exercise__foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--chrome-rule);
+    gap: var(--space-2) var(--space-4);
+    min-height: var(--control-sm);
   }
-  .exercise__nav .btn,
-  .exercise__nav .btn-sm {
-    white-space: nowrap;
+  .exercise__count {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
   }
   .exercise__aside {
     margin: 0;
@@ -182,30 +155,20 @@
   .choice.is-muted {
     opacity: 0.5;
   }
+  /* Its letter, bare: a ring here would be a box in a box. */
   .choice__mark {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    margin-top: 1px;
-    border: 1px solid color-mix(in oklab, var(--color-fg) 30%, transparent);
-    border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
+    width: 1em;
+    font-weight: 500;
     color: var(--color-fg-muted);
   }
   .choice.is-picked .choice__mark {
-    border-color: var(--color-fg);
     color: var(--color-fg);
   }
   .choice.is-correct .choice__mark {
-    border-color: var(--color-success);
     color: var(--color-success);
   }
   .choice.is-wrong .choice__mark {
-    border-color: var(--color-danger);
     color: var(--color-danger);
   }
   .choice__body {
@@ -242,28 +205,14 @@
     color: var(--color-danger);
   }
 
-  /* Grading: a coloured rule, not a coloured box. */
-  .exercise-feedback {
-    padding-left: var(--space-3);
-    border-left: 2px solid var(--color-success);
-  }
-  .exercise-feedback.is-wrong {
-    border-left-color: var(--color-danger);
-  }
+  /* Grading: the verdict in colour, the reason in ink. */
   .exercise-feedback__verdict {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
     margin: 0 0 2px;
     font-weight: 600;
     color: var(--color-success);
   }
   .exercise-feedback.is-wrong .exercise-feedback__verdict {
     color: var(--color-danger);
-  }
-  .exercise-feedback__verdict svg {
-    width: 16px;
-    height: 16px;
   }
   .exercise-feedback__text {
     margin: 0;
@@ -327,4 +276,10 @@
       height: 28px;
     }
   }
+}
+
+/* A question holding focus as the place the learner has come to is not a control to ring.
+   Unlayered, like the global :focus-visible it replaces. */
+.exercise__question:focus-visible {
+  outline: none;
 }

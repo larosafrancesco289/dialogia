@@ -2,8 +2,9 @@
   /* ===== Learning Hub: the plan as a path =====
      Topics in plan order as stops on a line: a check once done, a ring
      where the learner is. Every state is said in words, every estimate is
-     a number with an ink meter. Opening a topic shows what it covers and
-     the evidence behind its estimate. Changing the plan lives in Edit. */
+     a number with an ink meter. The topic in hand stands open, the others
+     are a press away: the evidence behind its estimate, then what it covers.
+     Changing the plan lives in Edit. */
   .learning-panel__title-row {
     flex: 1;
     gap: var(--space-2);
@@ -57,20 +58,15 @@
   }
   .hub-label {
     margin: 0;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   .hub-contents__intro {
     margin-bottom: var(--space-5);
   }
   .hub-contents__goal {
-    margin: var(--space-1) 0 0;
+    margin: 0;
     font-family: var(--font-serif-assistant);
-    font-size: 1.1rem;
-    line-height: 1.35;
+    font-size: 1.25rem;
+    line-height: 1.3;
     text-wrap: pretty;
     color: var(--color-fg);
   }
@@ -188,10 +184,24 @@
     font-weight: 400;
     color: var(--color-fg-muted);
   }
+  .hub-path__end {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
   .hub-path__pct {
     font-size: 0.875rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
+  }
+  .hub-path__chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--color-fg-muted);
+    transition: transform var(--duration-fast) var(--ease-standard);
+  }
+  .hub-path__row[aria-expanded='true'] .hub-path__chevron {
+    transform: rotate(180deg);
   }
   .hub-path__sub {
     grid-column: 1 / -1;
@@ -207,7 +217,7 @@
     color: var(--color-danger);
   }
   .hub-path__due {
-    color: var(--color-rubric);
+    color: var(--color-fg);
   }
 
   /* Topics studied a while ago that are due for a refresher: a note in the
@@ -305,24 +315,22 @@
     color: var(--color-fg);
   }
   .hub-topic__objectives li::marker {
-    color: var(--color-rubric);
+    color: var(--color-fg-muted);
   }
   .hub-topic__note {
     margin: 0;
     color: var(--color-fg-muted);
   }
-  .hub-topic__correct {
+  /* Seems wrong? Too high / Too low, here and under a margin note. */
+  .estimate {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-2) var(--space-3);
+    font-size: 0.8125rem;
     color: var(--color-fg-muted);
   }
-  .hub-topic__correct > span:first-child {
-    margin-right: var(--space-1);
-  }
-  /* Too high / Too low, here and under a margin note: one pair, wrapping as one. */
-  .estimate-choices {
+  .estimate__choices {
     display: inline-flex;
     flex: none;
     gap: var(--space-2);
@@ -373,10 +381,11 @@
     color: var(--color-fg);
   }
   /* Something to clear up: a misconception, said plainly, with the way to
-     close it. Crimson rule, the colour of anything wrong. */
+     close it. Its label is crimson, the colour of anything wrong. */
   .hub-clear {
-    padding: var(--space-2) 0 var(--space-2) var(--space-3);
-    border-left: 2px solid var(--color-danger);
+    padding-bottom: var(--space-5);
+    font-size: 0.8125rem;
+    line-height: 1.5;
   }
   .hub-clear .hub-label {
     color: var(--color-danger);

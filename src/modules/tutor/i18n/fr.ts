@@ -17,7 +17,6 @@ const messages: Translation<typeof en> = {
   'idea.youThought': 'Tu pensais que {belief}',
 
   // The Learning Hub
-  'hub.goal': 'Ton objectif',
   'hub.topicsDone': {
     one: '{done} sur {count} sujet terminé',
     other: '{done} sur {count} sujets terminés',
@@ -91,7 +90,6 @@ const messages: Translation<typeof en> = {
   'note.feltLow': 'Tu as dit que l’estimation te semblait trop basse',
   'common.close': 'Fermer',
   'common.cancel': 'Annuler',
-  'common.previous': 'Précédente',
   'common.next': 'Suivante',
 
   // Learn: starting and leaving a learning session
@@ -164,16 +162,12 @@ const messages: Translation<typeof en> = {
   'intake.thanks': 'Merci. Le plan sera construit autour de ça.',
   'intake.skippedHint': 'Passées. Le tuteur a continué sans ces réponses.',
   'intake.chooseAny': 'Choisis toutes celles qui te correspondent.',
-  'intake.chooseOne': 'Choisis-en une.',
-  'intake.sent': 'Réponses envoyées',
-  'intake.skipped': 'Passées',
   'intake.sending': 'Envoi…',
   'intake.send': 'Envoyer les réponses',
 
   // Margin notes beside a reply
   'margin.label': 'Ce que le tuteur a noté',
   'margin.change': 'de {from} à {to}',
-  'margin.more': { one: '+{count} de plus', other: '+{count} de plus' },
   'margin.now': 'Maintenant {percent}.',
 
   // Asking the tutor to change the plan
