@@ -1,8 +1,7 @@
 @layer components {
   /* ===== Model picker =====
      A popover of quiet rows under the model's name. The chosen model wears
-     the same rubric tick as the chat you are reading and the settings
-     section you are in; gold stays out of it, since choosing is a setting. */
+     the rubric tick, as the chosen option of every menu does; gold stays out of it, since choosing is a setting. */
   .model-picker {
     position: fixed;
     width: 440px;
@@ -88,11 +87,6 @@
   }
   .model-picker__heading {
     padding: var(--space-3) var(--space-3) var(--space-1);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   .model-picker__empty {
     margin: 0;

@@ -76,11 +76,6 @@
   }
   .memory-report__title {
     flex: 1;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   /* A long report scrolls on its own, so its Undo stays in view and the
      folders below keep their room. */
@@ -96,7 +91,7 @@
     overflow-wrap: anywhere;
   }
   .memory-report__changes li::marker {
-    color: var(--color-rubric);
+    color: var(--color-fg-muted);
   }
   .memory-report__changes li + li {
     margin-top: var(--space-1);
@@ -329,11 +324,6 @@
   }
   .memory-subject__name {
     margin: 0 0 calc(-1 * var(--space-2));
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   .memory-record {
     margin-top: var(--space-5);

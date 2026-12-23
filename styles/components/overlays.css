@@ -236,7 +236,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* The one you are on: the rubric tick, as in the chat list. */
+  /* The one you are on: the rubric tick, as in every menu. */
   .sheet-item.is-selected {
     box-shadow: inset 2px 0 0 var(--color-rubric);
     font-weight: 500;

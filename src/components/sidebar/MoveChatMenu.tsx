@@ -1,14 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderPlusIcon } from '@heroicons/react/24/outline';
 import type { Folder } from '@/lib/types';
-import { useMenuKeyboard } from '@/lib/hooks/useMenuKeyboard';
-import { useDismissOnOutside } from '@/lib/hooks/useDismissOnOutside';
 import { buildFolderOptions } from '@/components/MoveChatSheet';
+import { AnchoredMenu } from '@/components/sidebar/AnchoredMenu';
 import { InlineTitleEdit } from '@/components/sidebar/InlineTitleEdit';
 import { useT } from '@/lib/i18n';
-
-const WIDTH = 240;
 
 /**
  * Move a chat on desktop: a small menu beside the row. The folder it is in
@@ -22,7 +18,7 @@ export function MoveChatMenu({
   onCreateAndMove,
   onClose,
 }: {
-  anchor: DOMRect;
+  anchor: HTMLElement;
   folders: Folder[];
   currentFolderId?: string;
   onMove: (folderId?: string) => void | Promise<void>;
@@ -31,33 +27,9 @@ export function MoveChatMenu({
 }) {
   const t = useT();
   const options = useMemo(() => buildFolderOptions(folders), [folders]);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const newFolderRef = useRef<HTMLButtonElement | null>(null);
   const [naming, setNaming] = useState(false);
   const wasNamingRef = useRef(false);
-  const [position, setPosition] = useState({ left: 0, top: 0 });
-  // Focus on the first folder, arrows between them, Escape back to the button.
-  const onMenuKeyDown = useMenuKeyboard({ open: true, menuRef, onClose });
-
-  useLayoutEffect(() => {
-    const height = menuRef.current?.offsetHeight ?? 200;
-    const left = Math.max(8, Math.min(anchor.right - WIDTH, window.innerWidth - WIDTH - 8));
-    const below = anchor.bottom + 4;
-    const top = below + height > window.innerHeight - 8 ? anchor.top - height - 4 : below;
-    setPosition({ left, top: Math.max(8, top) });
-  }, [anchor, options.length, naming]);
-
-  useDismissOnOutside({
-    open: true,
-    insideRefs: [menuRef],
-    onOutsidePress: () => {
-      // Clicking away keeps a folder name being typed, as every rename in
-      // the app does: the field's blur creates it (an empty one cancels).
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && menuRef.current?.contains(active)) active.blur();
-      onClose();
-    },
-  });
 
   // Naming given up with Escape: back to the item that started it.
   useEffect(() => {
@@ -68,15 +40,8 @@ export function MoveChatMenu({
     wasNamingRef.current = naming;
   }, [naming]);
 
-  return createPortal(
-    <div
-      ref={menuRef}
-      role="menu"
-      aria-label={t('chatRow.move')}
-      className="popover fixed z-[90] p-1"
-      style={{ left: position.left, top: position.top, width: WIDTH }}
-      onKeyDown={onMenuKeyDown}
-    >
+  return (
+    <AnchoredMenu anchor={anchor} label={t('chatRow.move')} width={240} onClose={onClose}>
       <div className="menu-heading">{t('move.heading')}</div>
       <button
         type="button"
@@ -123,7 +88,6 @@ export function MoveChatMenu({
           {t('move.newFolder')}
         </button>
       )}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }

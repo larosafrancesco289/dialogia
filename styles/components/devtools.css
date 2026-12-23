@@ -3,16 +3,6 @@
      endpoint test. Siblings of the response ledger: no cards, no tiles,
      whitespace between parts and at most one hairline. ===== */
 
-  /* The rubric small label, as a menu heading sets it, without the menu's
-     padding. */
-  .devtools__label {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
-  }
-
   /* ----- Request view (DebugPanel) ----- */
   .devtools {
     /* On the reply's text column, like the ledger above it. */
@@ -41,29 +31,24 @@
      stuck on. */
   @media (hover: hover) {
     .devtools__toggle:hover .devtools__title {
-      color: color-mix(in oklab, var(--color-rubric) 70%, var(--color-fg));
+      color: var(--color-fg);
     }
     .devtools__toggle:hover .devtools__rule {
       border-color: color-mix(in oklab, var(--color-fg) 20%, transparent);
     }
   }
 
-  /* The same glyph as the reasoning ledger's head: 15px, rubric at rest. */
+  /* The same glyph as the reasoning ledger's head: 15px, in quiet ink at rest. */
   .devtools__glyph {
     align-self: center;
     width: 15px;
     height: 15px;
     flex: none;
-    color: var(--color-rubric);
+    color: var(--color-fg-muted);
   }
 
   .devtools__title {
     flex: none;
-    color: var(--color-rubric);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     transition: color var(--duration-fast) var(--ease-standard);
   }
 
@@ -240,7 +225,7 @@
   }
   @media (hover: hover) {
     .tool-log__row:hover .tool-log__name {
-      color: color-mix(in oklab, var(--color-rubric) 70%, var(--color-fg));
+      color: var(--color-fg);
     }
   }
 

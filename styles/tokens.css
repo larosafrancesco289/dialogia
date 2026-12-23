@@ -36,6 +36,9 @@
   --font-serif-assistant:
     var(--font-serif-display), 'Newsreader', 'Source Serif 4', 'Literata', Georgia,
     'Times New Roman', serif;
+  /* Newsreader draws its letters high in the line. One line of it beside icons in a bar takes
+     this much padding above, which sets the letters on the icons' centre. */
+  --book-face-drop: 0.22em;
 
   /* Elevation: one shadow, and only for what floats (popovers, dialogs,
      toasts, sheets). Chrome is flat. */
@@ -66,8 +69,11 @@
   /* Ink printed on a gold fill: dark in both themes. */
   --color-on-accent: #1f1912;
   --color-border: #d5cfc4;
-  /* Rubric: the scribe's red ink. The book's own structural marks at rest
-     (headings, numerals, rules, labels). Gold stays for what is live. */
+  /* Rubric: the scribe's red ink, for the marks of the text itself: a reply's headings, numerals
+     and table heads, and the end of a chapter. The interface labels things in quiet ink
+     (components/labels.css); its only reds are the ribbon beside the
+     open chat and the tick on a menu's chosen option. Gold stays for
+     what is live. */
   --color-rubric: #b23a26;
 
   /* Status: success for a right answer, crimson for anything wrong. */

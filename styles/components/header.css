@@ -28,8 +28,8 @@
     background: var(--color-canvas);
   }
 
-  /* Center section (model picker or tutor card). Everything else in the row
-     keeps its size; only the model name truncates. */
+  /* Center section: the chat's title. Everything else in the row keeps its
+     size; only the title truncates. */
   .top-header__center {
     flex: 1;
     min-width: 0;
@@ -39,9 +39,9 @@
   }
 
   /* A narrow bar (both side panels open, or a small window) keeps the tutor
-     controls as icons and drops the space between groups, so the model name
+     controls as icons and drops the space between groups, so the title
      stays readable. */
-  @container (max-width: 720px) {
+  @container (max-width: 480px) {
     .top-header .tutor-toggle__text,
     .top-header .header-divider {
       display: none;
@@ -63,7 +63,8 @@
     width: var(--space-2);
     flex-shrink: 0;
   }
-  .header-divider:has(+ .header-controls) {
+  .header-divider:has(+ .header-controls),
+  .header-divider:last-child {
     display: none;
   }
 
@@ -75,8 +76,8 @@
 
   /* ============================================
    * MODEL PICKER TRIGGER
-   * The model's name set like a running head, in the book face that also
-   * carries the wordmark across the rule and the Learning Hub's title.
+   * The model's name and a chevron: beside Send in the composer, and under
+   * the chat's title on a phone.
    * ============================================ */
 
   .model-picker-trigger {
@@ -107,21 +108,22 @@
   .model-picker-trigger__name {
     flex: 1;
     min-width: 0;
-    font-family: var(--font-serif-assistant);
-    font-weight: 500;
-    font-size: 1.125rem;
-    letter-spacing: -0.01em;
-    /* A version number is a label, not prose: it stands on the line with the
-       capitals ("Haiku 5.5") instead of Newsreader's descending old-style 5. */
-    font-variant-numeric: lining-nums;
-    color: var(--color-fg);
+    font-size: 0.8125rem;
+    color: var(--color-fg-muted);
     text-align: left;
   }
 
-  /* A title in the model's place: nothing to press, so no ground of its own. */
+  /* The chat's title, set like a running head in the book face that also
+     carries the wordmark across the rule and the Learning Hub's title. */
   .top-header__title {
     margin: 0;
-    padding: var(--space-2) var(--space-3);
+    padding-top: var(--book-face-drop);
+    font-family: var(--font-serif-assistant);
+    font-size: 1.125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+    color: var(--color-fg);
   }
 
   .model-picker-trigger__chevron {
@@ -266,13 +268,6 @@
   }
   .tutor-header-line:disabled {
     cursor: default;
-  }
-  .tutor-header-line__label {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   .tutor-header-line__detail {
     min-width: 0;

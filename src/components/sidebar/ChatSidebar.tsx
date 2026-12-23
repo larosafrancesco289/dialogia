@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  BookmarkIcon,
   ChevronRightIcon,
+  Cog6ToothIcon,
   DocumentPlusIcon,
   FolderPlusIcon,
   MagnifyingGlassIcon,
@@ -19,43 +21,78 @@ import { dropInFolder } from '@/lib/dragDrop';
 import { useT } from '@/lib/i18n';
 import { useChatStore } from '@/lib/store';
 import { refocusIfDropped } from '@/lib/ui/focus';
+import { readyOnApproach } from '@/lib/ui/readyOnApproach';
 import { buildFolderTreeIndex, searchFolder } from '@/lib/ui/sidebar/folderTree';
 
-/** The brand, and the two things a list can be given: a chat and a folder. */
-function SidebarHeader({
-  collapsed,
-  onNewFolder,
-}: {
-  collapsed: boolean;
-  onNewFolder: () => void;
-}) {
+/** The brand, and under it the two things a list can be given: a chat and a folder. */
+function SidebarHeader({ onNewFolder }: { onNewFolder: () => void }) {
   const t = useT();
   const newChat = useChatStore((s) => s.newChat);
   return (
-    <div className="app-header justify-between">
-      <div className="brand">
-        <LogoMark className="brand__mark" />
-        {!collapsed && <span className="brand__name">Dialogia</span>}
+    <>
+      <div className="app-header">
+        <div className="brand">
+          <LogoMark className="brand__mark" />
+          <span className="brand__name">Dialogia</span>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        <IconButton
+      <div className="sidebar-section sidebar-new">
+        <button
+          type="button"
+          className="btn-outline sidebar-new__chat"
+          data-action="new-chat"
           onClick={() => void newChat()}
-          title={t('sidebar.newChat')}
-          action="new-chat"
-          className="w-11 h-11 sm:w-9 sm:h-9"
         >
-          <DocumentPlusIcon className="h-5 w-5" />
+          <DocumentPlusIcon className="h-5 w-5" aria-hidden="true" />
+          {t('sidebar.newChat')}
+        </button>
+        <IconButton
+          onClick={onNewFolder}
+          title={t('sidebar.createFolder')}
+          className="sidebar-new__folder"
+        >
+          <FolderPlusIcon className="h-5 w-5" />
         </IconButton>
-        {!collapsed && (
-          <IconButton
-            onClick={onNewFolder}
-            title={t('sidebar.createFolder')}
-            className="w-11 h-11 sm:w-9 sm:h-9"
-          >
-            <FolderPlusIcon className="h-5 w-5" />
-          </IconButton>
-        )}
       </div>
+    </>
+  );
+}
+
+/** The app's other two places, by name. A phone's drawer has its own foot. */
+function SidebarFoot() {
+  const t = useT();
+  const { memoryOpen, settingsOpen, setUI } = useChatStore(
+    (s) => ({
+      memoryOpen: s.ui.memoryOpen ?? false,
+      settingsOpen: s.ui.showSettings,
+      setUI: s.setUI,
+    }),
+    shallow,
+  );
+  return (
+    <div className="sidebar-foot">
+      <button
+        type="button"
+        className="sidebar-foot__item"
+        aria-label={t('header.openMemory')}
+        aria-pressed={memoryOpen}
+        onClick={() => setUI({ memoryOpen: !memoryOpen })}
+        {...readyOnApproach(() => import('@/components/memory/MemoryPage'))}
+      >
+        <BookmarkIcon className="h-5 w-5" aria-hidden="true" />
+        <span className="truncate">{t('nav.memory')}</span>
+      </button>
+      <button
+        type="button"
+        className="sidebar-foot__item"
+        aria-label={t('header.openSettings')}
+        aria-pressed={settingsOpen}
+        onClick={() => setUI({ showSettings: !settingsOpen })}
+        {...readyOnApproach(() => import('@/components/settings/SettingsDrawer'))}
+      >
+        <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
+        <span className="truncate">{t('nav.settings')}</span>
+      </button>
     </div>
   );
 }
@@ -156,7 +193,7 @@ export function ChatSidebar({
   return (
     <ChatRowsProvider>
       <div className="h-full flex flex-col w-full">
-        {!embedded && <SidebarHeader collapsed={collapsed} onNewFolder={newFolder.start} />}
+        {!embedded && <SidebarHeader onNewFolder={newFolder.start} />}
         <SidebarSearch
           value={query}
           onChange={setQuery}
@@ -172,7 +209,7 @@ export function ChatSidebar({
         />
 
         <div
-          className="scroll-area flex-1 sidebar-section"
+          className="scroll-area flex-1 sidebar-section sidebar-list"
           onDragOver={(event) => {
             event.preventDefault();
             event.dataTransfer.dropEffect = 'move';
@@ -227,6 +264,7 @@ export function ChatSidebar({
             </button>
           )}
         </div>
+        {!embedded && <SidebarFoot />}
       </div>
     </ChatRowsProvider>
   );

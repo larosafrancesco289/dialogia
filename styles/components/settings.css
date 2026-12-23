@@ -1,7 +1,7 @@
 @layer components {
   /* ===== Settings page =====
-     A page of the same book: paper, a serif title, ruled sections headed in
-     rubric, and the sidebar's own row style for navigation. */
+     A page of the same book: paper, a serif title, ruled sections under a
+     quiet label, and the sidebar's own row style for navigation. */
   .settings-panel {
     background: var(--color-canvas);
     border-left: 1px solid var(--chrome-rule);
@@ -30,6 +30,7 @@
     font-family: var(--font-serif-assistant);
     font-size: 1.3rem;
     font-weight: 500;
+    padding-top: var(--book-face-drop);
     letter-spacing: -0.012em;
     color: var(--color-fg);
   }
@@ -243,10 +244,8 @@
       color: var(--color-fg);
     }
   }
-  /* The same rubric tick that marks the chat you are reading. */
   .settings-sidebar-item.is-active {
     background: color-mix(in oklab, var(--color-fg) 7%, transparent);
-    box-shadow: inset 2px 0 0 var(--color-rubric);
     color: var(--color-fg);
     font-weight: 500;
   }
@@ -260,14 +259,8 @@
     border-top: 1px solid var(--chrome-rule);
   }
 
-  /* Rubric small caps, like the Learning Hub's labels and table heads. */
   .settings-section-header {
     margin: 0 0 var(--space-4);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--color-rubric);
   }
 
   .settings-section-content {

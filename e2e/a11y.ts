@@ -5,7 +5,7 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
-import { test, expect, connectMock, send, REPLY_END } from './fixtures';
+import { test, expect, connectMock, send, REPLY_END, openQuickSearch } from './fixtures';
 import { importBackup, isPhone, openSettings, openSettingsPage, type Backup } from './backup';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
@@ -246,7 +246,7 @@ export function defineA11yScans() {
           await scan(page, testInfo, 'the chat list, searched');
           await page.getByRole('button', { name: 'Search messages for “origami”' }).click();
         } else {
-          await page.getByRole('button', { name: 'Search chats and messages' }).click();
+          await openQuickSearch(page);
           await dialog.getByRole('combobox').fill('origami');
         }
         await expect(dialog.getByRole('option', { name: /origami/i }).first()).toBeVisible();

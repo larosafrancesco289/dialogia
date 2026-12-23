@@ -218,6 +218,10 @@ html {
 .input[aria-invalid='true'] {
   border-color: var(--color-danger);
 }
+/* The browser's own clear button is drawn in the system blue. Escape and a select-all do it. */
+input[type='search']::-webkit-search-cancel-button {
+  appearance: none;
+}
 .input::placeholder {
   color: var(--color-fg-muted);
 }

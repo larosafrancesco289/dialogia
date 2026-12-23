@@ -47,11 +47,33 @@ type PickerRow = {
 type PickerSection = { title: string; rows: PickerRow[] };
 
 const POPOVER_WIDTH = 440;
+const POPOVER_HEIGHT = 560;
+/** Enough rows to choose from: with this much room below the trigger, it opens downward. */
+const COMFORTABLE_HEIGHT = 340;
+
+type PopoverPlace = { left: number; maxHeight: number; top?: number; bottom?: number };
+
+/** Its right edge on the trigger's, below it if there is room, else on the roomier side. */
+function placeBeside(trigger: DOMRect): PopoverPlace {
+  const left = Math.max(
+    12,
+    Math.min(trigger.right - POPOVER_WIDTH, window.innerWidth - POPOVER_WIDTH - 12),
+  );
+  const below = window.innerHeight - trigger.bottom - 18;
+  const above = trigger.top - 18;
+  return below >= COMFORTABLE_HEIGHT || below >= above
+    ? { left, top: trigger.bottom + 6, maxHeight: Math.min(POPOVER_HEIGHT, below) }
+    : {
+        left,
+        bottom: window.innerHeight - trigger.top + 6,
+        maxHeight: Math.min(POPOVER_HEIGHT, above),
+      };
+}
 
 const optionId = (index: number) => `model-picker-option-${index}`;
 
 /**
- * The model picker: a popover under the model's name (a sheet on phones).
+ * The model picker: a popover beside the model's name (a sheet on phones).
  * Recommended picks and favorites sit as quiet rows; typing searches the
  * whole catalogue in place. Choosing a model the list does not hold yet also
  * adds it to the favorites, so it is there next time; a model on the user's
@@ -85,7 +107,7 @@ export function ModelPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
+  const [place, setPlace] = useState<PopoverPlace | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -192,18 +214,16 @@ export function ModelPicker({
     [modelMap, favoriteModelIds, curatedModels, toggleFavoriteModel, setModels, close],
   );
 
-  // Anchor the popover under the trigger; phones get a bottom sheet instead.
+  // Beside the trigger, on the side with room; phones get a bottom sheet instead.
   useLayoutEffect(() => {
     if (!open || isMobile) return;
-    const place = () => {
+    const measure = () => {
       const rect = wrapRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const left = Math.max(12, Math.min(rect.left, window.innerWidth - POPOVER_WIDTH - 12));
-      setAnchor({ left, top: rect.bottom + 6 });
+      if (rect) setPlace(placeBeside(rect));
     };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, [open, isMobile]);
 
   useEffect(() => {
@@ -288,8 +308,12 @@ export function ModelPicker({
   const panel = (
     <div
       ref={panelRef}
-      className={isMobile ? 'model-picker model-picker--sheet' : 'model-picker popover'}
-      style={isMobile || !anchor ? undefined : { left: anchor.left, top: anchor.top }}
+      className={
+        isMobile
+          ? 'model-picker model-picker--sheet'
+          : `model-picker popover${place?.bottom === undefined ? '' : ' popover--up'}`
+      }
+      style={isMobile || !place ? undefined : place}
       role={isMobile ? undefined : 'dialog'}
       aria-label={isMobile ? undefined : t('picker.choose')}
       onKeyDown={onKeyDown}

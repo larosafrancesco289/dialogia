@@ -149,7 +149,7 @@
   font-family: var(--font-serif-assistant);
   font-size: 0.9375rem;
   font-weight: 500;
-  color: var(--color-rubric);
+  color: var(--color-fg-muted);
 }
 
 .steps b {

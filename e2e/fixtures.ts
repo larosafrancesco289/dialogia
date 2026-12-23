@@ -57,3 +57,18 @@ export async function send(page: Page, text: string) {
 
 /** The mock's short reply ends with this line. */
 export const REPLY_END = 'Done.';
+
+/** The shortcuts' modifier on the machine the browser says it runs on. */
+export async function modKey(page: Page) {
+  const platform = await page.evaluate(
+    () =>
+      (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ??
+      navigator.platform,
+  );
+  return /mac/i.test(platform) ? 'Meta' : 'Control';
+}
+
+/** Quick search has a button only while the sidebar, which has its own search, is hidden. */
+export async function openQuickSearch(page: Page) {
+  await page.keyboard.press(`${await modKey(page)}+k`);
+}
