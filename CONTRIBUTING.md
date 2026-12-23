@@ -142,7 +142,8 @@ There are four projects: `desktop` and `phone` in Chromium, `safari` and `iphone
 of every browser on an iPhone. `bun run e2e --project=desktop` runs one, for a quick look. The
 browsers come from `bunx --bun playwright install chromium webkit` (without `--bun`, Playwright 1.58
 never finishes unpacking on Node 24.16). CI runs an engine per job, apart from `scripts/ci.sh`, and
-keeps traces of failures.
+keeps traces of failures; on your own machine, run the test that failed again with `--trace=on`. The
+run takes most of the cores but gives way (`nice`) to whatever else you are doing.
 
 **The upgrade check.** `bun run upgrade` serves the live build (what `release` points at, or `--from
 REF`) with a history in it, puts this checkout's build in its place, and goes on as a returning

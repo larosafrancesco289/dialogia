@@ -19,7 +19,7 @@
     "lint:types": "tsc --noEmit",
     "check": "bun run lint:types && bun run test && bun run format:check && bun run lint && bun run knip",
     "test": "tsx --import fake-indexeddb/auto --test 'tests/**/*.test.ts' 'src/**/*.test.ts'",
-    "e2e": "playwright test",
+    "e2e": "nice -n 10 playwright test",
     "bench": "vite build && tsx e2e/bench/run.ts",
     "budget": "tsx scripts/budget.ts",
     "upgrade": "vite build && tsx e2e/upgrade/run.ts",
