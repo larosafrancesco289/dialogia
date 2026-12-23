@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { percent } from '@/modules/tutor/engine';
 import {
   marginReason,
@@ -10,17 +10,19 @@ import { usePlanCallbacks } from '@/modules/tutor/ui/usePlanCallbacks';
 import { useTutorAffordances } from '@/modules/tutor/ui/useTutorFlags';
 import { Markdown } from '@/components/Markdown';
 import { asTheirIdea } from '@/modules/tutor/lib/text';
+import { EstimateChoices } from '@/modules/tutor/components/EstimateChoices';
+import { refocusIfDropped } from '@/lib/ui/focus';
 import { CarriedOverWords } from './CarriedOverWords';
 import { formatPercent } from '@/lib/i18n/format';
 import { useT } from '@/modules/tutor/i18n';
 
 /**
- * Mastery changes annotated beside the exchange that earned them. The number
- * says what moved, the evidence's own note says why, and the learner can
- * answer "too high" or "too low" in place. That makes the learner model
- * scrutable where it changes and negotiable without spending a turn. A
- * misconception the tutor noticed is said here too, where it happened, and
- * not only in the Hub.
+ * Mastery changes annotated beside the exchange that earned them, a line each.
+ * The number says what moved; "Why N%" opens the evidence's own note, and with
+ * it the learner's answer, "too high" or "too low". That makes the learner
+ * model scrutable where it changes and negotiable without spending a turn. A
+ * misconception the tutor noticed is said here too, where it happened, and not
+ * only in the Hub.
  */
 const pctText = (value: number) => formatPercent(percent(value) / 100);
 
@@ -34,8 +36,6 @@ export function MarginNotes({
   const t = useT();
   const { state, learningPlan, onContestMastery } = usePlanCallbacks();
   const { correctMastery } = useTutorAffordances();
-  const [contesting, setContesting] = useState<string | null>(null);
-  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
 
   if (!changes.length && !misconceptions.length) return null;
   const nameOf = (nodeId: string) =>
@@ -48,102 +48,20 @@ export function MarginNotes({
     (nodeId) => !changes.some((change) => change.nodeId === nodeId),
   );
 
-  const contest = async (nodeId: string, direction: 'up' | 'down') => {
-    setContesting(nodeId);
-    try {
-      await onContestMastery(nodeId, direction);
-    } finally {
-      setContesting(null);
-    }
-  };
-
   return (
     <aside className="margin-notes" aria-label={t('margin.label')}>
-      {changes.map((change) => {
-        const reason = marginReason(change.notes, !!unfolded[change.nodeId]);
-        // From the log, so the note keeps its correction after a reload.
-        const corrected = change.corrected;
-        const answerable = correctMastery && current(change.nodeId) === change.to;
-        return (
-          <div key={change.nodeId} className="margin-note">
-            <p className="margin-note__head">
-              <span className="margin-note__topic">{nameOf(change.nodeId)}</span>
-              {change.carriedOver ? (
-                // A carried estimate is where the topic starts here, not a gain: the words below say why.
-                <span className="margin-note__delta">{pctText(change.to)}</span>
-              ) : (
-                <span
-                  className="margin-note__delta"
-                  aria-label={t('margin.change', {
-                    from: pctText(change.from),
-                    to: pctText(change.to),
-                  })}
-                >
-                  {pctText(change.from)} <span aria-hidden="true">→</span> {pctText(change.to)}
-                </span>
-              )}
-            </p>
-            {change.carriedOver && (
-              <p className="margin-note__reason">
-                <CarriedOverWords
-                  carried={change.carriedOver}
-                  setTo={change.to}
-                  topic={nameOf(change.nodeId)}
-                />
-              </p>
-            )}
-            {reason.text && (
-              <p className="margin-note__reason">
-                <Markdown inline content={reason.text} />
-                {reason.more > 0 && (
-                  <>
-                    {' '}
-                    <button
-                      type="button"
-                      className="margin-note__more"
-                      onClick={() => setUnfolded((prev) => ({ ...prev, [change.nodeId]: true }))}
-                    >
-                      {t('margin.more', { count: reason.more })}
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
-            <ToClearUp items={misconceptions.filter((m) => m.nodeId === change.nodeId)} />
-            {corrected != null ? (
-              <p className="margin-note__answer">
-                {saidEstimateFelt(corrected < change.to ? 'high' : 'low')}
-                {current(change.nodeId) === corrected
-                  ? `. ${t('margin.now', { percent: pctText(corrected) })}`
-                  : ` (${pctText(corrected)}).`}
-              </p>
-            ) : answerable ? (
-              // The same control as the Learning Hub's, in the same words.
-              <div className="margin-note__answer">
-                <span>{t('hub.seemsWrong')}</span>
-                <span className="estimate-choices" role="group" aria-label={t('hub.correct')}>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    disabled={contesting === change.nodeId}
-                    onClick={() => void contest(change.nodeId, 'down')}
-                  >
-                    {t('hub.tooHigh')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline btn-sm"
-                    disabled={contesting === change.nodeId}
-                    onClick={() => void contest(change.nodeId, 'up')}
-                  >
-                    {t('hub.tooLow')}
-                  </button>
-                </span>
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
+      {changes.map((change) => (
+        <ChangeNote
+          key={change.nodeId}
+          change={change}
+          topic={nameOf(change.nodeId)}
+          estimate={current(change.nodeId)}
+          correctable={correctMastery}
+          onContest={(direction) => onContestMastery(change.nodeId, direction)}
+        >
+          <ToClearUp items={misconceptions.filter((m) => m.nodeId === change.nodeId)} />
+        </ChangeNote>
+      ))}
       {unmoved.map((nodeId) => (
         <div key={nodeId} className="margin-note">
           <p className="margin-note__head">
@@ -153,6 +71,102 @@ export function MarginNotes({
         </div>
       ))}
     </aside>
+  );
+}
+
+/** One topic's movement: what it was and is, and behind "Why N%" the reason and the answer. */
+function ChangeNote({
+  change,
+  topic,
+  estimate,
+  correctable,
+  onContest,
+  children,
+}: {
+  change: MasteryChange;
+  topic: string;
+  /** The topic's estimate today. */
+  estimate?: number;
+  correctable: boolean;
+  onContest: (direction: 'up' | 'down') => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const bodyId = useId();
+  const reason = marginReason(change.notes);
+  // From the log, so the note keeps its correction after a reload.
+  const corrected = change.corrected;
+  const answerable = correctable && corrected == null && estimate === change.to;
+
+  const contest = async (direction: 'up' | 'down') => {
+    setBusy(true);
+    try {
+      await onContest(direction);
+    } finally {
+      setBusy(false);
+      // The pair goes once it is answered.
+      refocusIfDropped(() => toggle.current);
+    }
+  };
+
+  return (
+    <div className="margin-note">
+      <p className="margin-note__head">
+        <span className="margin-note__topic">{topic}</span>
+        {change.carriedOver ? (
+          // A carried estimate is where the topic starts here, not a gain: its reason says why.
+          <span className="margin-note__delta">{pctText(change.to)}</span>
+        ) : (
+          <span
+            className="margin-note__delta"
+            aria-label={t('margin.change', { from: pctText(change.from), to: pctText(change.to) })}
+          >
+            {pctText(change.from)} <span aria-hidden="true">→</span> {pctText(change.to)}
+          </span>
+        )}
+        {(reason || change.carriedOver || answerable) && (
+          <button
+            ref={toggle}
+            type="button"
+            className="margin-note__why"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setOpen(!open)}
+          >
+            {t('why.title', { percent: pctText(change.to) })}
+          </button>
+        )}
+      </p>
+      {open && (
+        <div id={bodyId} className="margin-note__body">
+          {change.carriedOver && (
+            <p className="margin-note__reason">
+              <CarriedOverWords carried={change.carriedOver} setTo={change.to} topic={topic} />
+            </p>
+          )}
+          {reason && (
+            <p className="margin-note__reason">
+              <Markdown inline content={reason} />
+            </p>
+          )}
+          {answerable && (
+            <EstimateChoices busy={busy} onSay={(direction) => void contest(direction)} />
+          )}
+        </div>
+      )}
+      {children}
+      {corrected != null && (
+        <p className="margin-note__answer">
+          {saidEstimateFelt(corrected < change.to ? 'high' : 'low')}
+          {estimate === corrected
+            ? `. ${t('margin.now', { percent: pctText(corrected) })}`
+            : ` (${pctText(corrected)}).`}
+        </p>
+      )}
+    </div>
   );
 }
 

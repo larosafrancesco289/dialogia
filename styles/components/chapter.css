@@ -114,16 +114,14 @@
 
 @layer components {
   /* ===== Margin notes — mastery changes, annotated where they happened =====
-     Hung on the same hairline rail as the response ledger: the topic and
-     its movement in small sans, the tutor's reason in the book face, and a
-     quiet way to answer back. Never louder than the message above it. */
+     One line each: the topic and its movement in small sans, and "Why N%",
+     which opens the tutor's reason in the book face and a quiet way to answer
+     back. Never louder than the message above it. */
   .margin-notes {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    margin: var(--space-1) 0 var(--space-2);
-    padding-left: var(--space-3);
-    border-left: 1px solid color-mix(in oklab, var(--color-rubric) 50%, transparent);
+    margin: var(--space-2) 0;
     font-family: var(--font-sans);
     font-size: 0.8125rem;
     line-height: 1.45;
@@ -136,16 +134,15 @@
   }
   .margin-note__clear-label {
     margin-right: 0.25em;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 500;
     color: var(--color-danger);
   }
   .margin-note__head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2);
+    gap: 0 var(--space-2);
     margin: 0;
   }
   .margin-note__topic {
@@ -160,8 +157,9 @@
     font-variant-numeric: tabular-nums;
     color: var(--color-fg-muted);
   }
-  .margin-note__more {
-    padding: 0;
+  .margin-note__why {
+    padding: var(--space-1) 0;
+    margin-left: var(--space-1);
     border: 0;
     background: transparent;
     font-family: var(--font-sans);
@@ -174,32 +172,32 @@
     cursor: pointer;
   }
   @media (hover: hover) {
-    .margin-note__more:hover {
+    .margin-note__why:hover {
       color: var(--color-fg);
       text-decoration-color: currentColor;
     }
   }
-  .margin-note__more:focus-visible {
+  .margin-note__why:focus-visible {
     border-radius: 2px;
   }
   .margin-note__reason {
-    margin: 0.15em 0 0;
+    margin: 0;
     max-width: 52ch;
     font-family: var(--font-serif-assistant);
     font-style: italic;
     font-size: 0.9rem;
     color: color-mix(in oklab, var(--color-fg) 72%, var(--color-canvas));
   }
-  .margin-note__answer {
+  .margin-note__body {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    flex-direction: column;
     gap: var(--space-2);
-    margin: var(--space-2) 0 0;
+    padding: var(--space-1) 0 var(--space-2);
+    animation: fade-in var(--duration-fast) var(--ease-standard) both;
+  }
+  .margin-note__answer {
+    margin: var(--space-1) 0 0;
     font-size: 0.75rem;
     color: var(--color-fg-muted);
-  }
-  .margin-note__answer > span:first-child {
-    margin-right: var(--space-1);
   }
 }

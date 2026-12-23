@@ -50,7 +50,12 @@ export function defineSample() {
     await expect(main.getByText('I now put you at 67% on this topic.')).toBeVisible();
     await say('It feels too high.');
     await expect(main.getByText(/^Noted: it’s 52% now/)).toBeVisible();
-    if (!isPhone(page)) await expect(page.getByText('Why 52%')).toBeVisible();
+    if (!isPhone(page)) {
+      // The topic in hand stands open in the Learning Hub: its estimate, and how it came to it.
+      const hub = page.locator('.learning-panel');
+      await expect(hub.getByText('Why 52%')).toBeVisible();
+      await expect(hub.getByText('Starting estimate')).toBeVisible();
+    }
 
     await replies.getByRole('button', { name: 'Connect a model' }).click();
     await expect(page.getByRole('dialog', { name: 'Connect a model' })).toBeVisible();

@@ -1,23 +1,19 @@
 import type { StepStatus } from '@/modules/tutor/components/message/shared';
 import { useT } from '@/modules/tutor/i18n';
 
-export function StepperDots<T>({
-  items,
+export function StepperDots({
+  statuses,
   activeIndex,
-  resolveStatus,
   onSelect,
 }: {
-  items: T[];
+  statuses: StepStatus[];
   activeIndex: number;
-  resolveStatus: (item: T, index: number) => StepStatus;
   onSelect: (index: number) => void;
 }) {
   const t = useT();
-  if (!Array.isArray(items) || items.length === 0) return null;
   return (
     <div className="step-dots">
-      {items.map((item, idx) => {
-        const status = resolveStatus(item, idx);
+      {statuses.map((status, idx) => {
         const classes = ['step-dot'];
         if (status !== 'pending') classes.push(`is-${status}`);
         if (idx === activeIndex) classes.push('is-active');

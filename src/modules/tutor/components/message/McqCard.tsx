@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, m } from 'framer-motion';
-import {
-  CheckIcon,
-  XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@heroicons/react/24/outline';
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useChatStore } from '@/lib/store';
 import { quizFinished, type QuizItem, type QuizRecord } from '@/modules/tutor/engine';
 import { contentVariants } from '@/modules/tutor/components/message/shared';
-import { StepperDots } from '@/modules/tutor/components/message/StepperDots';
+import { ExerciseFoot } from '@/modules/tutor/components/message/ExerciseFoot';
+import { useFollowToQuestion } from '@/modules/tutor/components/message/hooks/useFollowToQuestion';
 import { useStepper } from '@/modules/tutor/components/message/hooks/useStepper';
 import { Markdown } from '@/components/Markdown';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
@@ -58,10 +54,7 @@ export function McqCard({
 }) {
   const t = useT();
   const isPending = useCallback((item: McqItem) => !attempts[item.id], [attempts]);
-  const { total, activeIndex, goToIndex, goPrevious, goNext, activeItem } = useStepper(
-    items,
-    isPending,
-  );
+  const { total, activeIndex, goToIndex, goNext, activeItem } = useStepper(items, isPending);
 
   const activeAttempt = activeItem ? attempts[activeItem.id] : undefined;
   const answered = !!activeAttempt;
@@ -69,10 +62,12 @@ export function McqCard({
   // lands on the wrong row while scrolling a phone commits nothing.
   const [selected, setSelected] = useState<number>();
   const [checking, setChecking] = useState(false);
+  const { follow, questionRef } = useFollowToQuestion();
   const picked = activeAttempt?.choice ?? selected;
   const correctIdx = typeof activeItem?.correct === 'number' ? activeItem.correct : -1;
   const choiceRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeId = activeItem?.id;
+  const isLast = activeIndex >= total - 1;
 
   useEffect(() => {
     setSelected(undefined);
@@ -93,36 +88,16 @@ export function McqCard({
     } finally {
       setChecking(false);
     }
-    // The Check button goes once answered: focus stays on the answer given,
-    // where the verdict and its label are.
-    choiceRefs.current[choice]?.focus();
+    // After the last question there is no Next, and the button goes: focus moves to the answer
+    // given, where its mark is.
+    if (isLast) choiceRefs.current[choice]?.focus();
   };
 
   if (!total || !activeItem) return null;
-  // One question needs no counting and nowhere to step to.
-  const single = total === 1;
 
   return (
     <div className="exercise">
-      {!single && (
-        <div className="exercise__bar">
-          <span className="exercise__kicker">
-            {t('quiz.question', { at: activeIndex + 1, count: total })}
-          </span>
-          <StepperDots
-            items={items}
-            activeIndex={activeIndex}
-            resolveStatus={(item) => {
-              const attempt = attempts[item.id];
-              if (!attempt) return 'pending';
-              return attempt.correct ? 'correct' : 'incorrect';
-            }}
-            onSelect={goToIndex}
-          />
-        </div>
-      )}
-
-      <div className={single ? 'relative' : 'relative min-h-[200px]'}>
+      <div className={total === 1 ? 'relative' : 'relative min-h-[200px]'}>
         <AnimatePresence mode="wait">
           <m.div
             key={activeItem.id}
@@ -132,7 +107,7 @@ export function McqCard({
             exit="exit"
             className="flex flex-col gap-4"
           >
-            <p className="exercise__question">
+            <p ref={questionRef} tabIndex={-1} className="exercise__question">
               <Markdown inline content={activeItem.question} />
             </p>
             <div className="exercise__choices">
@@ -168,13 +143,14 @@ export function McqCard({
                     <span className="choice__body">
                       <Markdown inline content={choice} />
                     </span>
+                    {/* The right answer and the learner's own are named when they are two. */}
                     {graded && (
                       <m.span
                         className="choice__grade"
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
                       >
-                        <span className="choice__label">
+                        <span className={isCorrect && isPicked ? 'sr-only' : 'choice__label'}>
                           {t(isCorrect ? 'quiz.rightAnswer' : 'quiz.yourAnswer')}
                         </span>
                         {isCorrect ? (
@@ -189,19 +165,6 @@ export function McqCard({
               })}
             </div>
 
-            {!answered && (
-              <div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => void check()}
-                  disabled={selected === undefined || checking}
-                >
-                  {t('quiz.check')}
-                </button>
-              </div>
-            )}
-
             {/* Always there, so the verdict is read out as it arrives. */}
             <div role="status">
               <AnimatePresence>
@@ -214,15 +177,7 @@ export function McqCard({
                   >
                     <div className={`exercise-feedback${picked === correctIdx ? '' : ' is-wrong'}`}>
                       <p className="exercise-feedback__verdict">
-                        {picked === correctIdx ? (
-                          <>
-                            <CheckIcon aria-hidden="true" /> {t('quiz.correct')}
-                          </>
-                        ) : (
-                          <>
-                            <XMarkIcon aria-hidden="true" /> {t('quiz.notQuite')}
-                          </>
-                        )}
+                        {t(picked === correctIdx ? 'quiz.correct' : 'quiz.notQuite')}
                       </p>
                       {activeItem.explanation && (
                         <p className="exercise-feedback__text">
@@ -238,26 +193,35 @@ export function McqCard({
         </AnimatePresence>
       </div>
 
-      {!single && (
-        <div className="exercise__nav">
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            onClick={goPrevious}
-            disabled={activeIndex === 0}
-          >
-            <ChevronLeftIcon className="h-3.5 w-3.5" /> {t('common.previous')}
-          </button>
-          <button
-            type="button"
-            className="btn-ghost btn-sm"
-            onClick={goNext}
-            disabled={activeIndex >= total - 1}
-          >
-            {t('common.next')} <ChevronRightIcon className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+      <ExerciseFoot
+        statuses={items.map((item) => {
+          const attempt = attempts[item.id];
+          if (!attempt) return 'pending';
+          return attempt.correct ? 'correct' : 'incorrect';
+        })}
+        activeIndex={activeIndex}
+        onSelect={goToIndex}
+        action={
+          answered && isLast ? null : (
+            // One button through the whole quiz, so the hand stays where it is.
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!answered && selected === undefined}
+              onClick={(event) => {
+                if (!answered) void check();
+                // The second press of a double click on Check: the explanation is still unread.
+                else if (event.detail < 2) {
+                  follow();
+                  goNext();
+                }
+              }}
+            >
+              {t(answered ? 'common.next' : 'quiz.check')}
+            </button>
+          )
+        }
+      />
     </div>
   );
 }

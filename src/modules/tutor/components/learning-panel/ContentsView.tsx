@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDownIcon } from '@heroicons/react/24/outline';
 import type { LearningPlan, LearningPlanNode, TopicMastery } from '@/lib/types';
 import { isMeasured, nextReadyNode, type TopicExplanation } from '@/modules/tutor/engine';
 import type { TutorAffordances } from '@/modules/tutor/ui/useTutorFlags';
 import { readableNote } from '@/modules/tutor/ui/messageViews';
+import { refocusIfDropped } from '@/lib/ui/focus';
 import { formatList, formatPercent } from '@/lib/i18n/format';
 import { useT, type TutorTranslate } from '@/modules/tutor/i18n';
 import { Meter, PathStep, stepState, waitingOn, type StepState } from './PlanPath';
 import { pct, shownPercent, statusWords } from '@/modules/tutor/lib/topicStatus';
 import { Markdown } from '@/components/Markdown';
 import { asTheirIdea } from '@/modules/tutor/lib/text';
+import { EstimateChoices } from '@/modules/tutor/components/EstimateChoices';
 import { CarriedOverWords } from '@/modules/tutor/components/message/CarriedOverWords';
 import { RefresherBox, type RefresherTopic } from './Refreshers';
 
@@ -31,9 +34,11 @@ export type ContentsCorrections = {
 /**
  * The Learning Hub at rest: the plan as a path, and the learner model on it.
  * Every topic says where it stands in words, and every started topic or one
- * with evidence shows the tutor's estimate as a number. Opening a topic says what it
- * covers, why the estimate is what it is and, where the learner may, how to
- * correct it. Changing the plan lives in Edit plan.
+ * with evidence shows the tutor's estimate as a number. The topic in hand stands
+ * open, so the tutor is seen to change its mind, and why, as the lesson goes; the
+ * others are a press away. An open topic says what there is to clear up, why the
+ * estimate is what it is and, where the learner may, how to correct it, and then
+ * what the topic covers. Changing the plan lives in Edit plan.
  */
 export function ContentsView({
   plan,
@@ -70,12 +75,9 @@ export function ContentsView({
     <div className="hub-contents">
       <div className="hub-contents__intro">
         {plan.goal && (
-          <>
-            <p className="hub-label">{t('hub.goal')}</p>
-            <p className="hub-contents__goal">
-              <Markdown inline content={plan.goal} />
-            </p>
-          </>
+          <p className="hub-contents__goal">
+            <Markdown inline content={plan.goal} />
+          </p>
         )}
         <p className="hub-contents__meta">
           {t('hub.topicsDone', { done, count: plan.nodes.length })}
@@ -149,13 +151,17 @@ function ContentsItem({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const rowRef = useRef<HTMLButtonElement>(null);
   const measured = isMeasured(mastery);
   const percent = affordances.showMastery ? shownPercent(state, mastery) : undefined;
   const showMastery = percent != null;
   const openMisconceptions = affordances.showMastery
     ? (mastery?.misconceptions?.filter((m) => !m.resolved) ?? [])
     : [];
-  const toClear = openMisconceptions.length;
+  // On the topic in hand they are the thing to do now, so they stand open; elsewhere they are
+  // counted until the topic is opened.
+  const showToClear = open || state === 'current';
+  const toClear = showToClear ? 0 : openMisconceptions.length;
   const explanation = open && showMastery ? explain(node.id) : undefined;
   // The learner's own correction is the latest word on this topic: say what
   // they told the tutor, rather than offer the same two buttons again.
@@ -176,11 +182,20 @@ function ContentsItem({
       number={number}
       className={`${measured ? '' : 'is-untouched'}${open ? ' is-open' : ''}`}
     >
-      <button type="button" className="hub-path__row" aria-expanded={open} onClick={onToggle}>
+      <button
+        ref={rowRef}
+        type="button"
+        className="hub-path__row"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
         <span className="hub-path__name">
           <Markdown inline content={node.name} />
         </span>
-        {showMastery && <span className="hub-path__pct">{formatPercent(percent / 100)}</span>}
+        <span className="hub-path__end">
+          {showMastery && <span className="hub-path__pct">{formatPercent(percent / 100)}</span>}
+          <ChevronDownIcon className="hub-path__chevron" aria-hidden="true" />
+        </span>
         <span className="hub-path__sub">
           {showMastery && <Meter value={mastery!.confidence} />}
           <span className="hub-path__status">
@@ -201,8 +216,42 @@ function ContentsItem({
         </span>
       </button>
 
+      {showToClear &&
+        openMisconceptions.map((m) => (
+          <div key={m.id} className="hub-clear">
+            <p className="hub-label">{t('hub.toClearLabel')}</p>
+            <p className="hub-clear__text">
+              <Markdown inline content={asTheirIdea(m.description)} />
+            </p>
+            {affordances.correctMastery && (
+              <button
+                type="button"
+                className="btn-outline btn-sm"
+                disabled={busy}
+                onClick={() =>
+                  // The note goes with its button: focus moves to its topic.
+                  void act(() => corrections.onResolveMisconception(node.id, m.id)).then(() =>
+                    refocusIfDropped(() => rowRef.current),
+                  )
+                }
+              >
+                {t('hub.gotIt')}
+              </button>
+            )}
+          </div>
+        ))}
+
       {open && (
         <div className="hub-topic">
+          {showMastery && <Why mastery={mastery!} explanation={explanation} />}
+
+          {showMastery && affordances.correctMastery && !saidFelt && (
+            <EstimateChoices
+              busy={busy}
+              onSay={(way) => void act(() => corrections.onContestMastery(node.id, way))}
+            />
+          )}
+
           {node.description && (
             <p className="hub-topic__desc">
               <Markdown inline content={node.description} />
@@ -220,52 +269,6 @@ function ContentsItem({
               </ul>
             </div>
           )}
-
-          {showMastery && <Why mastery={mastery!} explanation={explanation} />}
-
-          {showMastery && affordances.correctMastery && !saidFelt && (
-            <div className="hub-topic__correct">
-              <span>{t('hub.seemsWrong')}</span>
-              {/* The pair wraps as one: never "Too high" on a line and "Too low" alone below. */}
-              <span className="estimate-choices" role="group" aria-label={t('hub.correct')}>
-                <button
-                  type="button"
-                  className="btn-outline btn-sm"
-                  disabled={busy}
-                  onClick={() => void act(() => corrections.onContestMastery(node.id, 'down'))}
-                >
-                  {t('hub.tooHigh')}
-                </button>
-                <button
-                  type="button"
-                  className="btn-outline btn-sm"
-                  disabled={busy}
-                  onClick={() => void act(() => corrections.onContestMastery(node.id, 'up'))}
-                >
-                  {t('hub.tooLow')}
-                </button>
-              </span>
-            </div>
-          )}
-
-          {openMisconceptions.map((m) => (
-            <div key={m.id} className="hub-clear">
-              <p className="hub-label">{t('hub.toClearLabel')}</p>
-              <p className="hub-clear__text">
-                <Markdown inline content={asTheirIdea(m.description)} />
-              </p>
-              {affordances.correctMastery && (
-                <button
-                  type="button"
-                  className="btn-outline btn-sm"
-                  disabled={busy}
-                  onClick={() => void act(() => corrections.onResolveMisconception(node.id, m.id))}
-                >
-                  {t('hub.gotIt')}
-                </button>
-              )}
-            </div>
-          ))}
 
           {state === 'locked' && waiting.length > 0 && (
             <p className="hub-topic__note">

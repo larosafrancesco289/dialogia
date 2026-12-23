@@ -12,7 +12,9 @@ export async function allowTools(page: Page) {
   await openSettingsPage(page, 'Connections');
   const tools = page.getByRole('checkbox', { name: /^Tools/ });
   if (!(await tools.isVisible())) await page.getByRole('button', { name: /localhost/ }).click();
-  await tools.check();
+  // Setting up, not the thing tested: on a busy machine the page can still be settling under
+  // the first click. Asked again, `check` leaves a ticked box alone.
+  await expect(() => tools.check({ timeout: 2_000 })).toPass({ timeout: 10_000 });
   await page.getByRole('button', { name: 'Close settings' }).click();
 }
 
@@ -52,6 +54,13 @@ export function defineLesson() {
     const missed = await answer(page, 'What undoes doubling?', 'Doubling again', 'Not quite');
     await expect(missed.getByText('Right answer')).toBeVisible();
     await expect(main.getByText('Answered the quiz: 1 of 2 right')).toBeVisible();
+
+    // Under the reply, a line; behind it the reason, and the learner's say on the estimate.
+    const note = page.getByRole('complementary', { name: 'What the tutor noted' }).last();
+    await expect(note.getByText('Seems wrong?')).toHaveCount(0);
+    await note.getByRole('button', { name: /^Why \d+%$/ }).click();
+    await expect(note.getByText('Got 1 of 2 quiz questions right.')).toBeVisible();
+    await expect(note.getByRole('button', { name: 'Too low' })).toBeVisible();
 
     const third = await answer(page, 'What undoes halving?', 'Doubling', 'Correct');
     await third.getByRole('button', { name: 'Next' }).click();

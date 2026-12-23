@@ -15,7 +15,6 @@ const en = {
   'idea.youThought': 'You thought {belief}',
 
   // The Learning Hub
-  'hub.goal': 'Your goal',
   'hub.topicsDone': { one: '{done} of {count} topic done', other: '{done} of {count} topics done' },
   'hub.hours': { one: 'about {count} hour in all', other: 'about {count} hours in all' },
   'hub.hint':
@@ -86,7 +85,6 @@ const en = {
   'note.feltLow': 'You said the estimate felt too low',
   'common.close': 'Close',
   'common.cancel': 'Cancel',
-  'common.previous': 'Previous',
   'common.next': 'Next',
 
   // Learn: starting and leaving a learning session
@@ -158,16 +156,12 @@ const en = {
   'intake.thanks': 'Thank you. The plan will be shaped around this.',
   'intake.skippedHint': 'Skipped. The tutor went on without these answers.',
   'intake.chooseAny': 'Choose any that fit you.',
-  'intake.chooseOne': 'Choose one.',
-  'intake.sent': 'Answers sent',
-  'intake.skipped': 'Skipped',
   'intake.sending': 'Sending…',
   'intake.send': 'Send answers',
 
   // Margin notes beside a reply
   'margin.label': 'What the tutor noted',
   'margin.change': '{from} to {to}',
-  'margin.more': { one: '+{count} more', other: '+{count} more' },
   'margin.now': 'Now {percent}.',
 
   // Asking the tutor to change the plan
