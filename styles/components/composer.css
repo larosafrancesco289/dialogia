@@ -212,15 +212,9 @@
     padding-inline: var(--space-4);
   }
 
-  /* The tools and the Stop row trade places in one quiet fade, without
-     moving: Send and Stop sit in the same spot. */
+  /* The tools go and Stop takes Send's place in one quiet fade; nothing moves. */
   .composer-tools--swap {
     animation: fade-in var(--duration-fast) var(--ease-standard) both;
-  }
-  /* While a reply streams the live mark in it says so; Stop stands alone,
-     where Send was. */
-  .composer-tools--swap .composer-btn-stop {
-    margin-left: auto;
   }
 
   /* Send and Stop: one disc, drawn inside a button sized for the pointer or
@@ -355,6 +349,30 @@
     gap: 2px;
     margin-left: -4px;
   }
+  .composer-tools__right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    margin-left: auto;
+  }
+  /* The model, named in the interface's own voice beside the button that sends to it. */
+  .composer-model {
+    height: 34px;
+    padding: 0 var(--space-2);
+    gap: var(--space-1);
+  }
+  .composer-model .model-picker-trigger__name {
+    max-width: 16rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-fg-muted);
+  }
+  @media (hover: hover) {
+    .composer-model:hover .model-picker-trigger__name {
+      color: var(--color-fg);
+    }
+  }
   .composer-tools__status {
     font-family: var(--font-serif-assistant);
     font-style: italic;
@@ -379,7 +397,8 @@
     opacity: 0;
     font-size: 0.8125rem;
     font-weight: 500;
-    line-height: 1;
+    /* Room for a descender: the track clips what leaves the line. */
+    line-height: 1.4;
     transition:
       grid-template-columns var(--duration-fast) var(--ease-standard),
       opacity var(--duration-fast) var(--ease-standard);
@@ -392,6 +411,12 @@
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
+  }
+  /* A phone's row has no room for the word that says nothing has changed. */
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 499px) and (max-width: 1023px) {
+    .composer-btn-memory:not(.is-active) .composer-tool-label {
+      display: none;
+    }
   }
   /* The space before the word is inline content, not padding, so it closes
      with the track instead of holding it open. */

@@ -53,9 +53,10 @@ test('a single chat exports as a Markdown file from the sidebar', async ({ page 
   const row = page.getByRole('complementary').locator('.chat-item').first();
   await expect(row).toContainText('Mock title');
   await row.hover();
+  await row.getByRole('button', { name: 'Actions for Mock title' }).click();
 
   const downloading = page.waitForEvent('download');
-  await row.getByRole('button', { name: /Download .* as Markdown/ }).click();
+  await page.getByRole('menuitem', { name: 'Download as Markdown' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('mock-title.md');
   const out = testInfo.outputPath('chat.md');

@@ -10,9 +10,9 @@ test('Learn on a model that cannot use tools says so and offers a way out', asyn
   await expect(notice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Choose another model' })).toBeVisible();
 
-  // The header names the model a lesson would really use, and is a control.
-  const headerModel = page.getByRole('button', { name: /^Tutor model: mock-/ });
-  await expect(headerModel).toBeVisible();
+  // The composer names the model a lesson would really use, and is a control.
+  const tutorModel = page.getByRole('button', { name: /^Tutor model: mock-/ });
+  await expect(tutorModel).toBeVisible();
 
   await page.getByRole('button', { name: 'Turn on Tools in Settings' }).click();
   await expect(page.getByRole('tab', { name: 'Connections', selected: true })).toBeVisible();

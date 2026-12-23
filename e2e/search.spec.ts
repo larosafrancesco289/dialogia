@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, connectMock, send, REPLY_END } from './fixtures';
+import { test, expect, connectMock, send, REPLY_END, modKey, openQuickSearch } from './fixtures';
 
 /** The words the page marks as the ones searched for. */
 const marked = (page: Page, words: string) =>
@@ -18,8 +18,8 @@ test('quick search finds a message in another chat and jumps to it', async ({ pa
   await send(page, 'Second conversation about glaciers');
   await expect(main.getByText(REPLY_END)).toBeVisible();
 
-  // Open quick search via the header button and search for a word in the first chat.
-  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  // Open quick search and search for a word in the first chat.
+  await openQuickSearch(page);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('combobox').fill('marmalade');
@@ -43,12 +43,7 @@ test('desktop keyboard shortcuts open quick search, toggle the sidebar, and open
 
   // The app takes Cmd on a Mac and Ctrl elsewhere, by what the browser says it runs on. That
   // is not always this machine: Playwright's desktop Chrome says Windows wherever it is.
-  const platform = await page.evaluate(
-    () =>
-      (navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ??
-      navigator.platform,
-  );
-  const mod = /mac/i.test(platform) ? 'Meta' : 'Control';
+  const mod = await modKey(page);
   await page.keyboard.press(`${mod}+k`);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await expect(dialog).toBeVisible();
@@ -93,7 +88,7 @@ test('a match far up a long reply is brought on screen and marked', async ({ pag
   const main = page.getByRole('main');
   await expect(main.getByText('That is the end.')).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  await openQuickSearch(page);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await dialog.getByRole('combobox').fill('italic');
   await dialog
@@ -142,7 +137,7 @@ test('a phone’s keyboard going away as a result is picked does not lose the ma
       if ((event.target as Element).closest('[role="option"]')) grow(40);
     });
   });
-  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  await openQuickSearch(page);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await dialog.getByRole('combobox').fill('italic');
   await dialog
@@ -161,7 +156,7 @@ test('a match in the folded part of a long question is unfolded', async ({ page 
   const main = page.getByRole('main');
   await expect(main.getByText(REPLY_END)).toBeVisible();
 
-  await page.getByRole('button', { name: 'Search chats and messages' }).click();
+  await openQuickSearch(page);
   const dialog = page.getByRole('dialog', { name: 'Search chats and messages' });
   await dialog.getByRole('combobox').fill('pomegranate');
   await dialog

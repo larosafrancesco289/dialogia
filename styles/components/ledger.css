@@ -1,7 +1,7 @@
 @layer components {
   /* ===== Response ledger — the model's working as quiet marginalia =====
      Collapsed: a single ruled colophon line. Expanded: entries hung on a
-     vertical rail that fades from rubric to nothing, like collation marks
+     vertical rail that fades from ink to nothing, like collation marks
      in a manuscript margin. No box; the prose below stays the loudest
      thing on the page. */
   /* Where the head's mark rests, for the reply's waiting mark to wait on the
@@ -52,14 +52,14 @@
      stuck on. */
   @media (hover: hover) {
     .response-ledger__toggle:hover .response-ledger__title {
-      color: color-mix(in oklab, var(--color-rubric) 70%, var(--color-fg));
+      color: var(--color-fg);
     }
     .response-ledger__toggle:hover .response-ledger__rule {
       border-color: color-mix(in oklab, var(--color-fg) 20%, transparent);
     }
   }
 
-  /* The Ionic mark heads the line. At rest it is one rubric stroke, like the
+  /* The Ionic mark heads the line. At rest it is one quiet stroke, like the
      book's other marks; while the model works, its gold voice answers, as it
      does wherever the app waits on the model. */
   .response-ledger__mark {
@@ -68,7 +68,7 @@
     height: auto;
     aspect-ratio: 55 / 27.2;
     flex: none;
-    color: var(--color-rubric);
+    color: var(--color-fg-muted);
     transition: color var(--duration-med) var(--ease-standard);
   }
   .response-ledger__mark .logo-mark__voice {
@@ -116,11 +116,6 @@
   }
   .response-ledger__title {
     flex: none;
-    color: var(--color-rubric);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     transition: color var(--duration-fast) var(--ease-standard);
   }
 
@@ -174,7 +169,7 @@
     height: 24px;
   }
 
-  /* The rail: rubric at the head, fading out past the last entry. */
+  /* The rail: ink at the head, fading out past the last entry. */
   .response-ledger__timeline {
     position: relative;
     display: flex;
@@ -192,7 +187,7 @@
     width: 1px;
     background: linear-gradient(
       to bottom,
-      color-mix(in oklab, var(--color-rubric) 45%, var(--rule-light)),
+      color-mix(in oklab, var(--color-fg) 20%, transparent),
       var(--rule-light) 55%,
       transparent
     );
@@ -239,7 +234,7 @@
     color: var(--color-fg-muted);
   }
   .response-ledger__entry--tool .response-ledger__entry-glyph {
-    color: color-mix(in oklab, var(--color-rubric) 75%, var(--color-fg-muted));
+    color: var(--color-fg-muted);
   }
   /* A tool is one line: its glyph, name and time share a centre, so the
      glyph sits on the name rather than above it. */
@@ -296,11 +291,6 @@
   }
   .response-ledger__tool-name {
     flex: none;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-fg-muted);
   }
   .response-ledger__tool-object {
     min-width: 0;

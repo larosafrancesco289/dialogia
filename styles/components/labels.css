@@ -1,0 +1,24 @@
+@layer components {
+  /* The interface's one small label: it names a group of rows, a menu's choices, a section, a
+     card. Quiet ink in sentence case, so what it names is read first. A place that needs its
+     own spacing sets only that, in its own file. */
+  .sidebar-group__label,
+  .menu-heading,
+  .model-picker__heading,
+  .settings-section-header,
+  .memory-report__title,
+  .memory-subject__name,
+  .hub-label,
+  .exercise-sheet__head,
+  .exercise__kicker,
+  .exercise__tag,
+  .response-ledger__title,
+  .response-ledger__tool-name,
+  .devtools__label,
+  .devtools__title,
+  .tutor-header-line__label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--color-fg-muted);
+  }
+}

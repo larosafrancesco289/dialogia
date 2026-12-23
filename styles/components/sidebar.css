@@ -3,7 +3,8 @@
   .chat-item {
     cursor: pointer;
     position: relative;
-    margin: 1px 0;
+    --row-indent: calc(var(--row-depth, 0) * 24px);
+    margin: 1px 0 1px var(--row-indent);
     border-radius: var(--radius-editorial);
     color: color-mix(in oklab, var(--color-fg) 80%, var(--color-canvas));
     transition:
@@ -80,12 +81,30 @@
     color: var(--color-fg);
     background: color-mix(in oklab, var(--color-fg) 7%, transparent);
     font-weight: 500;
-    /* A rubric tick in the margin marks the chat you are reading. */
-    box-shadow: inset 2px 0 0 var(--color-rubric);
   }
 
-  /* Row actions overlay the end of the title on hover instead of reserving
-     space, so titles use the full width of the sidebar. */
+  /* The chat you are reading has a ribbon laid in it, as a book has: it comes out of the
+     sidebar's edge, its end notched, at the same place however deep the row is filed. The
+     interface's one standing red. It slips out as the chat is opened. */
+  .chat-item.selected::before {
+    content: '';
+    position: absolute;
+    top: calc(50% - 4px);
+    left: calc(-1 * (var(--sidebar-gutter) + var(--row-indent)));
+    width: calc(var(--sidebar-gutter) - 3px);
+    height: 8px;
+    background: var(--color-rubric);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 0 100%);
+    animation: ribbon-out var(--duration-med) var(--ease-out-quint) backwards;
+  }
+  @keyframes ribbon-out {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+
+  /* A row's one button overlays the end of the title on hover instead of
+     reserving space, so titles use the full width of the sidebar. */
   .chat-item__actions {
     position: absolute;
     top: 0;
@@ -111,7 +130,8 @@
       pointer-events: auto;
     }
   }
-  .chat-item:focus-within .chat-item__actions {
+  .chat-item:focus-within .chat-item__actions,
+  .chat-item__actions.is-open {
     opacity: 1;
     pointer-events: auto;
   }
@@ -125,7 +145,7 @@
     }
   }
   .chat-item.is-drag-over {
-    outline: 1px solid var(--color-rubric);
+    outline: 1px solid color-mix(in oklab, var(--color-fg) 45%, transparent);
     outline-offset: 1px;
   }
 
@@ -148,6 +168,71 @@
 
   .sidebar-section {
     padding: 0 10px;
+  }
+  /* From the sidebar's edge to its rows: its own padding (8px, a phone's drawer 4px) and the
+     section's. The list, and a folder's own list, which clips as it eases open, both reach the
+     edge, so the ribbon is not cut off. */
+  .sidebar-list {
+    --sidebar-gutter: 18px;
+    margin-left: calc(10px - var(--sidebar-gutter));
+    padding-left: var(--sidebar-gutter);
+  }
+  .sidebar-list .panel-reveal > * {
+    margin-left: calc(-1 * var(--sidebar-gutter));
+    padding-left: var(--sidebar-gutter);
+  }
+  @media (max-width: 767px), (pointer: coarse) and (max-height: 499px) and (max-width: 1023px) {
+    .sidebar-list {
+      --sidebar-gutter: 14px;
+    }
+  }
+  /* What people come to the sidebar for most, so it has a name and the width. */
+  .sidebar-new {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .sidebar-new__chat {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+  .sidebar-new__chat svg {
+    color: var(--color-fg-muted);
+  }
+  .sidebar-new__folder {
+    width: var(--control-md);
+    height: var(--control-md);
+  }
+  .sidebar-foot {
+    flex: none;
+    display: flex;
+    gap: var(--space-1);
+    margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+    padding: var(--space-2) 18px;
+    border-top: 1px solid var(--chrome-rule);
+  }
+  .sidebar-foot__item {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--control-md);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-editorial);
+    font-size: 0.875rem;
+    color: color-mix(in oklab, var(--color-fg) 80%, var(--color-canvas));
+  }
+  .sidebar-foot__item svg {
+    flex: none;
+    color: var(--color-fg-muted);
+  }
+  @media (hover: hover) {
+    .sidebar-foot__item:hover {
+      color: var(--color-fg);
+      background: color-mix(in oklab, var(--color-fg) 4%, transparent);
+    }
   }
   .sidebar-section + .sidebar-section {
     margin-top: 8px;
@@ -185,19 +270,13 @@
     }
   }
 
-  /* Chats grouped by when they were last touched, like a table of contents:
-     a rubric label over each group. */
+  /* Chats grouped by when they were last touched, like a table of contents. */
   .sidebar-group + .sidebar-group {
     margin-top: var(--space-4);
   }
   .sidebar-group__label {
     margin: 0;
     padding: var(--space-1) var(--space-4) var(--space-1);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
   /* On a phone the list is touched, not hovered: rows are a thumb tall and a
      size larger, and their actions live in the long-press sheet instead of
@@ -205,7 +284,7 @@
   @media (max-width: 767px), (pointer: coarse) and (max-height: 499px) and (max-width: 1023px) {
     .chat-item {
       min-height: 44px;
-      margin: 0;
+      margin-block: 0;
       -webkit-tap-highlight-color: transparent;
       -webkit-touch-callout: none;
       user-select: none;
@@ -233,11 +312,19 @@
       padding-top: var(--space-2);
     }
   }
-  /* A drop target: a rubric hairline, the mark of a place in the book. */
+  /* A drop target: a hairline of ink. */
   .folder-row.is-drag-over {
-    outline: 1px solid var(--color-rubric);
+    outline: 1px solid color-mix(in oklab, var(--color-fg) 45%, transparent);
     outline-offset: 1px;
   }
+}
+
+/* New chat starts where the search field's words and the titles under it start, on the page's
+   own paper. Unlayered because .btn-outline in foundations.css is unlayered too. */
+.sidebar-new__chat {
+  justify-content: flex-start;
+  padding: 0 var(--space-3);
+  background: color-mix(in oklab, var(--color-surface) 70%, transparent);
 }
 
 /* Sidebar search: a light tint instead of a boxed field. Unlayered because

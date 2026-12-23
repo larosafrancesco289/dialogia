@@ -56,14 +56,9 @@
     animation: none;
   }
 
-  /* Menu heading: the rubric label that names a menu's choices. */
+  /* Menu heading: the quiet label that names a menu's choices. */
   .menu-heading {
     padding: var(--space-2) 10px var(--space-1);
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--color-rubric);
   }
 
   /* A hairline between groups of menu items. */
@@ -84,6 +79,25 @@
     .menu-item:hover {
       background: color-mix(in oklab, var(--color-fg) 5%, transparent);
     }
+  }
+  /* A thing to do, with its picture; the one that destroys is crimson. */
+  .menu-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    font-size: 0.875rem;
+    text-align: left;
+  }
+  .menu-action svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--color-fg-muted);
+  }
+  .menu-action.is-danger,
+  .menu-action.is-danger svg {
+    color: var(--color-danger);
   }
   .menu-item[aria-checked='true'] {
     background: color-mix(in oklab, var(--color-fg) 7%, transparent);

@@ -1,15 +1,9 @@
-import { memo, useId, useRef, useState, type DragEvent, type ReactElement } from 'react';
-import {
-  AcademicCapIcon,
-  ArrowDownTrayIcon,
-  FolderArrowDownIcon,
-  PencilSquareIcon,
-  TrashIcon,
-} from '@heroicons/react/24/outline';
+import { memo, useId, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { AcademicCapIcon } from '@heroicons/react/24/outline';
 import { useChatRows } from '@/components/sidebar/chatRows';
 import { InlineTitleEdit } from '@/components/sidebar/InlineTitleEdit';
+import { MoreButton } from '@/components/sidebar/MoreButton';
 import { requestFolderRename } from '@/components/sidebar/pendingRename';
-import { IconButton } from '@/components/ui/IconButton';
 import { draggedChatId, dropOnChat, endDrag, startDrag } from '@/lib/dragDrop';
 import { useLongPressSheet } from '@/lib/hooks/useLongPressSheet';
 import { useT } from '@/lib/i18n';
@@ -18,8 +12,8 @@ import type { Chat } from '@/lib/types';
 import { displayChatTitle, splitBranchTitle } from '@/lib/ui/chatTitle';
 import { cn } from '@/lib/ui/cn';
 
-/** Rows inside a folder start where the folder's name starts. */
-export const ROW_INDENT = 24;
+/** Rows inside a folder start where the folder's name starts (sidebar.css). */
+export const rowDepth = (depth: number) => ({ '--row-depth': depth }) as CSSProperties;
 
 type ChatRowProps = {
   chat: Chat;
@@ -27,66 +21,6 @@ type ChatRowProps = {
   collapsed?: boolean;
   isSelected: boolean;
 };
-
-function RowAction({
-  title,
-  label,
-  icon,
-  onClick,
-}: {
-  title: string;
-  label: string;
-  icon: ReactElement;
-  onClick: (button: HTMLElement) => void;
-}) {
-  return (
-    <IconButton
-      size="sm"
-      title={title}
-      ariaLabel={label}
-      onClick={(event) => {
-        event?.stopPropagation();
-        if (event) onClick(event.currentTarget as HTMLElement);
-      }}
-    >
-      {icon}
-    </IconButton>
-  );
-}
-
-/** What a hovering pointer, or the keyboard, finds at the end of a row. */
-function RowActions({ chat, title }: { chat: Chat; title: string }) {
-  const t = useT();
-  const rows = useChatRows();
-  return (
-    <div className="chat-item__actions">
-      <RowAction
-        title={t('chatRow.rename')}
-        label={t('chatRow.renameNamed', { title })}
-        icon={<PencilSquareIcon />}
-        onClick={() => rows.setEditingId(chat.id)}
-      />
-      <RowAction
-        title={t('chatRow.move')}
-        label={t('chatRow.moveNamed', { title })}
-        icon={<FolderArrowDownIcon />}
-        onClick={(button) => rows.askWhereTo(chat, button.getBoundingClientRect())}
-      />
-      <RowAction
-        title={t('chatRow.export')}
-        label={t('chatRow.exportNamed', { title })}
-        icon={<ArrowDownTrayIcon />}
-        onClick={() => rows.exportMarkdown(chat)}
-      />
-      <RowAction
-        title={t('common.delete')}
-        label={t('chatRow.deleteNamed', { title })}
-        icon={<TrashIcon />}
-        onClick={() => rows.askToDelete(chat)}
-      />
-    </div>
-  );
-}
 
 function RowTitle({ id, title, isTutor }: { id: string; title: string; isTutor: boolean }) {
   const t = useT();
@@ -150,7 +84,7 @@ export const ChatRow = memo(function ChatRow({
   isSelected,
 }: ChatRowProps) {
   const t = useT();
-  const { isMobile, editingId, setEditingId, askForActions } = useChatRows();
+  const { isMobile, editingId, menuFor, setEditingId, askForActions } = useChatRows();
   const { isDragOver, ...dropTarget } = useDropTarget(chat);
   const titleId = useId();
   const isEditing = editingId === chat.id;
@@ -175,7 +109,7 @@ export const ChatRow = memo(function ChatRow({
       data-chat-id={chat.id}
       // The row truncates a long title; hovering reads it whole.
       title={isEditing ? undefined : title}
-      style={depth ? { marginLeft: `${depth * ROW_INDENT}px` } : undefined}
+      style={rowDepth(depth)}
       // Reachable by keyboard: Enter or Space opens the chat, F2 renames it.
       // A link to the chat, named by its title alone: the row's own buttons
       // are read on their own, not as part of its name.
@@ -218,7 +152,11 @@ export const ChatRow = memo(function ChatRow({
               title={chat.title}
               isTutor={!!chat.settings?.features?.tutor?.enabled}
             />
-            <RowActions chat={chat} title={title} />
+            <MoreButton
+              label={t('chatRow.actionsFor', { title })}
+              open={menuFor === chat.id}
+              onPress={(button) => askForActions(chat, button)}
+            />
           </>
         )
       )}

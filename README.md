@@ -102,8 +102,8 @@ the app and live in the browser that pasted them.
 
 ## Using it
 
-- Pick a model in the header. The picker searches every model, and a model you pick from a search
-  joins your favorites, so it is there next time.
+- Pick a model beside the send button (under the title on a phone). The picker searches every model,
+  and a model you pick from a search joins your favorites, so it is there next time.
 - Enter sends, Shift+Enter adds a newline.
 - `Up` in an empty composer opens your last question to edit.
 - Desktop shortcuts: `Cmd/Ctrl+K` searches across chats and messages, `Cmd/Ctrl+Shift+O` starts a
