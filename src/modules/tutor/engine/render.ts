@@ -298,7 +298,7 @@ function awaitingLine(state: TutorState): string | undefined {
     case 'intake':
       return "Waiting on: the learner to answer your intake questions. If they would rather skip them, or answered in chat, don't wait: propose_plan from what you know, which closes the card.";
     case 'diagnostic':
-      return "Waiting on: the learner to finish your diagnostic. No other card until they do. If they would rather skip it, don't wait: ask one quick thing in chat, then propose_plan from their answer, which closes the card.";
+      return "Waiting on: the learner to finish your diagnostic. No other card until they do. If they would rather skip it, don't wait: ask one of its questions in chat, the one a common wrong belief is likeliest to get wrong rather than a routine calculation, then propose_plan from their answer, which closes the card.";
     case 'quiz': {
       const quiz = state.quizzes[open.id];
       const done = quiz ? Object.keys(quiz.answers).length : 0;
@@ -464,7 +464,7 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
   const skipped = plan && state.phase !== 'complete' ? skippedQuestions(state) : [];
   if (skipped.length) {
     lines.push(
-      'Questions from the diagnostic they skipped, so you still do not know what they believe here. When the work reaches the topic one belongs to, ask it in chat, once, before you explain; leave out any you have already asked:',
+      'Questions from the diagnostic they skipped, so you still do not know what they believe here. When the work reaches the topic one belongs to, ask it in chat, once, before you explain. Start with the one a common wrong belief is likeliest to get wrong, not a routine calculation, and leave out any you have already asked:',
       ...skipped,
     );
   }
@@ -484,6 +484,9 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
     );
   }
   if (!plan && !state.proposal && heardBack) {
+    lines.push(
+      'What the plan covers: when their goal is a unit, an exam or a kind of document they have to read, give each of its usual parts a place in the plan, or say in the rationale which ones you left for later.',
+    );
     const cap = percent(startingEstimateCap(state));
     lines.push(
       `Starting estimates: in propose_plan, give a startingEstimate (up to ${cap}%) with a one-line reason only to a topic these answers show the learner already knows, not to the topics built on it; the rest start at ${percent(MASTERY_PRIOR)}%.`,
