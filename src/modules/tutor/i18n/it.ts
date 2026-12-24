@@ -75,6 +75,7 @@ const messages: Translation<typeof en> = {
   'answer.right': 'Giusto',
   'answer.helped': 'Giusto, con un aiuto',
   'answer.partly': 'Giusto in parte',
+  'answer.unsure': 'Non lo sapevi',
 
   // Coming back to topics studied a while ago
   'review.title': 'È ora di ripassare',
@@ -125,6 +126,7 @@ const messages: Translation<typeof en> = {
 
   // A plan proposal
   'plan.approved': 'Approvato',
+  'plan.begun': 'Iniziato mentre andavi avanti',
   'plan.changesRequested': 'Modifiche richieste',
   'plan.revisedBelow': 'Rivisto qui sotto',
   'plan.hours': { one: 'Circa {count} ora', other: 'Circa {count} ore' },

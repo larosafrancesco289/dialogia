@@ -248,6 +248,7 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
             eventId: event.id,
             at: event.at,
             turn: event.quizId,
+            ...(quiz.review ? {} : { nodeId: quiz.nodeId }),
             line: { nodeId: quiz.nodeId, objective: item.objective },
             result: event.correct ? 'right' : 'wrong',
             helped: false,
@@ -273,11 +274,12 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
     }
 
     case 'answer_marked': {
-      const { line, result, helped, quote, tested, shown } = event;
+      const { nodeId, line, result, helped, quote, tested, shown } = event;
       const mark: AnswerMark = {
         eventId: event.id,
         at: event.at,
         turn: event.messageId ?? event.id,
+        ...(nodeId ? { nodeId } : {}),
         ...(line ? { line } : {}),
         result,
         helped,

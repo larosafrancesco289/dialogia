@@ -52,9 +52,12 @@ export type AnswerMark = {
   at: number;
   /** What it was answered in: the reply that followed it, or the card. */
   turn: string;
+  /** The topic in progress when they answered. */
+  nodeId?: string;
   /** The skill it tested, when it is on the list. */
   line?: LineRef;
-  result: 'right' | 'partly' | 'wrong';
+  /** `unsure`: they said they didn't know, or asked to be shown. */
+  result: 'right' | 'partly' | 'wrong' | 'unsure';
   /** The tutor's message had given the move away. */
   helped: boolean;
   /** Their answer, in their words. */
@@ -129,7 +132,10 @@ type Payloads = {
   };
   quiz_answered: { quizId: string; itemId: string; choice: number; correct: boolean };
   /** A typed answer, marked by a request of its own after the tutor's reply to it. */
-  answer_marked: Pick<AnswerMark, 'line' | 'result' | 'helped' | 'quote' | 'tested' | 'shown'>;
+  answer_marked: Pick<
+    AnswerMark,
+    'nodeId' | 'line' | 'result' | 'helped' | 'quote' | 'tested' | 'shown'
+  >;
   /** "I know this" and "Not sure about this one", on one line of the checklist. */
   line_said: { nodeId: string; say: LineWord } & (
     | { objective: string; mixupId?: undefined }

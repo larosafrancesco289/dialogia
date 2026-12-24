@@ -6,7 +6,7 @@ import {
   decide,
   type CommandContext,
   type DecideResult,
-  type AppCommand,
+  type MarkAnswer,
   type LearnerCommand,
   type TutorCommand,
   type TutorError,
@@ -38,7 +38,7 @@ export type Harness = {
    * topic in progress, in a turn of its own unless `messageId` is given.
    */
   answer(
-    mark?: Partial<Omit<AppCommand, 'by' | 'type'>> & { on?: number },
+    mark?: Partial<Omit<MarkAnswer, 'by' | 'type'>> & { on?: number },
     messageId?: string,
   ): TutorEvent[];
   /** Two right answers on every line of the topic in progress. */
@@ -86,7 +86,7 @@ export function harness(flags: Partial<TutorFlags> = {}): Harness {
     answer({ on = 0, ...mark } = {}, messageId = `answer-${(answers += 1)}`) {
       const nodeId = mark.nodeId ?? state.currentNodeId ?? '';
       const objective = state.plan?.nodes.find((n) => n.id === nodeId)?.objectives[on] ?? '';
-      const command: AppCommand = {
+      const command: MarkAnswer = {
         by: 'app',
         type: 'mark_answer',
         nodeId,

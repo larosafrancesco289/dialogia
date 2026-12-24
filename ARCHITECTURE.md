@@ -549,9 +549,11 @@ waiting on the card.
 objectives, and up to three mix-ups people new to it often have. `engine/checklist.ts` reads the
 list from the log and holds the rules. Two right answers of the learner's own, in separate turns,
 tick a line. After four turns in a row on it, or six in all, a line is left and other work comes
-first; the questions of one quiz are one turn.
-The skill they came for (`goalSkill`) is asked by the sixth answer, whatever topic is open. Two
-misses in a row call for a worked example. A mix-up they have shown is asked before anything else
+first; the questions of one quiz are one turn, and "I don't know" is a turn too. A topic has its turns
+as well (`topicTurns`, eight for two skills): then it closes with whatever is still open, so that one
+hard topic can't take the lesson. The skill they came for (`goalSkill`, the objective closest to the
+tutor's words for it) is due by the sixth answer, whatever topic is open, and stays due until an
+answer to it is marked, because the app can't know that the tutor asked. Two misses in a row call for a worked example. A mix-up they have shown is asked before anything else
 and takes two right answers; a likely one nobody has shown takes one, and is shown to the learner
 only as a count, since its words would give the answer away. The state block names the line to ask,
 and what comes next if the answer is right or wrong, so the tutor's reply never waits for a mark. A
@@ -565,6 +567,10 @@ marks anew. Nothing waits on it but the next reply, for up to three seconds; a m
 marks nothing. Quiz answers are marked by the engine, on the objective each question names. A reply
 that closes a topic comes before the mark on the answer it is to, so `complete_topic` there takes
 that answer as right (`CommandContext.answering`).
+
+Nothing is marked or paced without a plan. So when the learner types past an open first plan twice,
+neither approving nor declining it, the app begins it (`ignoredProposal`, `start_plan`), and the card
+says so. A change to a plan already in force always waits for them.
 
 The learner has the last word: `say_line` ticks a line ("I know this", until an answer says
 otherwise) or opens a ticked one again. What they say they know is never counted as shown.

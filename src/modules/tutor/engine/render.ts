@@ -175,7 +175,9 @@ const LINE_STATUS: Record<LineStatus, string> = {
 function lineStanding(line: ChecklistLine): string {
   const last = line.tries.at(-1);
   return [
-    LINE_STATUS[line.status],
+    line.status === 'not_yet' && last?.result === 'unsure'
+      ? 'they did not know'
+      : LINE_STATUS[line.status],
     ...(line.left ? ['tried enough for now, leave it'] : []),
     ...(last && line.status !== 'shown' ? [`latest answer: ${quote(last.quote, 100)}`] : []),
   ].join('; ');
@@ -244,11 +246,22 @@ function checklistLines(state: TutorState, current: LearningPlanNode): string[] 
     return lines;
   }
   const waiting = now.line;
+  if (now.goal || (goalIn(state) === 0 && waiting.key === goalLine(state)?.key)) {
+    // Named as due, not as asked: only the tutor knows whether its last message asked it.
+    lines.push(
+      `Next. What they came for is due now: ${lineName(state, current, waiting)}.`,
+      `- If your last message has not asked them to try it yet: answer what they just wrote in a sentence or two, whatever it was, with no other question on it, then ${moveWords(state, current, now)}.`,
+      `- If it has and they got it right: say what was right in a sentence, then ${moveWords(state, current, right, waiting)}.`,
+      `- If it has and they got it wrong or did not know: help with that in the same reply, then ${moveWords(state, current, wrong, waiting)}.`,
+    );
+    return lines;
+  }
+  const staying = wrong.kind === 'ask' && wrong.line.key === waiting.key;
   lines.push(
     `Next. The question now is on ${lineName(state, current, waiting)}.`,
     `- If their message answers it right, on their own: say what was right in a sentence, then ${moveWords(state, current, right, waiting)}.`,
-    `- If it answers it wrong or only partly: help them with that, then ${moveWords(state, current, wrong, waiting)}.`,
-    `- If it answers nothing (a question, "I don't know", a request, or you have not asked yet): deal with what they wrote, then ${moveWords(state, current, now)}.`,
+    `- If it answers it wrong or only partly, or they don't know: help them with that${staying ? '' : ' in this reply, without another question on it'}, then ${moveWords(state, current, wrong, waiting)}.`,
+    `- If it answers nothing (a question, a request, or you have not asked yet): deal with what they wrote, then ${moveWords(state, current, now)}.`,
   );
   return lines;
 }
@@ -533,7 +546,8 @@ export function learnerChangesSince(
   for (const event of sorted) {
     if (event.seq <= seq) continue;
     rolling = apply(rolling, event);
-    if (event.by !== 'learner') continue;
+    const begun = event.type === 'plan_approved' && event.by !== 'learner';
+    if (event.by !== 'learner' && !begun) continue;
 
     switch (event.type) {
       case 'intake_answered': {
@@ -557,7 +571,11 @@ export function learnerChangesSince(
         }
         break;
       case 'plan_approved':
-        lines.push('Approved your plan proposal.');
+        lines.push(
+          begun
+            ? 'Went on with the lesson without approving or declining your plan, so the app has begun it. They can still change it. Teach; do not ask them to approve it.'
+            : 'Approved your plan proposal.',
+        );
         break;
       case 'plan_declined':
         lines.push(

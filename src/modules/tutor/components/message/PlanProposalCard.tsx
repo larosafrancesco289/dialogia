@@ -79,7 +79,7 @@ export function PlanProposalCard({
   // Settled for good once answered: a revision that arrives later is "below".
   const resolvedLabel =
     proposal.status === 'approved'
-      ? t('plan.approved')
+      ? t(proposal.begun ? 'plan.begun' : 'plan.approved')
       : proposal.status === 'declined'
         ? t('plan.changesRequested')
         : proposal.status === 'replaced'

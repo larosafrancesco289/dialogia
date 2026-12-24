@@ -292,6 +292,22 @@ const PLAN = {
   ],
 };
 
+test('a learner who types past the plan twice gets the lesson, marked', async () => {
+  const s = session();
+  await s.turn('Teach me limits.', (_, cb) =>
+    reply(cb, 'What is the limit of x at 2?', [call('propose_plan', PLAN, 'call-plan')]),
+  );
+  await s.turn('2', (_, cb) => reply(cb, 'Yes. And of x + 1 at 2?'));
+  assert.equal(s.tutor().state.phase, 'proposal');
+  const past = await s.turn('3', (_, cb) => reply(cb, 'Yes. And of 5x at 1?'), {
+    result: 'right',
+    line: 's1',
+  });
+  assert.match(latestOf(past.requests[0]), /so the app has begun it/);
+  assert.equal(s.tutor().state.currentNodeId, 'limits');
+  assert.equal(s.tutor().state.marks.length, 1);
+});
+
 test('a tutoring session runs intake, plan, teaching and a chapter break through one pathway', async () => {
   const s = session();
 

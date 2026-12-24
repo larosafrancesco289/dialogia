@@ -29,6 +29,8 @@ export type ProposalView = {
   rationale?: string;
   /** It revises an approved plan. */
   revision: boolean;
+  /** Begun by the app, because the learner went on with the lesson beside it. */
+  begun?: boolean;
   status: 'pending' | 'approved' | 'declined' | 'replaced';
 };
 
@@ -81,7 +83,7 @@ function proposalFor(events: readonly TutorEvent[], messageId: string): Proposal
         status: event.status,
       };
     } else if (view && event.type === 'plan_approved' && event.proposalId === view.proposalId) {
-      view = { ...view, status: 'approved' };
+      view = { ...view, status: 'approved', ...(event.by === 'learner' ? {} : { begun: true }) };
     } else if (view && event.type === 'plan_declined' && event.proposalId === view.proposalId) {
       view = { ...view, status: 'declined' };
     }

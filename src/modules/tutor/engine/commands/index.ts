@@ -4,7 +4,7 @@
 import { apply } from '@/modules/tutor/engine/fold';
 import type { TutorState } from '@/modules/tutor/engine/state';
 import { decideLearner } from '@/modules/tutor/engine/commands/learner';
-import { markAnswer } from '@/modules/tutor/engine/commands/app';
+import { decideApp } from '@/modules/tutor/engine/commands/app';
 import { Emitter } from '@/modules/tutor/engine/commands/shared';
 import { decideTutor } from '@/modules/tutor/engine/commands/tutor';
 import type {
@@ -27,7 +27,7 @@ export function decide(
     command.by === 'tutor'
       ? decideTutor(state, command, ctx, out)
       : command.by === 'app'
-        ? markAnswer(state, command, ctx, out)
+        ? decideApp(state, command, ctx, out)
         : decideLearner(state, command, ctx, out);
   return error ? { ok: false, error } : { ok: true, events: out.events };
 }
@@ -37,7 +37,7 @@ export function otherChatsRead(state: TutorState, command: TutorCommand): string
   const ids =
     command.type === 'propose_plan'
       ? command.nodes.flatMap((node) => (node.carriedFrom ? [node.carriedFrom.chatId] : []))
-      : command.type === 'approve_plan'
+      : command.type === 'approve_plan' || command.type === 'start_plan'
         ? Object.values(state.proposal?.carriedOver ?? {}).map((source) => source.chatId)
         : [];
   return [...new Set(ids)];

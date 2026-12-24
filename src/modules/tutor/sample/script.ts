@@ -4,7 +4,7 @@
 
 import {
   topicChecklist,
-  type AppCommand,
+  type MarkAnswer,
   type ChecklistLine,
   type LineWord,
   type TopicChecklist,
@@ -30,7 +30,7 @@ type Beat = {
    * What follows once the tutor has spoken, through the engine as in any lesson: the app's mark
    * on what the visitor `said`, and the tutor's own tool calls.
    */
-  does?: (state: TutorState, said: string) => (TutorToolCommand | AppCommand)[];
+  does?: (state: TutorState, said: string) => (TutorToolCommand | MarkAnswer)[];
   /** The answers offered in the composer's place. */
   replies?: SampleReply[];
   /** Or the card the lesson waits on, and the beat after it is answered. */
@@ -88,7 +88,7 @@ type Skill = 'distance' | 'height';
 /** The app's mark on the reply just given, as the marker would make it. */
 const mark = (
   skill: Skill,
-  result: AppCommand['result'],
+  result: MarkAnswer['result'],
   more: { newMixup?: SampleWord } = {},
 ): NonNullable<Beat['does']> => {
   return (state, said) => {

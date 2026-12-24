@@ -164,6 +164,16 @@ function mixupsOf(
   return kept.length ? { mixups: kept } : {};
 }
 
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/** How much two wordings share, from 0 to 1. */
+function likeness(a: string, b: string): number {
+  const [one, two] = [wordsOf(a), wordsOf(b)];
+  const shared = [...one].filter((word) => two.has(word)).length;
+  return shared ? (2 * shared) / (one.size + two.size) : 0;
+}
+
+/** Tutors often name the goal in words of their own, so the closest objective is taken for it. */
 function goalSkillOf(
   wanted: string | undefined,
   nodes: LearningPlanNode[],
@@ -171,11 +181,17 @@ function goalSkillOf(
 ): Pick<LearningPlan, 'goalSkill'> {
   const find = (words: string | undefined) => {
     if (!words?.trim()) return undefined;
+    let best: { nodeId: string; objective: string } | undefined;
+    let closest = 0;
     for (const node of nodes) {
-      const objective = node.objectives.find((one) => sameWords(one, words));
-      if (objective) return { nodeId: node.id, objective };
+      for (const objective of node.objectives) {
+        const like = likeness(objective, words);
+        if (like <= closest) continue;
+        closest = like;
+        best = { nodeId: node.id, objective };
+      }
     }
-    return undefined;
+    return best;
   };
   const goalSkill = find(wanted) ?? find(current?.goalSkill?.objective);
   return goalSkill ? { goalSkill } : {};

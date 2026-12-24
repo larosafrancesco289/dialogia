@@ -35,8 +35,8 @@ test('while teaching: the checklist, what comes next, and the later topics', () 
       '- You thought 0/0 is 0 [they showed it; latest answer wrong; latest answer: "It is 0/0"]',
       'Next. The question now is on the mix-up "You thought 0/0 is 0".',
       '- If their message answers it right, on their own: say what was right in a sentence, then ask a question where this belief gives a different answer from the right idea, with no hint: "You thought 0/0 is 0".',
-      '- If it answers it wrong or only partly: help them with that, then work one parallel example all the way through, every step shown, then ask them a near-copy on the mix-up "You thought 0/0 is 0".',
-      '- If it answers nothing (a question, "I don\'t know", a request, or you have not asked yet): deal with what they wrote, then ask a question where this belief gives a different answer from the right idea, with no hint: "You thought 0/0 is 0".',
+      `- If it answers it wrong or only partly, or they don't know: help them with that, then work one parallel example all the way through, every step shown, then ask them a near-copy on the mix-up "You thought 0/0 is 0".`,
+      '- If it answers nothing (a question, a request, or you have not asked yet): deal with what they wrote, then ask a question where this belief gives a different answer from the right idea, with no hint: "You thought 0/0 is 0".',
       'What they came for: "Differentiate composite functions" [chain-rule]. Not tried yet; the app brings it in after 5 more answers at the latest.',
       'Coming up in the plan, with their own objectives. Teach these there, not inside the current topic:',
       '- Derivatives [derivatives]: Define the derivative; Apply the power rule',
@@ -64,16 +64,34 @@ test('the next step names the line by number, moves on when it is ticked, and cl
   const block = render(h);
   assert.match(block, /^Next\. The question now is on line 1\.$/m);
   assert.match(block, /right, on their own: .*, then ask about line 2\.$/m);
-  assert.match(block, /wrong or only partly: .*, then ask another on line 1/m);
+  assert.match(block, /wrong or only partly, or they don't know: .*, then ask another on line 1/m);
 });
 
 test('a skill from a later topic is asked by name, as a first try', () => {
   const h = teaching();
-  for (let i = 0; i < 6; i += 1) h.answer({ result: i % 2 ? 'right' : 'wrong' });
+  for (let i = 0; i < 6; i += 1)
+    h.answer({ nodeId: 'derivatives', result: i % 2 ? 'right' : 'wrong' });
   assert.match(
     render(h),
-    /deal with what they wrote, then have them try "Differentiate composite functions", from Chain rule: it is what they came for/,
+    /with no other question on it, then have them try "Differentiate composite functions", from Chain rule: it is what they came for/,
   );
+});
+
+test('the skill they came for is named as due, not as asked: the tutor may not have asked it', () => {
+  const h = teaching();
+  for (let i = 0; i < 6; i += 1)
+    h.answer({ nodeId: 'derivatives', result: i % 2 ? 'right' : 'wrong' });
+  const block = render(h);
+  assert.doesNotMatch(block, /The question now is on/);
+  assert.match(block, /^- If your last message has not asked them to try it yet:/m);
+});
+
+test('a plan the app began is told to the tutor as such', () => {
+  const h = teaching();
+  const events = h.events.map((event) =>
+    event.type === 'plan_approved' ? { ...event, by: 'system' as const } : event,
+  );
+  assert.match(learnerChangesSince(h.state, events, 0).join('\n'), /so the app has begun it/);
 });
 
 test('with a card open there is no next step but the card', () => {

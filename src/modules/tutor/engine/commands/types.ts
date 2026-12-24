@@ -102,7 +102,7 @@ export type LearnerCommand =
   | { by: 'learner'; type: 'dismiss_card'; card: CardKind; cardId: string };
 
 /** A typed answer as the marker read it. Refs that are not in the plan are left out. */
-export type AppCommand = {
+export type MarkAnswer = {
   by: 'app';
   type: 'mark_answer';
   /** The topic in progress when they answered. */
@@ -116,6 +116,11 @@ export type AppCommand = {
   /** A belief behind a wrong answer that is not on the list yet. */
   newMixup?: string;
 };
+
+/** The learner kept working beside a plan they neither approved nor declined, so the app begins it. */
+export type StartPlan = { by: 'app'; type: 'start_plan'; proposalId: string };
+
+export type AppCommand = MarkAnswer | StartPlan;
 
 export type TutorCommand = TutorToolCommand | LearnerCommand | AppCommand;
 

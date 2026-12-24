@@ -124,6 +124,9 @@ marker (`agent/marker.ts`) over `marker/cases.jsonl`: 100 answers from simulated
 lists every result that reading would accept, and `helped` is null where it is arguable. The report counts
 apart the mistakes that matter most: ticks a learner did not earn.
 
+Three of the cases, first marked `none`, became `unsure` when the marker learned to tell "I don't know" from
+small talk, after the first lessons on the checklist.
+
 First run, Haiku 5.5, 24 December 2026, $0.08 for both efforts:
 
 | Effort | Agrees with a result the reading accepts | With its first choice | Ticks not earned | Own answers missed | Median wait |

@@ -13,6 +13,8 @@ export const TRIES_IN_A_ROW = 4;
 export const TRIES_MAX = 6;
 /** By this many answers the learner has tried the skill they came for. */
 export const GOAL_BY = 6;
+/** Turns a topic gets before the lesson moves on with whatever is still open: room for each skill to slip. */
+export const topicTurns = (skills: number) => 2 + 3 * skills;
 /** Misses in a row after which a worked example comes before the next question. */
 export const EXAMPLE_AFTER = 2;
 
@@ -33,7 +35,7 @@ export type Try = {
   at: number;
   /** The reply it came before, or the card: two answers in one turn count once. */
   turn: string;
-  result: 'right' | 'partly' | 'wrong';
+  result: AnswerMark['result'];
   helped: boolean;
   quote: string;
 };
@@ -75,9 +77,12 @@ function tryOn(mark: AnswerMark, key: string): Try | undefined {
   const base = { eventId, at, turn, helped, quote };
   if (mark.line && skillKey(mark.line) === key) return { ...base, result: mark.result };
   if (mark.shown.some((ref) => mixupKey(ref) === key)) return { ...base, result: 'wrong' };
-  // Only a right answer says anything about a belief that did not show.
-  if (mark.result === 'right' && mark.tested.some((ref) => mixupKey(ref) === key)) {
-    return { ...base, result: 'right' };
+  // Only a right answer says anything about a belief that did not show, and not knowing uses up a try.
+  if (
+    (mark.result === 'right' || mark.result === 'unsure') &&
+    mark.tested.some((ref) => mixupKey(ref) === key)
+  ) {
+    return { ...base, result: mark.result };
   }
   return undefined;
 }
@@ -106,12 +111,16 @@ function read(state: TutorState, key: string, nodeId: string, need: number) {
   if (own >= need) status = 'shown';
   // "I know this" stands until an answer says otherwise.
   else if (said?.say === 'known' && last?.result !== 'wrong') status = 'said';
-  else if (last?.result === 'wrong') status = 'not_yet';
+  else if (last?.result === 'wrong' || last?.result === 'unsure') status = 'not_yet';
   else if (own > 0) status = 'once';
   else if (last?.result === 'partly') status = 'partly';
   else if (last) status = 'helped';
 
-  const lastOther = state.marks.findLastIndex((mark) => !touches(mark).includes(key));
+  // An answer on nothing listed, such as one small step, is no work on another line.
+  const lastOther = state.marks.findLastIndex((mark) => {
+    const keys = touches(mark);
+    return keys.length > 0 && !keys.includes(key);
+  });
   const run = turnsOf(at(Math.max(reopened, lastOther + 1)));
   // Taken up again, a ticked line is asked once more.
   const again = reopened > from && ownTurns(recent) === 0;
@@ -171,14 +180,23 @@ function mixupLines(state: TutorState, node: LearningPlanNode): MixupLine[] {
   ];
 }
 
+/** Whether a topic has had its turns since it was last opened, so that one hard topic can't take the lesson. */
+export function topicSpent(state: TutorState, node: LearningPlanNode): boolean {
+  const since = state.marks.slice(state.counts.marksAtReopen[node.id] ?? 0);
+  const turns = new Set(since.filter((m) => m.nodeId === node.id).map((m) => m.turn));
+  return turns.size >= topicTurns(node.objectives.length);
+}
+
 export type TopicChecklist = { nodeId: string; skills: SkillLine[]; mixups: MixupLine[] };
 
 export function topicChecklist(state: TutorState, node: LearningPlanNode): TopicChecklist {
-  return {
-    nodeId: node.id,
-    skills: node.objectives.map((objective) => skillLine(state, { nodeId: node.id, objective })),
-    mixups: mixupLines(state, node),
-  };
+  const skills = node.objectives.map((objective) =>
+    skillLine(state, { nodeId: node.id, objective }),
+  );
+  const mixups = mixupLines(state, node);
+  if (!topicSpent(state, node)) return { nodeId: node.id, skills, mixups };
+  const leave = <T extends ChecklistLine>(line: T): T => ({ ...line, left: !line.settled });
+  return { nodeId: node.id, skills: skills.map(leave), mixups: mixups.map(leave) };
 }
 
 export type ShownCount = { shown: number; total: number };
@@ -240,7 +258,9 @@ export type NextMove =
   | { kind: 'close'; nodeId: string; left: ChecklistLine[] };
 
 const missesInARow = (line: ChecklistLine) =>
-  line.tries.length - 1 - line.tries.findLastIndex((t) => t.result !== 'wrong');
+  line.tries.length -
+  1 -
+  line.tries.findLastIndex((t) => t.result !== 'wrong' && t.result !== 'unsure');
 
 const ask = (line: ChecklistLine, goal = false): NextMove => ({
   kind: 'ask',
@@ -254,7 +274,9 @@ export function nextMove(state: TutorState): NextMove | undefined {
   const node = state.plan?.nodes.find((n) => n.id === state.currentNodeId);
   if (!node) return undefined;
   const goal = goalLine(state);
-  if (goal && goalIn(state) === 0) return ask(goal, goal.nodeId !== node.id);
+  // A spent topic closes first, so a goal the tutor never asked can't hold it open.
+  if (goal && goalIn(state) === 0 && !topicSpent(state, node))
+    return ask(goal, goal.nodeId !== node.id);
 
   const { skills, mixups } = topicChecklist(state, node);
   const open = (line: ChecklistLine) => !line.settled && !line.left;
@@ -287,6 +309,7 @@ export function moveAfter(state: TutorState, result: 'right' | 'wrong'): NextMov
     eventId: 'ahead',
     at: 0,
     turn: 'ahead',
+    nodeId: state.currentNodeId,
     ...(line.kind === 'skill' ? { line: line.ref } : {}),
     result,
     helped: false,

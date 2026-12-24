@@ -70,6 +70,7 @@ const en = {
   'answer.right': 'Right',
   'answer.helped': 'Right, with help',
   'answer.partly': 'Partly right',
+  'answer.unsure': 'You weren’t sure',
 
   // Coming back to topics studied a while ago
   'review.title': 'Time for a refresher',
@@ -119,6 +120,7 @@ const en = {
 
   // A plan proposal
   'plan.approved': 'Approved',
+  'plan.begun': 'Started as you went on',
   'plan.changesRequested': 'Changes requested',
   'plan.revisedBelow': 'Revised below',
   'plan.hours': { one: 'About {count} hour', other: 'About {count} hours' },

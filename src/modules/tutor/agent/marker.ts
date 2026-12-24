@@ -17,7 +17,7 @@ export type MarkerInput = {
   reply: string;
 };
 
-const RESULTS = ['right', 'partly', 'wrong', 'none'] as const;
+const RESULTS = ['right', 'partly', 'wrong', 'unsure', 'none'] as const;
 export type MarkResult = (typeof RESULTS)[number];
 
 export type Mark = {
@@ -46,7 +46,8 @@ Answer with one JSON object and nothing else:
   - "right": every part asked for is answered correctly. Wording, spelling, tone and "is that right?" don't matter, nor does leaving out an explanation when the answer itself is right.
   - "partly": some parts right and others wrong or missing, or the right idea with a wrong final answer.
   - "wrong": the answer, or its main step, is wrong.
-  - "none": nothing to mark. They said they don't know, asked for the answer, asked something else, or talked about something else, or the tutor had asked nothing.
+  - "unsure": no answer to the tutor's question, because they say they don't know, or ask for the answer, for help or to be shown.
+  - "none": nothing to mark. They asked or talked about something else, or the tutor had asked nothing.
 - helped: true when the tutor's message had already given the learner the move they then made: it stated the answer or part of it, said which step to fix and how, or led them through this very problem step by step. false when the tutor set a new problem and left the move to the learner, even if the same message explained the rule or worked a different example.
 - line: the id of the skill on the checklist that the question tests, or null when none fits.
 - mixups: ids of listed mix-ups that this answer itself shows. Leave out one the learner has just got past.

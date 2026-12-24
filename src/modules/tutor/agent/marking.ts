@@ -15,7 +15,7 @@ import {
   fold,
   goalLine,
   topicChecklist,
-  type AppCommand,
+  type MarkAnswer,
   type LineRef,
   type MixupRef,
   type TutorState,
@@ -150,7 +150,7 @@ async function markReply(args: ModuleAfterReplyArgs): Promise<void> {
   if (now?.reply !== exchange.reply || now.answer !== exchange.answer) return;
   const refs = (ids: string[]) => ids.flatMap((id) => list.mixups.get(id) ?? []);
   const line = mark.line ? list.skills.get(mark.line) : undefined;
-  const command: AppCommand = {
+  const command: MarkAnswer = {
     by: 'app',
     type: 'mark_answer',
     nodeId: list.nodeId,

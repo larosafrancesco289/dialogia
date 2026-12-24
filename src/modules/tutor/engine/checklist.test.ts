@@ -8,6 +8,8 @@ import {
   planShownCount,
   shownCount,
   topicChecklist,
+  topicTurns,
+  topicWorked,
   type NextMove,
 } from '@/modules/tutor/engine/checklist';
 import { fold } from '@/modules/tutor/engine/fold';
@@ -213,6 +215,45 @@ describe('what is asked next', () => {
     }
     assert.equal(skill(h).status, 'once');
     assert.equal(skill(h).left, false);
+  });
+
+  test('not knowing uses up a try, brings an example, and says nothing against them', () => {
+    const h = lesson();
+    h.answer({ result: 'unsure' });
+    h.answer({ result: 'unsure' });
+    const move = nextMove(h.state);
+    assert.equal(move?.kind === 'ask' && move.example, true);
+    assert.equal(skill(h).status, 'not_yet');
+    assert.equal(h.events.filter((e) => e.type === 'evidence_recorded').length, 0);
+    h.answer({ result: 'unsure' });
+    h.answer({ result: 'unsure' });
+    assert.equal(skill(h).left, true);
+  });
+
+  test('small steps on nothing listed do not start the count of tries again', () => {
+    const h = lesson();
+    for (let i = 0; i < 4; i += 1) {
+      h.answer({ result: 'wrong' });
+      h.answer({ line: undefined, result: 'right' });
+    }
+    assert.equal(skill(h).left, true);
+  });
+
+  test('a topic closes once it has had its turns, whatever is still open', () => {
+    const h = lesson({ goalSkill: 'Spot equal fractions' });
+    for (let i = 1; i < topicTurns(3); i += 1) {
+      h.answer({ line: undefined, result: 'wrong' });
+      assert.notEqual(nextMove(h.state)?.kind, 'close', `turn ${i}`);
+    }
+    h.answer({ line: undefined, result: 'wrong' });
+    assert.equal(nextMove(h.state)?.kind, 'close');
+    assert.equal(topicWorked(h.state, 'same'), true);
+    assert.equal(shownCount(h.state, node(h)).shown, 0);
+  });
+
+  test("a goal in words of the tutor's own is the closest skill in the plan", () => {
+    const h = lesson({ goalSkill: 'Rewrite one fraction over a new bottom' });
+    assert.equal(h.state.plan!.goalSkill?.objective, 'Rewrite a fraction');
   });
 
   test('the skill they came for is tried by the sixth answer, wherever it sits', () => {

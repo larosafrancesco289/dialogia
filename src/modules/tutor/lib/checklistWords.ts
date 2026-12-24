@@ -23,6 +23,7 @@ export function lineWords({ kind, status, left, tries }: LineStanding): string {
 /** How one answer went, beside the learner's own words. */
 export function tryWords({ result, helped }: Pick<Try, 'result' | 'helped'>): string {
   if (result === 'wrong') return t('quiz.notQuite');
+  if (result === 'unsure') return t('answer.unsure');
   if (result === 'partly') return t('answer.partly');
   return t(helped ? 'answer.helped' : 'answer.right');
 }

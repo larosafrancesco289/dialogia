@@ -78,6 +78,7 @@ const messages: Translation<typeof en> = {
   'answer.right': 'Σωστό',
   'answer.helped': 'Σωστό, με βοήθεια',
   'answer.partly': 'Εν μέρει σωστό',
+  'answer.unsure': 'Δεν ήξερες',
 
   // Coming back to topics studied a while ago
   'review.title': 'Ώρα για επανάληψη',
@@ -131,6 +132,7 @@ const messages: Translation<typeof en> = {
 
   // A plan proposal
   'plan.approved': 'Εγκρίθηκε',
+  'plan.begun': 'Ξεκίνησε καθώς συνέχιζες',
   'plan.changesRequested': 'Ζητήθηκαν αλλαγές',
   'plan.revisedBelow': 'Αναθεωρήθηκε παρακάτω',
   'plan.hours': { one: 'Περίπου {count} ώρα', other: 'Περίπου {count} ώρες' },

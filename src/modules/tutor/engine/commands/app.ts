@@ -1,14 +1,20 @@
 // Module: tutor engine app commands
-// Responsibility: `decide` for a typed answer the app had marked: the mark itself, the evidence behind it, and the mix-ups it shows or clears.
+// Responsibility: `decide` for what the app does itself: beginning a plan the learner is already working on, and a typed answer it had marked: the mark itself, the evidence behind it, and the mix-ups it shows or clears.
 
 import { topicChecklist } from '@/modules/tutor/engine/checklist';
 import type { MixupRef } from '@/modules/tutor/engine/events';
 import { apply } from '@/modules/tutor/engine/fold';
 import { slugify, uniqueId } from '@/modules/tutor/engine/plan';
+import { approvePlan } from '@/modules/tutor/engine/commands/learner';
 import { ANSWER_WEIGHTS, HELPED_WEIGHTS } from '@/modules/tutor/engine/rules';
 import type { TutorState } from '@/modules/tutor/engine/state';
 import { err, shorten, text, type Emitter } from '@/modules/tutor/engine/commands/shared';
-import type { AppCommand, CommandContext, TutorError } from '@/modules/tutor/engine/commands/types';
+import type {
+  AppCommand,
+  CommandContext,
+  MarkAnswer,
+  TutorError,
+} from '@/modules/tutor/engine/commands/types';
 
 const QUOTE_MAX = 160;
 
@@ -23,9 +29,20 @@ function mixupText(state: TutorState, ref: MixupRef): string | undefined {
   );
 }
 
-export function markAnswer(
+export function decideApp(
   state: TutorState,
   cmd: AppCommand,
+  ctx: CommandContext,
+  out: Emitter,
+): TutorError | null {
+  return cmd.type === 'start_plan'
+    ? approvePlan(state, cmd.proposalId, ctx, out)
+    : markAnswer(state, cmd, ctx, out);
+}
+
+function markAnswer(
+  state: TutorState,
+  cmd: MarkAnswer,
   ctx: CommandContext,
   out: Emitter,
 ): TutorError | null {
@@ -44,9 +61,10 @@ export function markAnswer(
   if (!node) return err('unknown_node', 'That topic is no longer in the plan.', 'Nothing to mark.');
 
   const known = (refs: MixupRef[]) => refs.filter((ref) => mixupText(state, ref) != null);
-  const shown = cmd.result === 'right' ? [] : known(cmd.shown);
+  const answered = cmd.result !== 'right' && cmd.result !== 'unsure';
+  const shown = !answered ? [] : known(cmd.shown);
   const belief = text(cmd.newMixup);
-  if (belief && cmd.result !== 'right') {
+  if (belief && answered) {
     const taken = [...(state.mastery[nodeId]?.misconceptions ?? []), ...(node.mixups ?? [])].map(
       (m) => m.id,
     );
@@ -57,6 +75,7 @@ export function markAnswer(
     state,
     out.push({
       type: 'answer_marked',
+      nodeId: cmd.nodeId,
       ...(line ? { line } : {}),
       result: cmd.result,
       helped: cmd.helped,
@@ -66,6 +85,8 @@ export function markAnswer(
     }),
   );
 
+  // Not knowing is a turn spent on the line, not evidence about it.
+  if (cmd.result === 'unsure') return null;
   const kind = KIND[cmd.result];
   const weight = (cmd.helped ? HELPED_WEIGHTS : ANSWER_WEIGHTS)[kind];
   out.push({

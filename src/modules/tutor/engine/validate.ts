@@ -171,7 +171,8 @@ const PAYLOADS: Record<TutorEventType, z.ZodTypeAny> = {
   }),
   answer_marked: z.object({
     line: lineRef.optional(),
-    result: z.enum(['right', 'partly', 'wrong']),
+    nodeId: id.optional(),
+    result: z.enum(['right', 'partly', 'wrong', 'unsure']),
     helped: z.boolean(),
     quote: z.string(),
     tested: z.array(mixupRef),

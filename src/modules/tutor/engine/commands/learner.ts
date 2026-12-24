@@ -44,6 +44,26 @@ function notEditable(what: string): TutorError {
   );
 }
 
+/** Puts a proposal in force and opens its first topic: on the learner's word, or as the app begins it. */
+export function approvePlan(
+  state: TutorState,
+  proposalId: string,
+  ctx: CommandContext,
+  out: Emitter,
+): TutorError | null {
+  const stale = checkProposal(state, proposalId);
+  if (stale) return stale;
+  const approved = out.push({ type: 'plan_approved', proposalId });
+  const after = apply(state, approved);
+  placeCarriedOver(state, after, out, ctx.otherChats);
+  noteShownMixups(after, out);
+  if (!after.currentNodeId) {
+    const next = nextReadyNode(after.plan);
+    if (next) out.push({ type: 'topic_started', nodeId: next.id }, 'system');
+  }
+  return null;
+}
+
 export function decideLearner(
   state: TutorState,
   cmd: LearnerCommand,
@@ -199,19 +219,8 @@ export function decideLearner(
       return null;
     }
 
-    case 'approve_plan': {
-      const stale = checkProposal(state, cmd.proposalId);
-      if (stale) return stale;
-      const approved = out.push({ type: 'plan_approved', proposalId: cmd.proposalId });
-      const after = apply(state, approved);
-      placeCarriedOver(state, after, out, ctx.otherChats);
-      noteShownMixups(after, out);
-      if (!after.currentNodeId) {
-        const next = nextReadyNode(after.plan);
-        if (next) out.push({ type: 'topic_started', nodeId: next.id }, 'system');
-      }
-      return null;
-    }
+    case 'approve_plan':
+      return approvePlan(state, cmd.proposalId, ctx, out);
 
     case 'decline_plan': {
       const stale = checkProposal(state, cmd.proposalId);

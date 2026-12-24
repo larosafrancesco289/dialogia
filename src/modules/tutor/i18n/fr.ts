@@ -75,6 +75,7 @@ const messages: Translation<typeof en> = {
   'answer.right': 'Juste',
   'answer.helped': 'Juste, avec de l’aide',
   'answer.partly': 'Juste en partie',
+  'answer.unsure': 'Tu ne savais pas',
 
   // Coming back to topics studied a while ago
   'review.title': 'Le moment de réviser',
@@ -125,6 +126,7 @@ const messages: Translation<typeof en> = {
 
   // A plan proposal
   'plan.approved': 'Approuvé',
+  'plan.begun': 'Commencé pendant que tu avançais',
   'plan.changesRequested': 'Changements demandés',
   'plan.revisedBelow': 'Révisé plus bas',
   'plan.hours': { one: 'Environ {count} heure', other: 'Environ {count} heures' },
