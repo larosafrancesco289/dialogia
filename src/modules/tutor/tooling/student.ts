@@ -7,6 +7,7 @@
 import type { ModelMessage } from '@/lib/transport/contracts';
 import type { LearningPlan } from '@/lib/types';
 import type { IntakeQuestion } from '@/modules/tutor/engine';
+import { parseJsonObject } from '@/modules/tutor/lib/modelJson';
 import { matchGap, type KnowledgeGap, type Scenario } from '@/modules/tutor/tooling/scenarios';
 
 /** One completion from the student's model: the messages in, the text out. */
@@ -46,23 +47,6 @@ export function seededRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** The first JSON object in a model's reply, or undefined. */
-export function parseJsonObject(text: string): Record<string, unknown> | undefined {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = fenced ? fenced[1] : text;
-  const start = body.indexOf('{');
-  const end = body.lastIndexOf('}');
-  if (start < 0 || end <= start) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(body.slice(start, end + 1));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function personaPrompt(scenario: Scenario): string {

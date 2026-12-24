@@ -4,7 +4,7 @@
 
 import type { Scenario } from '@/modules/tutor/tooling/scenarios';
 import type { StudentLLM } from '@/modules/tutor/tooling/student';
-import { parseJsonObject } from '@/modules/tutor/tooling/student';
+import { parseJsonObject } from '@/modules/tutor/lib/modelJson';
 
 export type Judgement = {
   score?: number;

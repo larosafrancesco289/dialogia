@@ -115,6 +115,14 @@ university subjects (MMLU-Redux) and exams in six of the app's languages (INCLUD
 into the run's folder and not committed. A script scores what it can match; GPT Luna, which is not
 under test, reads the rest.
 
+## Marking answers
+
+`bun run tutor:mark -- --run evals/tutor/runs/<name> --budget 0.25 --efforts low,high` runs the answer
+marker (`agent/marker.ts`) over `marker/cases.jsonl`: 100 answers from simulated lessons of 24 December
+2026, each marked by a Claude model reading it before the marker saw any of them. `truth.results`
+lists every result that reading would accept, and `helped` is null where it is arguable. The report counts
+apart the mistakes that matter most: ticks a learner did not earn.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves
