@@ -203,6 +203,56 @@ export function earlierMistake(
   );
 }
 
+/** What the learner has got right on a misconception's topic since it was last noted. */
+export type RightSinceNoted = {
+  /** On their own: what clearing it counts. */
+  own: number;
+  /** Right only after the tutor's message had handed them the move, which counts for nothing here. */
+  helped: number;
+};
+
+/**
+ * Right answers on a noted misconception's topic since it was last noted, on a
+ * card or in the conversation. Not a partly right one, nor one whose gain was
+ * taken back for showing a misconception.
+ */
+export function rightSinceNoted(
+  state: TutorState,
+  nodeId: string,
+  misconceptionId: string,
+): RightSinceNoted {
+  const topic = state.mastery[nodeId];
+  const noted = topic?.misconceptions.find((m) => m.id === misconceptionId);
+  if (!topic || !noted) return { own: 0, helped: 0 };
+  const evidence = topic.evidence;
+  const takenBack = new Set(
+    evidence.filter((entry) => entry.kind === 'misconception').map((entry) => entry.ref?.eventId),
+  );
+  const right = evidence
+    .slice(noted.evidenceAt ?? 0)
+    .filter(
+      (entry) =>
+        !!entry.eventId &&
+        !takenBack.has(entry.eventId) &&
+        entry.weight > 0 &&
+        entry.kind !== 'partial' &&
+        (entry.source === 'quiz' ||
+          entry.source === 'diagnostic' ||
+          entry.source === 'observation'),
+    );
+  const helped = right.filter((entry) => entry.helped).length;
+  return { own: right.length - helped, helped };
+}
+
+/**
+ * Whether the learner has shown, on their own, that a noted misconception is
+ * gone: at least MISCONCEPTION_CLEAR_MIN right answers the tutor's message had
+ * not just handed them.
+ */
+export function shownGone(state: TutorState, nodeId: string, misconceptionId: string): boolean {
+  return rightSinceNoted(state, nodeId, misconceptionId).own >= MISCONCEPTION_CLEAR_MIN;
+}
+
 /**
  * Evidence recorded in this session that the learner can do it: a correct
  * quiz or diagnostic answer, or something right the tutor observed, since the
@@ -212,36 +262,6 @@ export function earlierMistake(
  * misconception, or what they showed before the topic had to be reopened.
  * Mastery must rest on this.
  */
-/**
- * Whether the learner has shown, on their own, that a noted misconception is
- * gone: right answers on its topic since it was last noted, on a card or in
- * the conversation, that the tutor's message had not just handed them, at
- * least MISCONCEPTION_CLEAR_MIN of them.
- */
-export function shownGone(state: TutorState, nodeId: string, misconceptionId: string): boolean {
-  const topic = state.mastery[nodeId];
-  const noted = topic?.misconceptions.find((m) => m.id === misconceptionId);
-  if (!topic || !noted) return false;
-  const evidence = topic.evidence;
-  const takenBack = new Set(
-    evidence.filter((entry) => entry.kind === 'misconception').map((entry) => entry.ref?.eventId),
-  );
-  const shown = evidence
-    .slice(noted.evidenceAt ?? 0)
-    .filter(
-      (entry) =>
-        !!entry.eventId &&
-        !takenBack.has(entry.eventId) &&
-        !entry.helped &&
-        entry.weight > 0 &&
-        entry.kind !== 'partial' &&
-        (entry.source === 'quiz' ||
-          entry.source === 'diagnostic' ||
-          entry.source === 'observation'),
-    );
-  return shown.length >= MISCONCEPTION_CLEAR_MIN;
-}
-
 export function demonstratedEvidence(state: TutorState, nodeId: string): number {
   const since = state.counts.evidenceAtReopen[nodeId] ?? 0;
   const evidence = state.mastery[nodeId]?.evidence ?? [];

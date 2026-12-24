@@ -9,6 +9,7 @@ import { effectiveEvents } from '@/modules/tutor/engine/log';
 import { nextReadyNode, unmetPrerequisites } from '@/modules/tutor/engine/plan';
 import {
   MASTERY_PRIOR,
+  MISCONCEPTION_CLEAR_MIN,
   PRACTISING,
   READY,
   masteryBand,
@@ -27,6 +28,7 @@ import {
   diagnosed,
   openMisconceptions,
   remainingBudgets,
+  rightSinceNoted,
   startingEstimateCap,
   type DiagnosticRecord,
   type TutorPhase,
@@ -175,6 +177,62 @@ function shownOnTopic(state: TutorState, nodeId: string): string[] {
 
 function budgetsAllowDiagnostic(state: TutorState): boolean {
   return remainingBudgets(state).diagnosticsLeft > 0;
+}
+
+/**
+ * What an open misconception still needs before it can be cleared, in the
+ * engine's own count, so the tutor sees how close it is and what to ask next
+ * instead of finding out from a refusal.
+ */
+function misconceptionStatus(state: TutorState, node: LearningPlanNode, id: string): string {
+  const { own, helped } = rightSinceNoted(state, node.id, id);
+  if (own >= MISCONCEPTION_CLEAR_MIN) {
+    return `${own} right on their own since: if this belief would have got those wrong, call resolve_misconception now and go on to something new; if not, ask one it would get wrong`;
+  }
+  const count = `${own} of ${MISCONCEPTION_CLEAR_MIN} right on their own since`;
+  if (own === 0 && helped > 0) {
+    return `${count}; ${helped} right only after you told them the move, which does not count: ask one and leave the move to them`;
+  }
+  if (node.status === 'completed') return `${count}; its topic closed with this open`;
+  return count;
+}
+
+/**
+ * The open misconceptions, those on the topic in progress first, each with
+ * what it still needs. The guidance on testing them appears only while one is
+ * open on the topic in progress: one on a later topic waits for that topic.
+ */
+function misconceptionLines(
+  state: TutorState,
+  nodes: readonly LearningPlanNode[],
+  current: LearningPlanNode | undefined,
+): string[] {
+  const line = (node: LearningPlanNode) =>
+    openMisconceptions(state, node.id).map(
+      (m) =>
+        `- ${m.id} on ${node.id}${m.occurrences > 1 ? ` (seen ${m.occurrences}x)` : ''}: ${m.description} [${misconceptionStatus(state, node, m.id)}]`,
+    );
+  const here = current ? line(current) : [];
+  const elsewhere = nodes.filter((node) => node.id !== current?.id).flatMap(line);
+  const lines: string[] = [];
+  if (here.length) {
+    lines.push(
+      'Open misconceptions on this topic. Unless they ask to move on, make your next question test one: a new case where the belief gives a different answer from the right idea, with no hint. Where both give the same answer, a right one shows nothing:',
+      ...here,
+    );
+    if (openMisconceptions(state, current!.id).some((m) => m.occurrences > 1)) {
+      lines.push(
+        'One seen more than once has outlasted being told: have them work out or run a case where the belief goes visibly wrong, and say what they see, before you explain again.',
+      );
+    }
+  }
+  if (elsewhere.length) {
+    lines.push(
+      'Open misconceptions on other topics. Test each when the work reaches it:',
+      ...elsewhere,
+    );
+  }
+  return lines;
 }
 
 /** How many topics after the current one the tutor is shown the objectives of. */
@@ -326,20 +384,18 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
         `Due for a refresher, studied a while ago and not practised since: ${due.map((s) => `${name(s.nodeId)} [${s.nodeId}]`).join(', ')}.`,
       );
     }
-    const open = plan.nodes.flatMap((node) =>
-      openMisconceptions(state, node.id).map(
-        (m) =>
-          `- ${m.id} on ${node.id}${m.occurrences > 1 ? ` (seen ${m.occurrences}x)` : ''}: ${m.description}`,
-      ),
-    );
-    if (open.length) lines.push('Open misconceptions:', ...open);
+    lines.push(...misconceptionLines(state, plan.nodes, current));
     const cleared = (current ? (state.mastery[current.id]?.misconceptions ?? []) : []).filter(
       (m) => m.resolved,
     );
     if (cleared.length) {
       lines.push(
         `Cleared before on ${current!.id} (if one comes back, note it again with its id):`,
-        ...cleared.map((m) => `- ${m.id}: ${m.description}`),
+        ...cleared.map((m) => {
+          const unshown =
+            m.resolvedBy === 'learner' && rightSinceNoted(state, current!.id, m.id).own === 0;
+          return `- ${m.id}: ${m.description}${unshown ? ' [cleared on their word, with no right answer of their own since: let one of your next questions be a case it would get wrong]' : ''}`;
+        }),
       );
     }
   }
@@ -376,7 +432,7 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
   lines.push(...summaries);
   if (plan && summaries.some((summary) => summary.includes('. Missed: '))) {
     lines.push(
-      'A wrong belief those picks share is a misconception: if you have not noted it yet, note it on the topic it belongs to.',
+      'A wrong belief those picks share is a misconception: if you have not noted it yet, note it now on the topic it belongs to, even one that comes later in the plan.',
     );
   }
   const heardBack =

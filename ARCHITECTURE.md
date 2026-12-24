@@ -563,6 +563,15 @@ answer (`shownBy: 'earlier_answer'`) leaves the reply's gain standing, and is ac
 when the log already holds a mistake on the topic from before the reply; older notes carry no
 `shownBy` and replay as the latest answer's. `partial` never lowers an estimate and, led to (`helped`), moves nothing.
 These rules live in `decide`, and `fold` replays what was decided, so older logs keep their values.
+
+A misconception clears on two right answers of the learner's own since it was last noted
+(`MISCONCEPTION_CLEAR_MIN`, counted by `rightSinceNoted`). The state block gives the tutor that
+count for each open one, says when right answers were `helped` and so did not count, and asks for the
+next question to test one that is open on the topic in progress. The engine cannot tell whether a
+question would catch the belief, only that the answer was right, so the block asks for that in words.
+One the learner cleared on their word stays cleared; the block only asks for a question that would
+show it.
+
 Reopening a topic (more practice at a chapter break, or taking it up again) keeps its estimate;
 completing it again as mastered needs fresh work counted from the reopening.
 
