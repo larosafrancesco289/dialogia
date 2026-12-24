@@ -42,6 +42,7 @@ test('capabilities follow the generation in the id, not a list of ids', () => {
   assert.equal(isAnthropicThinkingMandatory('claude-opus-5-5'), true);
   assert.equal(isAnthropicThinkingMandatory('claude-opus-5'), false);
   assert.equal(isAnthropicThinkingMandatory('claude-sonnet-5'), false);
+  assert.equal(isAnthropicThinkingMandatory('claude-sonnet-5-6'), true);
   assert.equal(isAnthropicThinkingMandatory('claude-haiku-5-5'), false);
   assert.deepEqual(documentedAnthropicEffortLevels('claude-haiku-5-5'), [
     'low',
@@ -59,9 +60,11 @@ test('Claude Haiku 5.5 runs at medium effort by default and has a price', () => 
   assert.equal(documentedAnthropicDefaultEffort('anthropic/claude-haiku-5.5'), 'medium');
   assert.equal(documentedAnthropicDefaultEffort('claude-opus-5-5'), 'medium');
   assert.equal(documentedAnthropicDefaultEffort('claude-sonnet-5-5'), 'high');
+  assert.equal(documentedAnthropicDefaultEffort('claude-sonnet-5-6'), 'medium');
   assert.equal(documentedAnthropicDefaultEffort('claude-haiku-4-5'), 'high');
   assert.equal(getAnthropicPricing('anthropic-direct/claude-haiku-5-5')?.prompt, 0.0000001);
   assert.equal(getAnthropicPricing('claude-haiku-5-5')?.completion, 0.0000005);
+  assert.equal(getAnthropicPricing('anthropic-direct/claude-sonnet-5-6')?.completion, 0.00001);
 });
 
 test('resolveAnthropicDirectModelId applies each of its rules', () => {
@@ -108,6 +111,10 @@ test('the Models API’s flags decide over the id, and the id answers where they
   entry('claude-sonnet-5-5', 'sonnet', { thinking: { supported: true, types: { disabled: off } } });
   assert.deepEqual(anthropicThinkingOff('claude-sonnet-5-5'), { type: 'between_tools' });
   assert.equal(isAnthropicThinkingMandatory('claude-sonnet-5-5'), false);
+  // Sonnet 5.6 has no way at all.
+  entry('claude-sonnet-5-6', 'sonnet', { thinking: { supported: true, types: { disabled: off } } });
+  assert.equal(anthropicThinkingOff('claude-sonnet-5-6'), undefined);
+  assert.equal(isAnthropicThinkingMandatory('claude-sonnet-5-6'), true);
   // And one that accepts it is never called mandatory.
   entry('claude-opus-5-5', 'opus', { thinking: { supported: true, types: { disabled: on } } });
   assert.equal(isAnthropicThinkingMandatory('claude-opus-5-5'), false);

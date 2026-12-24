@@ -74,7 +74,12 @@ export type StepMeta = {
   createdAt: string;
   /** Tutor spend so far, from the provider's usage and the app's price table. */
   cost: number;
+  /** Where this run stops asking the tutor: see `SpendingStop`. */
+  budget?: SpendingStop;
 };
+
+/** No session saved anywhere under `root` starts a turn once together they have cost `usd`. */
+export type SpendingStop = { root: string; usd: number };
 
 type SavedSession = {
   version: number;
@@ -101,10 +106,22 @@ export type NewRunOptions = {
   flags?: Partial<TutorFlags>;
   lang?: string;
   persona?: string;
+  budget?: SpendingStop;
 };
 
 const LETTERS = 'ABCDEFGHIJ';
 const letter = (i: number) => LETTERS[i] ?? String(i + 1);
+
+/** What every session saved under `root` has cost the tutor so far. */
+async function spentUnder(root: string): Promise<number> {
+  const files = await fs.readdir(root, { recursive: true });
+  let total = 0;
+  for (const file of files.filter((name) => path.basename(name) === SESSION_FILE)) {
+    const saved = await fs.readFile(path.join(root, file), 'utf8');
+    total += (JSON.parse(saved) as SavedSession).meta.cost;
+  }
+  return total;
+}
 
 function asLocale(lang: string | undefined): Locale {
   const found = LOCALES.find((l) => l.code === lang);
@@ -170,6 +187,9 @@ export class StepRun {
         flags,
         lang: asLocale(options.lang),
         ...(options.persona ? { persona: options.persona } : {}),
+        ...(options.budget
+          ? { budget: { ...options.budget, root: path.resolve(options.budget.root) } }
+          : {}),
         createdAt: new Date().toISOString(),
         cost: 0,
       },
@@ -238,7 +258,25 @@ export class StepRun {
       messages: this.session.messages(),
       events: [...this.session.tutor().events],
     };
-    await fs.writeFile(path.join(this.dir, SESSION_FILE), JSON.stringify(this.saved, null, 2));
+    // Whole or not at all: another session adding up the spend may be reading it.
+    const file = path.join(this.dir, SESSION_FILE);
+    await fs.writeFile(`${file}.tmp`, JSON.stringify(this.saved, null, 2));
+    await fs.rename(`${file}.tmp`, file);
+  }
+
+  /** Refuses a turn once the budget is spent, or when the spend cannot be known. */
+  private async withinBudget(): Promise<void> {
+    const budget = this.meta.budget;
+    if (!budget) return;
+    if (!this.model.pricing) {
+      throw new Error(`Spending stop: no price is known for ${this.model.id}.`);
+    }
+    const spent = await spentUnder(budget.root);
+    if (spent >= budget.usd) {
+      throw new Error(
+        `Spending stop: $${spent.toFixed(2)} of $${budget.usd.toFixed(2)} is spent. End the session with finish.`,
+      );
+    }
   }
 
   private async act(
@@ -258,6 +296,7 @@ export class StepRun {
 
   /** Sends the learner's move and runs the tutor's turn; returns the screen after it. */
   private async turn(move: StudentTurn, before = ''): Promise<string> {
+    await this.withinBudget();
     const record = await this.session.runTurn(move.text, { ledger: move.kind === 'ledger' });
     const tutor = summarizeTurn(record);
     const usage = record.assistant.usage as Usage | undefined;

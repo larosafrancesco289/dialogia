@@ -301,6 +301,7 @@ test('reasoning off says so from Claude 5 on, where thinking runs unless refused
   // Thinking cannot be turned off here, and "disabled" would be a 400.
   assert.equal(off('claude-opus-5-5').thinking, undefined);
   assert.equal(off('claude-fable-5-1').thinking, undefined);
+  assert.equal(off('claude-sonnet-5-6').thinking, undefined);
   for (const model of ['claude-haiku-5-5', 'claude-sonnet-5-5']) {
     assert.equal(off(model).output_config, undefined, model);
   }
@@ -317,6 +318,7 @@ test('thinking without a chosen effort runs at the model’s documented default'
   assert.equal(effortOf('claude-haiku-5-5'), 'medium');
   assert.equal(effortOf('claude-opus-5-5'), 'medium');
   assert.equal(effortOf('claude-sonnet-5-5'), 'high');
+  assert.equal(effortOf('claude-sonnet-5-6'), 'medium');
   assert.equal(effortOf('claude-fable-5-1'), 'high');
   assert.equal(effortOf('claude-opus-5'), 'high');
 });

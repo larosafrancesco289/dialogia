@@ -40,6 +40,22 @@ Compare a prompt or engine change by running the same personas before and after:
 changes with any edit to the system prompt or a tool definition, so each series stays separate.
 Single sessions are noisy; compare medians over two or three sessions per persona.
 
+## A spending stop
+
+`new --budget <usd> --budget-root <folder>` makes a session refuse new tutor turns once all the
+sessions saved under that folder have together cost that much. Give every session of a comparison
+the same folder and amount. Turns already running still finish, so each session playing at that
+moment can go one turn past it. It counts what the app's price table says, leaves out turns that
+failed, and refuses to run a model that has no price there.
+
+## Comparing two models
+
+`new --tutor-model claude-sonnet-5-6` picks the model; its effort is the one the app would use when
+the learner chose none, and each reply in `session.json` records it (`genSettings`). Run both models
+from the same commit, at the same time, with the same learner and judge models. Create the sessions
+yourself, so that learners start with `view` and don't learn which model they have, and give judges
+a copy of the session folder with the model's name and cost removed.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves

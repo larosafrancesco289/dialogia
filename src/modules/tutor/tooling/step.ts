@@ -4,7 +4,7 @@
 import { parseArgs } from '@/lib/cli/args';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
 import { SIM_PROVIDERS, type SimProvider } from '@/modules/tutor/tooling/providers';
-import { StepRun } from '@/modules/tutor/tooling/stepwise';
+import { StepRun, type SpendingStop } from '@/modules/tutor/tooling/stepwise';
 
 const USAGE = `Usage: bun run tutor:step -- <move> --run <folder> [arguments]
 
@@ -15,6 +15,9 @@ Start:
   new --run <folder> [--provider anthropic|openrouter] [--tutor-model <id>]
       [--lang en|it|fr|es|de|pt-BR|el] [--persona <id>]
       [--plan-editable=false] [--model-visible=false] [--model-editable=false]
+      [--budget <usd> --budget-root <folder>]
+      A budget refuses new tutor turns, in every session started with it, once the
+      sessions saved anywhere under the folder have together cost that much.
 
 Moves (each prints what the learner sees next):
   say "<message>"              Type a message
@@ -50,6 +53,15 @@ function positional(argv: string[]): string[] {
   return out;
 }
 
+function spendingStop(usd: unknown, root: unknown): SpendingStop | undefined {
+  if (usd === undefined && root === undefined) return undefined;
+  const amount = Number(usd);
+  if (typeof usd !== 'string' || !(amount > 0) || typeof root !== 'string') {
+    throw new Error('A spending stop needs both --budget <usd> and --budget-root <folder>.');
+  }
+  return { usd: amount, root };
+}
+
 const flag = (value: string | boolean | undefined) =>
   value === undefined ? undefined : !['false', '0', 'no', 'off'].includes(String(value));
 
@@ -70,6 +82,7 @@ async function main(argv: string[]): Promise<number> {
       typeof args.provider === 'string' ? args.provider : 'anthropic'
     ) as SimProvider;
     if (!SIM_PROVIDERS.includes(provider)) throw new Error(`Unknown --provider "${provider}".`);
+    const budget = spendingStop(args.budget, args['budget-root']);
     const run = await StepRun.create(
       dir,
       {
@@ -83,6 +96,7 @@ async function main(argv: string[]): Promise<number> {
         },
         ...(typeof args.lang === 'string' ? { lang: args.lang } : {}),
         ...(typeof args.persona === 'string' ? { persona: args.persona } : {}),
+        ...(budget ? { budget } : {}),
       },
       deps,
     );

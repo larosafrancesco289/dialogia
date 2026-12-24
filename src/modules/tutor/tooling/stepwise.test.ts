@@ -170,3 +170,37 @@ test('a stepped chat survives being reopened between every move, and shows what 
   assert.ok(transcript.cost > 0);
   assert.match(await fs.readFile(path.join(dir, 'report.txt'), 'utf8'), /Persona test/);
 });
+
+test('a spending stop counts every session under its folder, and needs a price', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tutor-budget-'));
+  const spend = createPipelineClient({
+    streamChatCompletion: async (params) => {
+      params.callbacks?.onToken?.('Hello.');
+      params.callbacks?.onDone?.('Hello.', {
+        finishReason: 'stop',
+        usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.4 },
+      });
+    },
+  });
+  const start = async (name: string, provider: 'anthropic' | 'openrouter') => {
+    const dir = path.join(root, name);
+    const budget = { root, usd: 0.5 };
+    await StepRun.create(dir, { tutorModel: 'x/tutor', provider, budget }, { pipeline: spend });
+    return dir;
+  };
+  const say = async (dir: string) => {
+    const run = await StepRun.open(dir, { pipeline: spend });
+    (run as unknown as { model: { pricing?: object } }).model.pricing = { prompt: 1 };
+    return run.say('Hi');
+  };
+  const a = await start('batch/a', 'openrouter');
+  const b = await start('batch/b', 'openrouter');
+  assert.match(await say(a), /Hello\./);
+  assert.match(await say(b), /Hello\./);
+  await assert.rejects(say(a), /Spending stop: \$0\.80 of \$0\.50 is spent/);
+
+  const unpriced = await StepRun.open(b, { pipeline: spend });
+  await assert.rejects(unpriced.say('Hi'), /no price is known/);
+  // The learner can still end the session.
+  assert.ok((await unpriced.finish()).checks.length > 0);
+});
