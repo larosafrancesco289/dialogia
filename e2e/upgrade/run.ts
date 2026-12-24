@@ -10,7 +10,7 @@
 
 import { chromium, expect, webkit, type BrowserType, type Page } from '@playwright/test';
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { MEMORY_ABOUT_FOLDER_ID } from '@/lib/types/memory';
@@ -66,8 +66,24 @@ function buildOf(ref: string): { sha: string; dist: string } {
   return { sha, dist };
 }
 
+/**
+ * Whether two builds are one: the entry's name carries a hash of all it loads. A change to the
+ * README, say, builds just what is live, and no other build can ever take over from it.
+ */
+const isSameBuild = (a: string, b: string) => {
+  const entry = (dist: string) =>
+    /<script type="module"[^>]* src="([^"]+)"/.exec(
+      readFileSync(join(dist, 'index.html'), 'utf8'),
+    )?.[1];
+  return !!entry(a) && entry(a) === entry(b);
+};
+
 const build = (page: Page) =>
   page.evaluate(() => document.querySelector('script[type="module"][src]')?.getAttribute('src'));
+
+/** The chats are there: the app has started, and is not about to load itself again. */
+const settled = (page: Page) =>
+  expect(page.getByText('Saved conversation 1', { exact: true }).first()).toBeVisible();
 
 /**
  * Comes back until the other build is the one running: once its files are in, a reload is
@@ -88,7 +104,7 @@ async function reloadInto(page: Page, leaving: string | null | undefined) {
     .poll(comeBack, { message: 'the other build takes over', timeout: 45_000, intervals: [2_000] })
     .not.toBe(leaving);
   // A page the app is about to reload again has settled once its chats are there.
-  await expect(page.getByText('Saved conversation 1', { exact: true }).first()).toBeVisible();
+  await settled(page);
 }
 
 /** The rest of a long-time user, beside the chats: a folder, a note, a lesson, a key. */
@@ -193,6 +209,13 @@ async function ask(page: Page, text: string) {
 async function journey(engine: BrowserType, live: string, next: string) {
   const say = (line: string) => console.log(`  ${engine.name().padEnd(8)} ${line}`);
   let serving = live;
+  const same = isSameBuild(live, next);
+  /** Into the build now served; when it is the one already running, a reload is the whole way. */
+  const comeInto = async (page: Page, leaving: string | null | undefined) => {
+    if (!same) return reloadInto(page, leaving);
+    await page.reload();
+    await settled(page);
+  };
   const [site, model] = await Promise.all([
     serveBuild(() => serving),
     serveModel('A short answer. The end.'),
@@ -227,12 +250,12 @@ async function journey(engine: BrowserType, live: string, next: string) {
     serving = next;
     await ask(page, 'Asked in a tab left open across the release');
     const before = await readSaved(page);
-    await reloadInto(page, oldBuild);
+    await comeInto(page, oldBuild);
     // The old page may have asked for a file the new build no longer has; only the new one's
     // errors are this checkout's.
     errors.length = 0;
     await expect(page.getByText('Harbour notes').first()).toBeVisible();
-    say('the new build takes over');
+    say(same ? 'the same build as the live one opens again' : 'the new build takes over');
 
     await chat(3).click();
     await expect(page.getByText('Question 10 in chat 3')).toBeVisible();
@@ -248,7 +271,7 @@ async function journey(engine: BrowserType, live: string, next: string) {
 
     if (after.version === before.version) {
       serving = live;
-      await reloadInto(page, await build(page));
+      await comeInto(page, await build(page));
       await chat(3).click();
       await expect(page.getByText('Asked on the new build').first()).toBeVisible();
       await ask(page, 'Asked after going back');
