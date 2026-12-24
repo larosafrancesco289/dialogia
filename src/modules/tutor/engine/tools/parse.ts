@@ -3,6 +3,7 @@
 
 import type { z } from 'zod';
 import type { TutorError, TutorToolCommand, TutorToolName } from '@/modules/tutor/engine/commands';
+import { answerKeyProblem, withoutWorking } from '@/modules/tutor/engine/tools/answerKeys';
 import { ARGS, TUTOR_TOOL_NAMES } from '@/modules/tutor/engine/tools/definitions';
 import { loosen, relax, retire } from '@/modules/tutor/engine/tools/leniency';
 
@@ -62,6 +63,19 @@ export function parseTutorToolCall(name: string, rawArgs: unknown): ParsedToolCa
       },
     };
   }
+  if ('items' in parsed.data) {
+    const problem = answerKeyProblem(parsed.data.items);
+    if (problem) {
+      return {
+        ok: false,
+        error: {
+          code: 'invalid_arguments',
+          message: problem,
+          hint: `Work those items out again, rewrite their choices so that exactly one is right, and call ${name} again with every item. The learner has seen none of it.`,
+        },
+      };
+    }
+  }
   const command = toCommand(name, parsed.data);
   return adjusted.length ? { ok: true, command, adjusted } : { ok: true, command };
 }
@@ -76,7 +90,10 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         by: 'tutor',
         type: name,
         topic: args.topic,
-        items: args.items.map(({ topicId: nodeId, ...item }) => ({ ...item, nodeId })),
+        items: args.items.map(({ topicId: nodeId, ...item }) => ({
+          ...withoutWorking(item),
+          nodeId,
+        })),
       };
     }
     case 'propose_plan': {
@@ -91,8 +108,14 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
       };
     }
     case 'give_quiz': {
-      const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['give_quiz']>;
-      return { by: 'tutor', type: name, ...args, ...(nodeId ? { nodeId } : {}) };
+      const { topicId: nodeId, items, ...args } = data as z.infer<(typeof ARGS)['give_quiz']>;
+      return {
+        by: 'tutor',
+        type: name,
+        ...args,
+        items: items.map(withoutWorking),
+        ...(nodeId ? { nodeId } : {}),
+      };
     }
     case 'record_evidence': {
       const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['record_evidence']>;

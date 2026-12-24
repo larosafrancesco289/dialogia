@@ -13,6 +13,7 @@ export {
   TUTOR_TOOLS,
   TUTOR_TOOL_NAMES,
 } from '@/modules/tutor/engine/tools/definitions';
+export { withoutWorking } from '@/modules/tutor/engine/tools/answerKeys';
 export * from '@/modules/tutor/engine/tools/parse';
 export * from '@/modules/tutor/engine/tools/results';
 

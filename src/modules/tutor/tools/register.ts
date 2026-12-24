@@ -12,6 +12,7 @@ import {
   tutorToolError,
   tutorToolResult,
   withAdjustments,
+  withoutWorking,
   type TutorError,
   type TutorEvent,
   type TutorToolName,
@@ -24,7 +25,7 @@ export const TUTOR_MODULE_ID = 'tutor';
 
 /**
  * What a later turn replays of this call's arguments: the call as made, minus
- * answer keys and the explanations that give them away.
+ * answer keys and the working and explanations that give them away.
  */
 function replayArguments(raw: string | undefined): Record<string, unknown> | undefined {
   let args: unknown;
@@ -44,9 +45,20 @@ function replayArguments(raw: string | undefined): Record<string, unknown> | und
         correct: _correct,
         explanation: _explanation,
         ...rest
-      } = item as Record<string, unknown>;
+      } = withoutWorking(item as Record<string, unknown>);
       return rest;
     }),
+  };
+}
+
+/** The call as the reply's log keeps it, which the learner can open: no private working. */
+function loggedInput(args: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(args.items)) return args;
+  return {
+    ...args,
+    items: args.items.map((item) =>
+      item && typeof item === 'object' ? withoutWorking(item as Record<string, unknown>) : item,
+    ),
   };
 }
 
@@ -71,7 +83,7 @@ function createHandler(name: TutorToolName): PlanningToolHandler {
   return async ({ toolCall, parsedArgs, roundMeta, context, aggregatedResults }) => {
     const log = context.logger.start({
       name,
-      input: parsedArgs,
+      input: loggedInput(parsedArgs),
       category: 'tutor',
       metadata: roundMeta,
     });

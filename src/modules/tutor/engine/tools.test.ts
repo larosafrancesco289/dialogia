@@ -214,7 +214,13 @@ test('definitions are JSON-schema function tools with usage rules', () => {
     required: string[];
   };
   assert.equal(quiz.properties.items.maxItems, 5);
-  assert.deepEqual(quiz.properties.items.items.required, ['question', 'choices', 'correct']);
+  assert.deepEqual(quiz.properties.items.items.required, [
+    'question',
+    'working',
+    'choices',
+    'check',
+    'correct',
+  ]);
   const complete = TUTOR_TOOLS.complete_topic.function.parameters as { required?: string[] };
   assert.equal(complete.required, undefined, 'how defaults to mastered');
 });

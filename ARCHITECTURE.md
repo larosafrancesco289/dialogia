@@ -566,6 +566,11 @@ These rules live in `decide`, and `fold` replays what was decided, so older logs
 Reopening a topic (more practice at a chapter break, or taking it up again) keeps its estimate;
 completing it again as mastered needs fresh work counted from the reopening.
 
+A quiz or diagnostic item is written in the order it should be thought out: the question, the
+tutor's `working`, the choices, a `check` of each choice, then the key. An item whose check does not
+leave exactly the keyed choice right is refused (`engine/tools/answerKeys.ts`). The working and the
+check end at parsing: neither the event log, the replayed call nor the reply's tool log holds them.
+
 Every tutor turn runs the
 agent loop, reads a state block rendered from the log, and records on its reply
 (`Message.tutorSeq`) the log position it saw, so the next turn can tell the tutor what the learner

@@ -136,6 +136,34 @@ function correctIndex(item: unknown): unknown {
   return item;
 }
 
+/**
+ * An item without its working or its check is still a quiz: it is taken, and the
+ * result says what was missing. Later turns replay a call without either field,
+ * so nothing else would keep the model from leaving them out from then on.
+ */
+function withWorking(item: unknown, i: number, adjusted: string[]): unknown {
+  if (!isRecord(item)) return item;
+  const working = typeof item.working === 'string' ? item.working : '';
+  const complete =
+    Array.isArray(item.check) &&
+    Array.isArray(item.choices) &&
+    item.check.length === item.choices.length &&
+    item.check.every((entry) => isRecord(entry) && typeof entry.right === 'boolean');
+  const missing = [...(working.trim() ? [] : ['working']), ...(complete ? [] : ['check'])];
+  if (missing.length) {
+    adjusted.push(
+      `items.${i} came without a full ${missing.join(' or ')}: its answer key was not checked. Fill in both on every item`,
+    );
+  }
+  const check = complete
+    ? (item.check as Record<string, unknown>[]).map((entry) => ({
+        why: typeof entry.why === 'string' ? entry.why : '',
+        right: entry.right,
+      }))
+    : [];
+  return { ...item, working, check };
+}
+
 /** Per-tool rules: fields that do not apply to the call being made are ignored. */
 export function relax(name: TutorToolName, value: unknown, adjusted: string[]): unknown {
   if (!isRecord(value)) return value;
@@ -143,7 +171,9 @@ export function relax(name: TutorToolName, value: unknown, adjusted: string[]): 
   switch (name) {
     case 'give_quiz':
     case 'give_diagnostic':
-      if (Array.isArray(args.items)) args.items = args.items.map(correctIndex);
+      if (Array.isArray(args.items)) {
+        args.items = args.items.map((item, i) => withWorking(correctIndex(item), i, adjusted));
+      }
       return args;
 
     case 'propose_plan':
