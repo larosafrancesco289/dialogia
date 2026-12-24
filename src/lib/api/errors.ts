@@ -9,6 +9,8 @@ export const API_ERROR_CODES = Object.freeze({
   STREAM_CUT_OFF: 'stream_cut_off',
   /** Nothing arrived, not even a keep-alive, for longer than a stream may pause. */
   STREAM_STALLED: 'stream_stalled',
+  /** The model ended its turn without a word for the person, asked again or not. */
+  EMPTY_REPLY: 'empty_reply',
   OPENROUTER_CHAT_FAILED: 'openrouter_chat_failed',
   OPENROUTER_MODELS_FAILED: 'openrouter_models_failed',
   OPENROUTER_ZDR_FAILED: 'openrouter_zdr_failed',

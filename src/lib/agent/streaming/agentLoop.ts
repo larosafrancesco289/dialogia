@@ -8,14 +8,16 @@
 // it 'after_text' in a turn with no words yet gets one more round, with
 // tool_choice 'none', to introduce the card), when a round wrote text and its
 // calls only kept records (the reply is written), or at the round cap, whose
-// last round is sent with tool_choice 'none'. Between rounds the tools are read
+// last round is sent with tool_choice 'none'. A turn never ends blank: with no
+// word and no card for the person, the model is asked once more, and a turn
+// still blank after that fails out loud. Between rounds the tools are read
 // again when a module can refresh them, so a call that changed what is
 // possible (starting a topic) opens the tools that follow from it; on a model
 // that binds its thinking to the tools, the turn's earlier thinking is then
-// left out (`forgetStaleThinking`). There is no draft clearing and no
-// follow-up nudge here.
+// left out (`forgetStaleThinking`). There is no draft clearing here.
 
 import { cleanStreamedText, type MessageStreamCallbacks } from '@/lib/agent/streamHandlers';
+import { API_ERROR_CODES, ApiError } from '@/lib/api/errors';
 import { sumUsage } from '@/lib/api/normalizers';
 import { applyCacheBreakpoints } from '@/lib/agent/cache';
 import { applyToolExecutions, type ToolCallOutcome } from '@/lib/agent/planning/apply';
@@ -57,6 +59,12 @@ const NOT_RUN: ToolResult = {
   hint: 'The tool is not available right now, or its budget for this turn is spent. Carry on without it.',
 };
 
+const REPLY_NOT_SHOWN =
+  'No full reply has reached the user in this turn. Anything longer you wrote before these calls was not shown to them. Write the whole reply now, as if for the first time, without mentioning this.';
+
+const NOTHING_SHOWN =
+  '(From the app, not the user: your turn ended and the user sees nothing. Write your whole reply to their last message now, as plain text, without mentioning this.)';
+
 export async function runAgentLoop(session: TurnSession): Promise<StreamingTurnResult> {
   const { opts } = session;
   const { turn, chatId, assistantMessage, controller } = opts;
@@ -68,19 +76,25 @@ export async function runAgentLoop(session: TurnSession): Promise<StreamingTurnR
   let extras: StreamDoneExtras | undefined;
   // Set when a card went up in a turn with no words yet: one more round, no tools.
   let introducing = false;
+  let cardShown = false;
+
+  const playRound = async (round: number, lastRound: boolean) => {
+    if (controller.signal.aborted) throw abortError();
+    if (round > 1) ui.beginRound();
+    // Stream indices restart every round; so does the pre-log bookkeeping.
+    session.preLoggedToolIndices.clear();
+    const capture = await streamRound(session, ui, round, lastRound);
+    extras = { ...capture.extras, usage: sumUsage(extras?.usage, capture.extras?.usage) };
+    const text = cleanStreamedText(capture.full || capture.content, timestamps);
+    if (text) texts.push(text);
+    return { capture, text };
+  };
 
   try {
-    for (let round = 1; round <= AGENT_MAX_ROUNDS; round += 1) {
-      if (controller.signal.aborted) throw abortError();
+    let round = 1;
+    for (; round <= AGENT_MAX_ROUNDS; round += 1) {
       const lastRound = round === AGENT_MAX_ROUNDS || introducing;
-      if (round > 1) ui.beginRound();
-      // Stream indices restart every round; so does the pre-log bookkeeping.
-      session.preLoggedToolIndices.clear();
-
-      const capture = await streamRound(session, ui, round, lastRound);
-      extras = { ...capture.extras, usage: sumUsage(extras?.usage, capture.extras?.usage) };
-      const text = cleanStreamedText(capture.full || capture.content, timestamps);
-      if (text) texts.push(text);
+      const { capture, text } = await playRound(round, lastRound);
 
       // A tool call in the stream counts whatever the finish reason says (some
       // providers report 'stop' alongside calls), unless the round was cut off
@@ -90,13 +104,26 @@ export async function runAgentLoop(session: TurnSession): Promise<StreamingTurnR
 
       let outcomes = repeats.check(session.convo, await runToolRound(session, round, capture));
       const ending = turnEnding(outcomes, text, capture.toolCalls.length);
+      cardShown ||= ending !== undefined && outcomes.some((outcome) => outcome.endsTurn);
       introducing = ending === 'after_text' && !texts.some(Boolean);
       if (introducing) outcomes = askForIntroduction(session.convo, outcomes);
+      else if (!ending && outcomes.length > 0 && outcomes.every((outcome) => outcome.quiet)) {
+        outcomes = askForReply(session.convo, outcomes);
+      }
       replay.record(text, outcomes);
       storeToolRounds(session, replay.rounds());
       if (ending === 'now' || (ending === 'after_text' && !introducing)) break;
       // What the calls changed may change what the model can call next.
       refreshSessionTools(session);
+    }
+
+    // A refusal says why on its own, and must not be asked to try again.
+    const blank = () =>
+      !cardShown && !texts.some((text) => text.trim()) && extras?.finishReason !== 'content_filter';
+    if (blank()) {
+      session.convo.push({ role: 'user', content: NOTHING_SHOWN });
+      await playRound(round + 1, true);
+      if (blank()) throw new ApiError({ code: API_ERROR_CODES.EMPTY_REPLY });
     }
   } catch (error) {
     await settleFailedTurn(session, ui, error);
@@ -239,6 +266,21 @@ function askForIntroduction(convo: ModelMessage[], outcomes: ToolCallOutcome[]):
     if (message) message.content = content;
     return { ...outcome, content };
   });
+}
+
+/**
+ * A round that only kept records, with no reply beside them. Some models write
+ * the reply before such calls and the provider returns it as thinking, so the
+ * person never sees it while the model takes it as sent: the last result says so.
+ */
+function askForReply(convo: ModelMessage[], outcomes: ToolCallOutcome[]): ToolCallOutcome[] {
+  const last = outcomes[outcomes.length - 1];
+  const content = JSON.stringify({ ...parseResult(last.content), reply: REPLY_NOT_SHOWN });
+  const message = convo.find(
+    (entry) => entry.role === 'tool' && entry.tool_call_id === last.call.id,
+  );
+  if (message) message.content = content;
+  return [...outcomes.slice(0, -1), { ...last, content }];
 }
 
 // ── Repeated failures ───────────────────────────────────────────────────────

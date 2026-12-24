@@ -296,7 +296,7 @@ function providerErrorText(body: unknown, depth = 0): string | undefined {
 const CODE_PREFIXES: Array<[RegExp, MessageKey]> = [
   [/^(openrouter|provider)_chat_failed\b/, 'notice.providerError'],
   [/^(openrouter|provider)_models_failed\b/, 'notice.modelListFailed'],
-  [/^stream_missing_body\b/, 'notice.emptyResponse'],
+  [/^(stream_missing_body|empty_reply)\b/, 'notice.emptyResponse'],
 ];
 
 function readable(message: string): string {

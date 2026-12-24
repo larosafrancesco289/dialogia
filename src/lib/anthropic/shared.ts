@@ -65,11 +65,14 @@ function claudeGeneration(slug: string): ClaudeGeneration | undefined {
 const isAdaptiveGeneration = (gen: ClaudeGeneration | undefined): boolean =>
   !!gen && gen.version >= 4.6;
 
-// Thinking cannot be turned off on the Mythos class, nor on Opus from 5.5,
-// which the model table lists as "Adaptive (always on)".
+// Thinking cannot be turned off on the Mythos class, on Opus from 5.5 or on
+// Sonnet from 5.6, which the model table lists as "Adaptive (always on)".
 const isThinkingAlwaysOn = (gen: ClaudeGeneration | undefined): boolean =>
   !!gen &&
-  (gen.name === 'fable' || gen.name === 'mythos' || (gen.name === 'opus' && gen.version >= 5.5));
+  (gen.name === 'fable' ||
+    gen.name === 'mythos' ||
+    (gen.name === 'opus' && gen.version >= 5.5) ||
+    (gen.name === 'sonnet' && gen.version >= 5.6));
 
 // From Claude 5 on, adaptive thinking runs when a request leaves `thinking`
 // out; before it, thinking is off unless asked for (Anthropic's thinking table).
@@ -179,6 +182,13 @@ const KNOWN_ANTHROPIC_PRICING: Record<
     completion: 0.00002,
     inputCacheRead: 0.0000002,
     inputCacheWrite: 0.000005,
+    currency: 'usd',
+  },
+  'claude-sonnet-5-6': {
+    prompt: 0.000002,
+    completion: 0.00001,
+    inputCacheRead: 0.0000001,
+    inputCacheWrite: 0.0000025,
     currency: 'usd',
   },
   'claude-sonnet-5-5': {
@@ -316,10 +326,11 @@ export function supportsAnthropicBudgetThinking(model: string): boolean {
   return !supportsAnthropicAdaptiveThinking(model) && factsFor(model)?.budgetThinking !== false;
 }
 
-// Claude Sonnet 5.5 refuses "disabled" and takes "between_tools" instead. The
+// Claude Sonnet 5.5 refuses "disabled" and takes "between_tools" instead; from
+// Sonnet 5.6 both are a 400 and thinking always runs. The
 // Models API has no flag for it, so this one stays a rule on the generation.
 const takesBetweenTools = (gen: ClaudeGeneration | undefined): boolean =>
-  !!gen && gen.name === 'sonnet' && gen.version >= 5.5;
+  !!gen && gen.name === 'sonnet' && gen.version === 5.5;
 
 /**
  * Whether nothing a request sends turns thinking off. The Models API says
@@ -334,7 +345,7 @@ export function isAnthropicThinkingMandatory(model: string): boolean {
 
 /**
  * How a request turns thinking off, or undefined when leaving `thinking` out
- * already does (before Claude 5) or nothing can (Fable, Mythos, Opus 5.5).
+ * already does (before Claude 5) or nothing can (Fable, Mythos, Opus 5.5, Sonnet 5.6).
  * Claude Sonnet 5.5 refuses "disabled" and takes "between_tools" instead.
  * A model the Models API says accepts "disabled" is sent it unless thinking
  * is off without it; one it says refuses it is never sent it.
@@ -355,13 +366,15 @@ export function anthropicThinkingOff(
 
 /**
  * The effort the API runs at when a request omits it: "high" on every
- * effort-capable model except Claude Opus 5.5 and Claude Haiku 5.5, which
- * default to "medium" (Anthropic's effort docs).
+ * effort-capable model except Opus and Haiku from 5.5 and Sonnet from 5.6,
+ * which default to "medium" (Anthropic's effort docs).
  */
 export function documentedAnthropicDefaultEffort(model: string): 'medium' | 'high' {
   const gen = generationOf(model);
   const mediumByDefault =
-    !!gen && (gen.name === 'opus' || gen.name === 'haiku') && gen.version >= 5.5;
+    !!gen &&
+    (((gen.name === 'opus' || gen.name === 'haiku') && gen.version >= 5.5) ||
+      (gen.name === 'sonnet' && gen.version >= 5.6));
   return mediumByDefault ? 'medium' : 'high';
 }
 
@@ -422,6 +435,19 @@ export function anthropicTakesOneSampler(model: string): boolean {
 export function anthropicBindsThinkingToPrefix(model: string): boolean {
   const gen = generationOf(model);
   return !!gen && gen.name !== 'mythos' && gen.version >= 5.1;
+}
+
+/**
+ * Whether more than a sentence or two written before a tool call comes back as
+ * a progress update, a thinking block holding only a summary, instead of as
+ * text: on the Mythos class, Opus and Sonnet from 5.5. What these models mean
+ * a person to read in full has to follow the calls.
+ */
+export function anthropicHidesTextBeforeCalls(model: string): boolean {
+  const gen = generationOf(model);
+  if (!gen || gen.version < 5) return false;
+  if (gen.name === 'fable' || gen.name === 'mythos') return true;
+  return (gen.name === 'opus' || gen.name === 'sonnet') && gen.version >= 5.5;
 }
 
 /**

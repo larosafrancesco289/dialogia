@@ -26,6 +26,7 @@
     "mock-llm": "PORT=3999 tsx e2e/mock/server.ts",
     "tutor:simulate": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/simulate.ts",
     "tutor:step": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/step.ts",
+    "tutor:play": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/play.ts",
     "tutor:evals": "tsx src/modules/tutor/tooling/evals.ts",
     "smoke:providers": "tsx src/lib/cli/providerSmoke.ts"
   },

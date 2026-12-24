@@ -32,7 +32,12 @@ import {
 } from '@/modules/tutor/engine';
 import { t } from '@/modules/tutor/i18n';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
-import { checkRun, DEFAULT_CHECK_OPTIONS, type CheckResult } from '@/modules/tutor/tooling/check';
+import {
+  checkRun,
+  DEFAULT_CHECK_OPTIONS,
+  leftBlank,
+  type CheckResult,
+} from '@/modules/tutor/tooling/check';
 import { connectProvider, type SimProvider } from '@/modules/tutor/tooling/providers';
 import { renderReport } from '@/modules/tutor/tooling/report';
 import { HeadlessTutorSession, type LearnerAction } from '@/modules/tutor/tooling/session';
@@ -45,17 +50,17 @@ import {
   type StudentTurn,
 } from '@/modules/tutor/tooling/simulation';
 import { effectsByMessage, seamOpen } from '@/modules/tutor/ui/messageViews';
-import { TUTOR_SYSTEM_PROMPT } from '@/modules/tutor/agent/systemPrompt';
+import { tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { TUTOR_TOOLS } from '@/modules/tutor/engine/tools/definitions';
 
 /**
- * The tutor's instructions as this build has them: its system prompt and every
+ * The tutor's instructions as this build has them for a model: its system prompt and every
  * tool's definition. Runs are compared only within one hash, so a prompt edit
  * starts a new series.
  */
-export function tutorPromptHash(): string {
+export function tutorPromptHash(modelId: string): string {
   return createHash('sha256')
-    .update(TUTOR_SYSTEM_PROMPT)
+    .update(tutorSystemPrompt(modelId))
     .update(JSON.stringify(TUTOR_TOOLS))
     .digest('hex')
     .slice(0, 12);
@@ -74,7 +79,14 @@ export type StepMeta = {
   createdAt: string;
   /** Tutor spend so far, from the provider's usage and the app's price table. */
   cost: number;
+  /** What a learner played by `tutor:play` cost; kept apart from the tutor's spend. */
+  learnerCost?: number;
+  /** Where this run stops asking the tutor: see `SpendingStop`. */
+  budget?: SpendingStop;
 };
+
+/** No session saved anywhere under `root` starts a turn once together they have cost `usd`. */
+export type SpendingStop = { root: string; usd: number };
 
 type SavedSession = {
   version: number;
@@ -101,10 +113,23 @@ export type NewRunOptions = {
   flags?: Partial<TutorFlags>;
   lang?: string;
   persona?: string;
+  budget?: SpendingStop;
 };
 
 const LETTERS = 'ABCDEFGHIJ';
 const letter = (i: number) => LETTERS[i] ?? String(i + 1);
+
+/** What every session saved under `root` has cost so far, a played learner included. */
+async function spentUnder(root: string): Promise<number> {
+  const files = await fs.readdir(root, { recursive: true });
+  let total = 0;
+  for (const file of files.filter((name) => path.basename(name) === SESSION_FILE)) {
+    const saved = await fs.readFile(path.join(root, file), 'utf8');
+    const { meta } = JSON.parse(saved) as SavedSession;
+    total += meta.cost + (meta.learnerCost ?? 0);
+  }
+  return total;
+}
 
 function asLocale(lang: string | undefined): Locale {
   const found = LOCALES.find((l) => l.code === lang);
@@ -170,6 +195,9 @@ export class StepRun {
         flags,
         lang: asLocale(options.lang),
         ...(options.persona ? { persona: options.persona } : {}),
+        ...(options.budget
+          ? { budget: { ...options.budget, root: path.resolve(options.budget.root) } }
+          : {}),
         createdAt: new Date().toISOString(),
         cost: 0,
       },
@@ -228,6 +256,16 @@ export class StepRun {
     return this.saved.meta;
   }
 
+  /** Whether the learner has made a move yet. */
+  get started(): boolean {
+    return this.saved.exchanges.length > 0;
+  }
+
+  /** Tutor turns that failed, or left the learner with nothing to read. */
+  get failedTurns(): number {
+    return this.saved.exchanges.filter((x) => x.tutor.error || leftBlank(x)).length;
+  }
+
   get state(): TutorState {
     return this.session.tutor().state;
   }
@@ -238,7 +276,31 @@ export class StepRun {
       messages: this.session.messages(),
       events: [...this.session.tutor().events],
     };
-    await fs.writeFile(path.join(this.dir, SESSION_FILE), JSON.stringify(this.saved, null, 2));
+    // Whole or not at all: another session adding up the spend may be reading it.
+    const file = path.join(this.dir, SESSION_FILE);
+    await fs.writeFile(`${file}.tmp`, JSON.stringify(this.saved, null, 2));
+    await fs.rename(`${file}.tmp`, file);
+  }
+
+  /** Adds what the learner's own model cost, so that a spending stop counts it. */
+  async addLearnerCost(usd: number): Promise<void> {
+    this.meta.learnerCost = (this.meta.learnerCost ?? 0) + usd;
+    await this.save();
+  }
+
+  /** Refuses a turn once the budget is spent, or when the spend cannot be known. */
+  async withinBudget(): Promise<void> {
+    const budget = this.meta.budget;
+    if (!budget) return;
+    if (!this.model.pricing) {
+      throw new Error(`Spending stop: no price is known for ${this.model.id}.`);
+    }
+    const spent = await spentUnder(budget.root);
+    if (spent >= budget.usd) {
+      throw new Error(
+        `Spending stop: $${spent.toFixed(2)} of $${budget.usd.toFixed(2)} is spent. End the session with finish.`,
+      );
+    }
   }
 
   private async act(
@@ -258,6 +320,7 @@ export class StepRun {
 
   /** Sends the learner's move and runs the tutor's turn; returns the screen after it. */
   private async turn(move: StudentTurn, before = ''): Promise<string> {
+    await this.withinBudget();
     const record = await this.session.runTurn(move.text, { ledger: move.kind === 'ledger' });
     const tutor = summarizeTurn(record);
     const usage = record.assistant.usage as Usage | undefined;
@@ -713,7 +776,7 @@ export class StepRun {
           ...run,
           checks,
           cost: this.meta.cost,
-          promptHash: tutorPromptHash(),
+          promptHash: tutorPromptHash(this.meta.tutorModel),
           ...(this.saved.waits?.length ? { waits: this.saved.waits } : {}),
         },
         null,

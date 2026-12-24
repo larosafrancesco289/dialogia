@@ -11,6 +11,7 @@ import { createPipelineClient } from '@/lib/agent/pipelineClient';
 import { repository } from '@/lib/db';
 import type { ModelMessage, ToolCall } from '@/lib/transport/contracts';
 import type { TransportStreamParams } from '@/lib/transport/types';
+import { playLearner } from '@/modules/tutor/tooling/learner';
 import { StepRun } from '@/modules/tutor/tooling/stepwise';
 
 let ids = 0;
@@ -169,4 +170,89 @@ test('a stepped chat survives being reopened between every move, and shows what 
   assert.match(transcript.promptHash, /^[0-9a-f]{12}$/);
   assert.ok(transcript.cost > 0);
   assert.match(await fs.readFile(path.join(dir, 'report.txt'), 'utf8'), /Persona test/);
+});
+
+test('a spending stop counts every session under its folder, and needs a price', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tutor-budget-'));
+  const spend = createPipelineClient({
+    streamChatCompletion: async (params) => {
+      params.callbacks?.onToken?.('Hello.');
+      params.callbacks?.onDone?.('Hello.', {
+        finishReason: 'stop',
+        usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.4 },
+      });
+    },
+  });
+  const start = async (name: string, provider: 'anthropic' | 'openrouter') => {
+    const dir = path.join(root, name);
+    const budget = { root, usd: 0.5 };
+    await StepRun.create(dir, { tutorModel: 'x/tutor', provider, budget }, { pipeline: spend });
+    return dir;
+  };
+  const say = async (dir: string) => {
+    const run = await StepRun.open(dir, { pipeline: spend });
+    (run as unknown as { model: { pricing?: object } }).model.pricing = { prompt: 1 };
+    return run.say('Hi');
+  };
+  const a = await start('batch/a', 'openrouter');
+  const b = await start('batch/b', 'openrouter');
+  assert.match(await say(a), /Hello\./);
+  assert.match(await say(b), /Hello\./);
+  await assert.rejects(say(a), /Spending stop: \$0\.80 of \$0\.50 is spent/);
+
+  const unpriced = await StepRun.open(b, { pipeline: spend });
+  await assert.rejects(unpriced.say('Hi'), /no price is known/);
+  // The learner can still end the session.
+  assert.ok((await unpriced.finish()).checks.length > 0);
+});
+
+test('a model plays the learner: its moves run, its hidden state and cost are kept', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tutor-play-'));
+  const run = await StepRun.create(
+    dir,
+    { tutorModel: 'provider/tutor', provider: 'openrouter', persona: 'test' },
+    { pipeline },
+  );
+  const truth = (n: number) => ({ skills: { add: n }, ideas: { across: 'held' }, why: 'x' });
+  const answers = [
+    JSON.stringify({ truth: truth(0.1), move: 'say', args: ['I want to learn fractions'] }),
+    'Let me think about that.',
+    JSON.stringify({ truth: truth(0.2), move: 'approve', args: [] }),
+    '```json\n' +
+      JSON.stringify({ truth: truth(0.2), move: 'intake', args: ['1:A', '2:C'] }) +
+      '\n```',
+    JSON.stringify({ truth: truth(0.3), move: 'approve', args: [] }),
+  ];
+  const seen: string[] = [];
+  const ended = await playLearner({
+    run,
+    guide: 'GUIDE',
+    persona: 'PERSONA',
+    maxMoves: 2,
+    random: () => 0.42,
+    llm: async (messages) => {
+      seen.push(textOf(messages.at(-1)?.content));
+      return { text: answers[seen.length - 1], cost: 0.01 };
+    },
+  });
+  assert.equal(ended, 'out of moves');
+  assert.match(seen[0], /DICE: 42 42/);
+  assert.match(seen[2], /That was not played/);
+  assert.match(seen[3], /That was not played: There is no proposal card open/);
+  assert.match(seen[4], /PLAN PROPOSAL CARD[\s\S]*You are out of moves/);
+  const lines = (await fs.readFile(path.join(dir, 'learner', 'truth.jsonl'), 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as { move: number; skills: { add: number } });
+  assert.deepEqual(
+    lines.map((line) => [line.move, line.skills.add]),
+    [
+      [0, 0.1],
+      [1, 0.2],
+      [2, 0.3],
+    ],
+  );
+  const saved = JSON.parse(await fs.readFile(path.join(dir, 'session.json'), 'utf8'));
+  assert.equal(saved.exchanges.length, 2);
+  assert.ok(Math.abs(saved.meta.learnerCost - 0.05) < 1e-9);
 });

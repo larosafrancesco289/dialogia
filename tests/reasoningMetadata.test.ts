@@ -92,7 +92,7 @@ test("Anthropic's documented default (high) beats OpenRouter's gateway medium", 
   assert.equal(getDefaultReasoningEffort(fableGatewayMedium), 'high');
 });
 
-test('Opus 5.5 and Haiku 5.5 default to medium, whatever the gateway says', () => {
+test('Opus 5.5, Haiku 5.5 and Sonnet 5.6 default to medium, whatever the gateway says', () => {
   const gateway = (id: string, effort: string) =>
     buildModel(id, {
       reasoning: {
@@ -107,6 +107,7 @@ test('Opus 5.5 and Haiku 5.5 default to medium, whatever the gateway says', () =
     'medium',
   );
   assert.equal(getDefaultReasoningEffort(gateway('anthropic/claude-sonnet-5.5', 'high')), 'high');
+  assert.equal(getDefaultReasoningEffort(gateway('anthropic/claude-sonnet-5.6', 'high')), 'medium');
 });
 
 test('clampReasoningEffort steps to the nearest supported level', () => {

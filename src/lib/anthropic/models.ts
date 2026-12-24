@@ -51,7 +51,7 @@ const EFFORT_LEVEL_KEYS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
  * Normalize Anthropic's `capabilities.effort` flags into the same `reasoning`
  * metadata shape OpenRouter publishes, so the models layer reads one format.
  * The API default effort cannot be read from metadata; the effort docs give
- * it (`high`, `medium` on Opus 5.5 and Haiku 5.5). Older manual-thinking
+ * it (`high`, `medium` on Opus 5.5, Haiku 5.5 and Sonnet 5.6). Older manual-thinking
  * models have thinking off by default. Whether thinking can be turned off, and
  * which kinds of thinking a model takes, come from `capabilities.thinking.types`
  * once `rememberAnthropicModelFacts` has the entry.
