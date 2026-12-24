@@ -429,7 +429,6 @@ test('after the intake and before any diagnostic, the tutor is asked to see the 
     responses: { q1: ['Exam'], q2: ['Some'] },
   });
   assert.match(render(h), /^No diagnostic yet\. Unless they are new to the subject/m);
-  assert.match(render(h), /^What the plan covers: /m);
   h.tutor({ type: 'give_diagnostic', topic: 'Algebra', items: QUIZ_ITEMS });
   // While it is open: no call for another, and a way on if they would rather skip it.
   assert.doesNotMatch(render(h), /No diagnostic yet/);

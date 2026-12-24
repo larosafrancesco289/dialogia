@@ -484,9 +484,6 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
     );
   }
   if (!plan && !state.proposal && heardBack) {
-    lines.push(
-      'What the plan covers: when their goal is a unit, an exam or a kind of document they have to read, give each of its usual parts a place in the plan, or say in the rationale which ones you left for later.',
-    );
     const cap = percent(startingEstimateCap(state));
     lines.push(
       `Starting estimates: in propose_plan, give a startingEstimate (up to ${cap}%) with a one-line reason only to a topic these answers show the learner already knows, not to the topics built on it; the rest start at ${percent(MASTERY_PRIOR)}%.`,
