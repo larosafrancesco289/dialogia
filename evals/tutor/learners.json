@@ -1,0 +1,19 @@
+{
+  "anxious-novice-fractions": { "dontKnow": 0.4, "warmup": 2 },
+  "disengaged-python": { "dontKnow": 0.4, "asksAnswer": 0.6, "drift": 0.1, "patience": 3 },
+  "expert-skipper": {
+    "patience": 2,
+    "rates": { "diagonalisable": 2, "jordan": 2 }
+  },
+  "greek-statistics": { "dontKnow": 0.35 },
+  "guesser-chemistry": { "guesses": 1, "claims": 0.8 },
+  "italian-derivatives": { "dontKnow": 0.15 },
+  "misconception-bayes": {
+    "dontKnow": 0.15,
+    "needs": {
+      "inverse_conditional": "a concrete frequency example (out of 1,000 people...); a formula alone does not count"
+    }
+  },
+  "mixer-physics": { "dontKnow": 0.25, "drift": 0.15 },
+  "overconfident-algebra": { "rate": 0.5, "rateOnceCorrected": 1, "claims": 0.3 }
+}

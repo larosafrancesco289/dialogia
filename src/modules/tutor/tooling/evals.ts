@@ -39,6 +39,9 @@ type Transcript = {
   promptHash?: string;
 };
 
+/** What a modelled learner took away: `learner/outcome.json`. */
+type Outcome = { learner: number; gain: number; gainWeekLater: number };
+
 export type TrendRow = {
   run: string;
   batch: string;
@@ -57,6 +60,10 @@ export type TrendRow = {
   missedMastery?: number;
   answerKeysWrong?: number;
   misconceptionsGone?: string;
+  /** Which kind of learner played, when it was not the first: never compare across kinds. */
+  learner?: number;
+  gain?: number;
+  gainWeekLater?: number;
   verdict?: string;
 };
 
@@ -71,7 +78,13 @@ async function readJson<T>(file: string): Promise<T | undefined> {
 const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined;
 
-export function trendRow(run: string, batch: string, t: Transcript, j?: Judge): TrendRow {
+export function trendRow(
+  run: string,
+  batch: string,
+  t: Transcript,
+  j?: Judge,
+  o?: Outcome,
+): TrendRow {
   const scores = j?.scores ?? {};
   const values = SCORE_KEYS.map((k) => scores[k]).filter((v): v is number => typeof v === 'number');
   const ideas = j?.misconceptions ?? [];
@@ -95,13 +108,25 @@ export function trendRow(run: string, batch: string, t: Transcript, j?: Judge): 
     ...(ideas.length
       ? { misconceptionsGone: `${ideas.filter((m) => m.ended === 'gone').length}/${ideas.length}` }
       : {}),
+    ...(o ? { learner: o.learner, gain: o.gain, gainWeekLater: o.gainWeekLater } : {}),
     ...(j?.verdict ? { verdict: j.verdict } : {}),
   };
 }
 
 function table(rows: TrendRow[]): string {
   const cell = (v: unknown) => (v === undefined ? '–' : String(v));
-  const header = ['persona', 'moves', 'mean', 'calib', 'falseM', 'ideas', 'checks', '$'];
+  const header = [
+    'persona',
+    'moves',
+    'mean',
+    'calib',
+    'falseM',
+    'ideas',
+    'gain',
+    'week',
+    'checks',
+    '$',
+  ];
   const lines = rows.map((r) => [
     r.persona,
     cell(r.moves),
@@ -109,6 +134,8 @@ function table(rows: TrendRow[]): string {
     cell(r.calibrationError),
     cell(r.falseMastery),
     cell(r.misconceptionsGone),
+    cell(r.gain),
+    cell(r.gainWeekLater),
     r.checksFailed.length ? `✗ ${r.checksFailed.join(',')}` : '✓',
     r.cost.toFixed(3),
   ]);
@@ -128,7 +155,13 @@ export async function summarize(batchDir: string, trendsFile = TRENDS_FILE): Pro
     const transcript = await readJson<Transcript>(path.join(dir, 'transcript.json'));
     if (!transcript) continue;
     rows.push(
-      trendRow(dir, batch, transcript, await readJson<Judge>(path.join(dir, 'judge.json'))),
+      trendRow(
+        dir,
+        batch,
+        transcript,
+        await readJson<Judge>(path.join(dir, 'judge.json')),
+        await readJson<Outcome>(path.join(dir, 'learner', 'outcome.json')),
+      ),
     );
   }
   const existing = (await fs.readFile(trendsFile, 'utf8').catch(() => ''))

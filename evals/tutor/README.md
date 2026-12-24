@@ -12,6 +12,7 @@ Claude Sonnet 5.6, the default with an Anthropic key, and 2 cents on Claude Haik
 | --------------------- | ------------------------------------------------------------------------- |
 | `personas/*.md`       | Who the learner is, what they truly know, which wrong ideas they hold.    |
 | `LEARNER.md`          | How a subagent plays a persona: the moves, the dice, the hidden state.    |
+| `learners.json`       | How each persona differs as a modelled learner (`--learner 2`, below).    |
 | `JUDGE.md`            | How a subagent scores a finished session, and the shape of `judge.json`.  |
 | `trends.jsonl`        | One line per judged session, appended by `bun run tutor:evals summarize`. |
 | `runs/` (git-ignored) | Each session's folder: the saved chat, transcript, report, truth, judge.  |
@@ -59,6 +60,42 @@ and it keeps the same `learner/truth.jsonl`. What it costs is kept apart (`learn
 `session.json`) and counts towards a spending stop. Don't mix the two kinds of learner in one
 comparison. It stops after two tutor turns that failed or were blank, and exits 1 when any turn failed,
 was blank or seems to have lost its reply.
+
+## Modelled learners
+
+The learner above grades itself: the model that plays Maya also decides what Maya learned, and whether
+to obey its dice. Models are poor at both. They drop a wrong idea as soon as anything is called wrong
+([arXiv 2605.12748](https://arxiv.org/abs/2605.12748)) and answer right too often
+([arXiv 2601.04025](https://arxiv.org/abs/2601.04025)), which flatters any tutor that is pleasant.
+
+`bun run tutor:play -- --run <folder> --learner 2` takes that decision away from the model:
+
+1. A **reader** records what the tutor's turn did: which skills it explained, which wrong ideas it
+   challenged, what it asks now. It never sees what the learner knows.
+2. `tooling/knowledge.ts` decides, by fixed rules and seeded dice, what was learned and how each
+   question goes: right, wrong, wrong because of an idea, "I don't know", or "just tell me".
+3. A **voice** puts that into the persona's words, without being told its skills or wrong ideas
+   beyond the turn's brief. A typed answer is checked against the brief and redone once if it strays.
+
+The rules are few. Answering and then learning why teaches most, reading teaches little, and being
+handed the answer teaches nothing. An answer just shown carries the next one and then fades, so a
+right answer straight after an explanation proves little. A wrong idea survives being told it is
+wrong: it takes a challenge, then two unaided right answers. Cutting a task into many small questions
+adds little, and the same question again teaches nothing
+once its answer was seen. Bored learners leave.
+
+`learner/outcome.json` holds the result: `gain`, the mean change in the chance of a right answer over
+all the persona's skills, and `gainWeekLater`, what is left after seven days. Prefer the second. It
+also says how far to trust the session: `redone` messages were sent back once for straying from the
+brief, `slips` out of `checked` typed answers strayed even so, and `offList` questions tested none of
+the persona's skills (they are answered at its average ability and count towards no gain). `learner/moves.jsonl` has every
+reading and brief. `truth.jsonl` keeps its shape, so judges work as before, and `summarize` adds both gains.
+
+What it is not: the sizes in `RATES` are judgements put in a sensible order, not fitted to real
+students, so read a gain as "more or less than the other tutor", never as points a person would gain.
+The reader is a model and can be wrong, or talked round by a tutor trained against it.
+
+Without `--learner 2` the first kind plays, unchanged. Results of the two kinds don't compare.
 
 ## Comparing two models
 

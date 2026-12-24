@@ -79,6 +79,8 @@ export type StepMeta = {
   createdAt: string;
   /** Tutor spend so far, from the provider's usage and the app's price table. */
   cost: number;
+  /** The kind of learner `tutor:play` used, when it was not the first one. */
+  learner?: number;
   /** What a learner played by `tutor:play` cost; kept apart from the tutor's spend. */
   learnerCost?: number;
   /** Where this run stops asking the tutor: see `SpendingStop`. */
@@ -286,6 +288,15 @@ export class StepRun {
   async addLearnerCost(usd: number): Promise<void> {
     this.meta.learnerCost = (this.meta.learnerCost ?? 0) + usd;
     await this.save();
+  }
+
+  /** The questions on the open quiz or diagnostic, in the order `answer` takes them. */
+  cardQuestions(): { question: string; choices: string[] }[] {
+    const open = this.state.awaiting;
+    if (open?.kind === 'diagnostic') return this.state.diagnostics[open.id].items;
+    if (open?.kind !== 'quiz') return [];
+    const quiz = this.state.quizzes[open.id];
+    return quiz.items.filter((item) => !quiz.answers[item.id]);
   }
 
   /** Refuses a turn once the budget is spent, or when the spend cannot be known. */
