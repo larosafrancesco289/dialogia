@@ -323,9 +323,15 @@ id, so pricing, capabilities, ZDR and prompt caching describe the real model and
 never changes model underneath itself. When a family moves, `loadModels` says so once: new chats
 take the new model, chats under way keep theirs. New chats start with the first family in
 `DEFAULT_MODEL_PREFERENCE` that the user's providers serve (Claude Haiku, on OpenRouter or a Claude
-API key, then GPT Luna). The tutor stays pinned to the model its prompt was tuned on, Claude Haiku
-5.5, which it runs at high effort unless the learner chose one, and falls back through
-`TUTOR_MODEL_PREFERENCE` if it disappears. The tutor model is one setting for every learning
+API key, then GPT Luna). The tutor's default is a name of its own, `~dialogia/tutor`, which
+`resolveDynamicModelId` reads as Claude Sonnet 5.6 on a Claude API key and Claude Haiku 5.5 elsewhere,
+so a saved default is never mistaken for a model the learner chose. States saved before it had that
+name cannot tell the two apart, so Learn says once that lessons moved to a dearer model, with a press
+back (`tutor.movedFrom`). Haiku runs at high effort, which
+its prompt was tuned at, unless the learner chose one; other models run at their own default. A chosen
+model that is gone gives way to the same model from another provider, then to
+`TUTOR_MODEL_PREFERENCE`. The Learn page and Settings say roughly what a lesson costs
+(`modules/tutor/lib/lessonCost.ts`). The tutor model is one setting for every learning
 session, so changing it moves tutor chats under way too. Neither default ever falls back to a model on the user's
 own server while a built-in provider can serve one. Claude capabilities (adaptive thinking, effort
 levels, caching) are likewise read from the id's generation, not from a list of ids.

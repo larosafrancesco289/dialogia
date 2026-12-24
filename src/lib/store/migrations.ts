@@ -106,6 +106,19 @@ export const migrateToV9 = (state: PersistedState): PersistedState => {
   return { ...state, ui: { ...state.ui, tutor } };
 };
 
+// V10 gives the tutor's default a name of its own, which means Claude Sonnet
+// 5.6 on a Claude API key. Every saved state holds the old default, so it is
+// rewritten; any other model stays, Claude Haiku picked from a Claude API key's
+// own list included. The saved id cannot tell the old default from Haiku picked
+// on OpenRouter, so `movedFrom` has Learn say so and offer the way back.
+export const migrateToV10 = (state: PersistedState): PersistedState => {
+  if (!isRecord(state.ui) || !isRecord(state.ui.tutor)) return state;
+  if (state.ui.tutor.defaultModelId !== 'anthropic/claude-haiku-5.5') return state;
+  const movedFrom = state.ui.tutor.defaultModelId;
+  const tutor = { ...state.ui.tutor, defaultModelId: '~dialogia/tutor', movedFrom };
+  return { ...state, ui: { ...state.ui, tutor } };
+};
+
 export const migrate = (persistedState: unknown, version = 0): PersistedStoreState => {
   if (!isRecord(persistedState)) return {} as PersistedStoreState;
   let state: PersistedState = persistedState;
@@ -115,5 +128,6 @@ export const migrate = (persistedState: unknown, version = 0): PersistedStoreSta
   if (version < 7) state = migrateToV7(state);
   if (version < 8) state = migrateToV8(state);
   if (version < 9) state = migrateToV9(state);
+  if (version < 10) state = migrateToV10(state);
   return state as PersistedStoreState;
 };

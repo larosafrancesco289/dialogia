@@ -14,6 +14,7 @@
 // always name that id: pricing, capabilities, ZDR and caching then describe
 // the real model, and a conversation never changes model underneath itself.
 
+import { DEFAULT_TUTOR_MODEL_ID, TUTOR_HAIKU, TUTOR_ON_CLAUDE_KEY } from '@/data/curatedModels';
 import type { ModelDescriptor } from '@/lib/types';
 import { isRecord } from '@/lib/utils/guards';
 
@@ -123,6 +124,11 @@ function newestInFamily(familyId: string, models: ModelDescriptor[]): string | u
  */
 export function resolveDynamicModelId(id: string, models: ModelDescriptor[]): string {
   if (!isDynamicModelId(id)) return id;
+  if (id === DEFAULT_TUTOR_MODEL_ID) {
+    // With no list to go by, the inexpensive one: a guess must not cost more.
+    const claudeKey = models.some((model) => model.id === TUTOR_ON_CLAUDE_KEY);
+    return claudeKey ? TUTOR_ON_CLAUDE_KEY : TUTOR_HAIKU.id;
+  }
   const familyId = RETIRED_ALIASES[id] ?? id;
   const target = aliasTargetOf(models.find((model) => model.id === familyId));
   if (target) return target;

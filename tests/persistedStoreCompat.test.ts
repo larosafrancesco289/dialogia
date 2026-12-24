@@ -72,27 +72,43 @@ test('a pre-refactor persisted blob survives migrate + merge', () => {
   assert.ok(merged.ui.search);
 });
 
-test('a saved tutor model of GPT-6 Luna, the old default, becomes Claude Haiku 5.5 and nothing else moves', () => {
+test('a saved tutor model that was an old default becomes the default, and nothing else moves', () => {
   // Every v8 state holds the tutor model, because the UI defaults write it.
   const saved = (defaultModelId: string) => ({
     ...preRefactorBlob,
     ui: { ...preRefactorBlob.ui, tutor: { defaultModelId, forceMode: true, autoScroll: true } },
   });
   const luna = mergePersistedState(freshState(), migrate(saved('openai/gpt-6-luna'), 8) as never);
-  assert.equal(luna.ui.tutor?.defaultModelId, 'anthropic/claude-haiku-5.5');
+  assert.equal(luna.ui.tutor?.defaultModelId, '~dialogia/tutor');
   assert.equal(luna.ui.tutor?.forceMode, true);
+  // Learn says what changed and offers the way back.
+  assert.equal(luna.ui.tutor?.movedFrom, 'anthropic/claude-haiku-5.5');
   assert.equal(luna.selectedChatId, 'chat-42');
 
-  // A model the learner chose stays, and so does Luna's newest under its family id.
-  for (const chosen of ['openai/gpt-6-sol', '~openai/gpt-luna-latest', 'openai/gpt-6-luna-pro']) {
+  assert.equal(
+    migrate(saved('anthropic/claude-haiku-5.5'), 9).ui?.tutor?.defaultModelId,
+    '~dialogia/tutor',
+  );
+
+  // A model the learner chose stays, and so do Luna's newest under its family id and Haiku
+  // picked from a Claude API key's list, which was never the default's name.
+  for (const chosen of [
+    'openai/gpt-6-sol',
+    '~openai/gpt-luna-latest',
+    'openai/gpt-6-luna-pro',
+    'anthropic-direct/claude-haiku-5-5',
+  ]) {
     const kept = mergePersistedState(freshState(), migrate(saved(chosen), 8) as never);
     assert.equal(kept.ui.tutor?.defaultModelId, chosen);
+    assert.equal(kept.ui.tutor?.movedFrom, undefined);
   }
-  // A state already at v9 is not migrated again.
-  assert.equal(
-    migrate(saved('openai/gpt-6-luna'), 9).ui?.tutor?.defaultModelId,
-    'openai/gpt-6-luna',
-  );
+  // Haiku chosen since then is a choice, and a state already past v9 is left alone.
+  for (const [chosen, version] of [
+    ['openai/gpt-6-luna', 9],
+    ['anthropic/claude-haiku-5.5', 10],
+  ] as const) {
+    assert.equal(migrate(saved(chosen), version).ui?.tutor?.defaultModelId, chosen);
+  }
 });
 
 test('partialize emits the same key set the pre-refactor build wrote', () => {
@@ -139,6 +155,7 @@ test('partialize emits the same key set the pre-refactor build wrote', () => {
     'autoScroll',
     'defaultModelId',
     'forceMode',
+    'movedFrom',
   ]);
 });
 

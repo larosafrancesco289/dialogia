@@ -194,8 +194,17 @@ const messages: Translation<typeof en> = {
   'settings.searchModel': 'Procurar outro modelo',
   'settings.searchModelLabel': 'Procurar um modelo para o tutor',
   'settings.modelHint': 'Todas as sessões de estudo usam este modelo.',
+  'settings.lessonCost': 'Uma aula custa cerca de {cost} com {model}',
+  'settings.useModelAt': 'Usar {model}, cerca de {cost} por aula',
+  'settings.useModel': 'Usar {model}',
   'settings.howItWorks':
     'Cada sessão de estudo monta um plano a partir da sua primeira mensagem e acompanha o que você sabe ao longo do caminho. O tutor passa para o próximo tema quando você quiser.',
+
+  // The update that moved lessons to a dearer model
+  'moved.notice':
+    'As aulas agora usam {model} e custam cerca de {cost} cada. Com {before}, custavam cerca de {costBefore}.',
+  'moved.back': 'Voltar para {before}',
+  'moved.keep': 'Continuar com {model}',
 
   // The tutor's greeting at the top of a learning session
   'welcome.first':

@@ -45,6 +45,8 @@ export type UiSearchSnapshot = {
 
 export type UiTutorSnapshot = {
   defaultModelId?: string;
+  /** The model lessons ran on before an update changed the default; gone once the learner has chosen. */
+  movedFrom?: string;
   forceMode?: boolean;
   autoScroll?: boolean;
 };

@@ -29,7 +29,7 @@ export type PersistedUiState = {
   chatDefaults?: ChatDefaults;
   flags?: Pick<UIFlags, 'experimentalTutor'>;
   debug?: Pick<UIDebugState, 'mode'>;
-  tutor?: Pick<UITutorState, 'defaultModelId' | 'forceMode' | 'autoScroll'>;
+  tutor?: Pick<UITutorState, 'defaultModelId' | 'movedFrom' | 'forceMode' | 'autoScroll'>;
   plan?: Pick<UIPlanState, 'rightPanelOpen'>;
 };
 

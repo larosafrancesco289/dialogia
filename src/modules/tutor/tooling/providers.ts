@@ -13,6 +13,7 @@ import {
 } from '@/lib/env/keys';
 import { ANTHROPIC_ENDPOINT, OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
 import { bareModelName } from '@/lib/models/defaultModels';
+import { resolveDynamicModelId } from '@/lib/models/dynamicDefaults';
 import { getModelCatalog } from '@/lib/transport/catalogs';
 import type { ModelDescriptor } from '@/lib/types';
 
@@ -86,12 +87,14 @@ export async function connectProvider(
         listed = [];
       }
     }
-    return ids.map(
-      (id) =>
+    return ids.map((named) => {
+      const id = resolveDynamicModelId(named, listed);
+      return (
         listed.find((m) => m.id === id) ??
         listed.find((m) => bareModelName(m.id) === bareModelName(id)) ??
-        stubModel(id, endpoint.id),
-    );
+        stubModel(id, endpoint.id)
+      );
+    });
   };
 
   return { provider, auth, describe };

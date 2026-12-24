@@ -202,8 +202,17 @@ const messages: Translation<typeof en> = {
   'settings.searchModel': 'Αναζήτηση άλλου μοντέλου',
   'settings.searchModelLabel': 'Αναζήτηση μοντέλου για τον δάσκαλο',
   'settings.modelHint': 'Κάθε μάθημα χρησιμοποιεί αυτό το μοντέλο.',
+  'settings.lessonCost': 'Ένα μάθημα κοστίζει περίπου {cost} με το {model}',
+  'settings.useModelAt': 'Χρήση του {model}, περίπου {cost} ανά μάθημα',
+  'settings.useModel': 'Χρήση του {model}',
   'settings.howItWorks':
     'Κάθε μάθημα φτιάχνει ένα πλάνο από το πρώτο σου μήνυμα και παρακολουθεί τι ξέρεις καθώς προχωράς. Ο δάσκαλος περνά στην επόμενη ενότητα όταν το θέλεις.',
+
+  // The update that moved lessons to a dearer model
+  'moved.notice':
+    'Τα μαθήματα γίνονται πλέον με το {model} και κοστίζουν περίπου {cost} το καθένα. Με το {before} κόστιζαν περίπου {costBefore}.',
+  'moved.back': 'Επιστροφή στο {before}',
+  'moved.keep': 'Διατήρηση του {model}',
 
   // The tutor's greeting at the top of a learning session
   'welcome.first':

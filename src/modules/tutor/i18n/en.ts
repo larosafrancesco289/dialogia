@@ -189,8 +189,17 @@ const en = {
   'settings.searchModel': 'Search for another model',
   'settings.searchModelLabel': 'Search for a tutor model',
   'settings.modelHint': 'Every learning session uses this model.',
+  'settings.lessonCost': 'A lesson costs about {cost} with {model}',
+  'settings.useModelAt': 'Use {model}, about {cost} a lesson',
+  'settings.useModel': 'Use {model}',
   'settings.howItWorks':
     'Each learning session drafts a plan from your first message and keeps track of what you know as you go. The tutor moves on to the next topic when you are ready.',
+
+  // The update that moved lessons to a dearer model
+  'moved.notice':
+    'Lessons now use {model}, about {cost} each. With {before} they cost about {costBefore}.',
+  'moved.back': 'Go back to {before}',
+  'moved.keep': 'Keep {model}',
 
   // The tutor's greeting at the top of a learning session
   'welcome.first':
