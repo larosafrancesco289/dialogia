@@ -15,6 +15,23 @@ export type ParsedToolCall =
     }
   | { ok: false; error: TutorError };
 
+type ParsedItem = z.infer<(typeof ARGS)['give_quiz']>['items'][number];
+
+/** Which items mark more than one choice right, or undefined when none does. */
+function ambiguousItems(items: readonly ParsedItem[]): string | undefined {
+  const problems = items.flatMap(({ correct }, i) => {
+    const marked = [...new Set(correct)];
+    return marked.length > 1 ? [`items.${i}: choices ${marked.join(' and ')} are all right`] : [];
+  });
+  return problems.length ? problems.join('; ') : undefined;
+}
+
+const asItem = <T extends ParsedItem>({ correct, explanation, ...item }: T) => ({
+  ...item,
+  correct: correct[0],
+  ...(explanation ? { explanation } : {}),
+});
+
 function isToolName(name: string): name is TutorToolName {
   return (TUTOR_TOOL_NAMES as readonly string[]).includes(name);
 }
@@ -62,6 +79,17 @@ export function parseTutorToolCall(name: string, rawArgs: unknown): ParsedToolCa
       },
     };
   }
+  const ambiguous = 'items' in parsed.data ? ambiguousItems(parsed.data.items) : undefined;
+  if (ambiguous) {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_arguments',
+        message: ambiguous,
+        hint: `Change their choices so that exactly one is right, and call ${name} again with every item.`,
+      },
+    };
+  }
   const command = toCommand(name, parsed.data);
   return adjusted.length ? { ok: true, command, adjusted } : { ok: true, command };
 }
@@ -76,7 +104,7 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         by: 'tutor',
         type: name,
         topic: args.topic,
-        items: args.items.map(({ topicId: nodeId, ...item }) => ({ ...item, nodeId })),
+        items: args.items.map(({ topicId: nodeId, ...item }) => ({ ...asItem(item), nodeId })),
       };
     }
     case 'propose_plan': {
@@ -91,8 +119,14 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
       };
     }
     case 'give_quiz': {
-      const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['give_quiz']>;
-      return { by: 'tutor', type: name, ...args, ...(nodeId ? { nodeId } : {}) };
+      const { topicId: nodeId, items, ...args } = data as z.infer<(typeof ARGS)['give_quiz']>;
+      return {
+        by: 'tutor',
+        type: name,
+        ...args,
+        items: items.map(asItem),
+        ...(nodeId ? { nodeId } : {}),
+      };
     }
     case 'record_evidence': {
       const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['record_evidence']>;

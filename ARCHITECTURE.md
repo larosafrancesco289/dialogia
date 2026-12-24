@@ -575,6 +575,10 @@ show it.
 Reopening a topic (more practice at a chapter break, or taking it up again) keeps its estimate;
 completing it again as mastered needs fresh work counted from the reopening.
 
+A model writes a quiz or diagnostic item in its schema's order, so the explanation comes before the
+choices, and the choices before the key. `correct` lists every choice that is right, and parsing
+(`engine/tools/parse.ts`) sends back a card where any item marks more than one.
+
 Every tutor turn runs the
 agent loop, reads a state block rendered from the log, and records on its reply
 (`Message.tutorSeq`) the log position it saw, so the next turn can tell the tutor what the learner

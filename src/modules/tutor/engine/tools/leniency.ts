@@ -119,21 +119,32 @@ export function loosen(
   return value;
 }
 
-/** A `correct` given as a letter ("B") or as the choice's own text, read as its index. */
-function correctIndex(item: unknown): unknown {
-  if (!isRecord(item) || typeof item.correct !== 'string' || !Array.isArray(item.choices)) {
-    return item;
-  }
-  const answer = item.correct.trim();
-  const byText = item.choices.findIndex(
+/** A right choice given as a letter ("B"), a numeral or the choice's own text, read as its index. */
+function choiceIndex(value: unknown, choices: unknown[]): unknown {
+  if (typeof value !== 'string') return value;
+  const answer = value.trim();
+  if (/^\d+$/.test(answer)) return Number(answer);
+  const byText = choices.findIndex(
     (choice) => typeof choice === 'string' && choice.trim() === answer,
   );
-  if (byText >= 0) return { ...item, correct: byText };
+  if (byText >= 0) return byText;
   if (/^[A-Fa-f]$/.test(answer)) {
     const index = answer.toUpperCase().charCodeAt(0) - 65;
-    if (index < item.choices.length) return { ...item, correct: index };
+    if (index < choices.length) return index;
   }
-  return item;
+  return value;
+}
+
+/** An item whose `correct` is one choice rather than a list, or with no explanation. */
+function relaxItem(item: unknown): unknown {
+  if (!isRecord(item)) return item;
+  const { choices, correct } = item;
+  const marked = Array.isArray(correct) ? correct : correct === undefined ? [] : [correct];
+  return {
+    ...item,
+    explanation: typeof item.explanation === 'string' ? item.explanation : '',
+    correct: Array.isArray(choices) ? marked.map((c) => choiceIndex(c, choices)) : marked,
+  };
 }
 
 /** Per-tool rules: fields that do not apply to the call being made are ignored. */
@@ -143,7 +154,7 @@ export function relax(name: TutorToolName, value: unknown, adjusted: string[]): 
   switch (name) {
     case 'give_quiz':
     case 'give_diagnostic':
-      if (Array.isArray(args.items)) args.items = args.items.map(correctIndex);
+      if (Array.isArray(args.items)) args.items = args.items.map(relaxItem);
       return args;
 
     case 'propose_plan':

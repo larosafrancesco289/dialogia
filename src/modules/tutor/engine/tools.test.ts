@@ -210,11 +210,21 @@ test('definitions are JSON-schema function tools with usage rules', () => {
     assert.ok(!('$schema' in params));
   }
   const quiz = TUTOR_TOOLS.give_quiz.function.parameters as {
-    properties: { items: { maxItems: number; items: { required: string[] } } };
+    properties: { items: { maxItems: number; items: { properties: object; required: string[] } } };
     required: string[];
   };
   assert.equal(quiz.properties.items.maxItems, 5);
-  assert.deepEqual(quiz.properties.items.items.required, ['question', 'choices', 'correct']);
+  assert.deepEqual(quiz.properties.items.items.required, [
+    'question',
+    'explanation',
+    'choices',
+    'correct',
+  ]);
+  assert.deepEqual(
+    Object.keys(quiz.properties.items.items.properties),
+    quiz.properties.items.items.required,
+    'the answer is reached before it is keyed',
+  );
   const complete = TUTOR_TOOLS.complete_topic.function.parameters as { required?: string[] };
   assert.equal(complete.required, undefined, 'how defaults to mastered');
 });

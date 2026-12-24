@@ -78,6 +78,9 @@ function checkChoiceItems(
     const count = checkCount(`Item ${n} choices`, choices.length, LIMITS.choices);
     if (count) return count;
     if (choices.some((c) => !c)) return invalid(`Item ${n} has an empty choice.`);
+    if (new Set(choices).size < choices.length) {
+      return invalid(`Item ${n} has the same choice twice.`);
+    }
     if (!Number.isInteger(item.correct) || item.correct < 0 || item.correct >= choices.length) {
       return invalid(
         `Item ${n}: correct must be the 0-based index of a choice (0 to ${choices.length - 1}).`,
