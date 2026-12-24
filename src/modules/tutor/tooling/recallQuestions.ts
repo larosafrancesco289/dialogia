@@ -25,7 +25,8 @@ async function fetchRows(
       const response = await fetch(`${ROWS}?${query}`);
       if (response.ok) page = await response.json();
       else if (attempt === 5) throw new Error(`${source.dataset}: HTTP ${response.status}`);
-      else await new Promise((resolve) => setTimeout(resolve, 3000 * attempt));
+      // It asks for a pause of a minute or more after many requests.
+      else await new Promise((resolve) => setTimeout(resolve, 20_000 * attempt));
     }
     total = page.num_rows_total;
     rows.push(...page.rows.map(({ row }) => row));
