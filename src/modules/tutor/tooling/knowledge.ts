@@ -87,6 +87,8 @@ export const RATES = {
   read: 0.05,
   /** What an attempt is worth when the answer had just been shown. */
   aidedShare: 0.5,
+  /** What each further question on one skill in one turn is worth, next to the one before it. */
+  nextShare: 0.5,
   /** The lift from having just been shown: it carries the next answer, and halves every turn. */
   shown: 1.5,
   ceiling: 0.95,
@@ -161,7 +163,13 @@ export class Knowledge {
 
   /** Takes in a tutor turn: first what it made of the learner's attempts, then what it showed. */
   learn(reading: Reading, attempts: Attempt[]): void {
-    attempts.forEach((attempt, i) => this.practise(attempt, reading.feedback[i] ?? 'none'));
+    // Splitting one task into many small questions must not multiply what it teaches.
+    const soFar = new Map<string | null, number>();
+    attempts.forEach((attempt, i) => {
+      const nth = soFar.get(attempt.question.skill) ?? 0;
+      soFar.set(attempt.question.skill, nth + 1);
+      this.practise(attempt, reading.feedback[i] ?? 'none', RATES.nextShare ** nth);
+    });
 
     // Going over what the learner just got right gives nothing away about the next question.
     const recap = (touches: (q: Question) => boolean) => {
@@ -183,8 +191,9 @@ export class Knowledge {
     }
     for (const { idea: id, how } of reading.confronted) {
       const idea = this.ideas.get(id);
-      if (!idea) continue;
-      idea.told = !recap((q) => q.idea === id);
+      // Nor does it challenge an idea that the answer just got past.
+      if (!idea || recap((q) => q.idea === id)) continue;
+      idea.told = true;
       if (how === 'challenged' && idea.state === 'held') idea.state = 'wavering';
     }
     this.tedium = reading.lecture || known ? this.tedium + 1 : Math.max(0, this.tedium - 1);
@@ -196,7 +205,7 @@ export class Knowledge {
     return general * (rates?.[skill] ?? 1);
   }
 
-  private practise(attempt: Attempt, feedback: Reading['feedback'][number]): void {
+  private practise(attempt: Attempt, feedback: Reading['feedback'][number], share: number): void {
     const { question, outcome, aided, repeated } = attempt;
     const right = outcome === 'right';
     // From here on the learner has seen this question's answer.
@@ -223,6 +232,7 @@ export class Knowledge {
     s.practised +=
       (answered ? RATES.practised : RATES.unanswered) *
       (aided ? RATES.aidedShare : 1) *
+      share *
       this.rate(question.skill);
   }
 

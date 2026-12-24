@@ -80,7 +80,8 @@ to obey its dice. Models are poor at both. They drop a wrong idea as soon as any
 The rules are few. Answering and then learning why teaches most, reading teaches little, and being
 handed the answer teaches nothing. An answer just shown carries the next one and then fades, so a
 right answer straight after an explanation proves little. A wrong idea survives being told it is
-wrong: it takes a challenge, then two unaided right answers. The same question again teaches nothing
+wrong: it takes a challenge, then two unaided right answers. Cutting a task into many small questions
+adds little, and the same question again teaches nothing
 once its answer was seen. Bored learners leave.
 
 `learner/outcome.json` holds the result: `gain`, the mean change in the chance of a right answer over

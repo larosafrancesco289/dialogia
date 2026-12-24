@@ -129,6 +129,28 @@ test('going over a right answer does not make the next one aided; correcting a w
   assert.equal(next('idea'), true);
 });
 
+test('going over a right answer is no challenge to the idea it got past', () => {
+  const after = (outcome: Attempt['outcome']) => {
+    const k = learner();
+    const confronted: Reading['confronted'] = [{ idea: 'across', how: 'challenged' }];
+    k.learn({ ...QUIET, confronted }, [attempt({ question: question('across'), outcome })]);
+    return k.ideasNow().across;
+  };
+  assert.equal(after('right'), 'held');
+  assert.equal(after('idea'), 'wavering');
+});
+
+test('many small questions in one turn never teach twice what one does', () => {
+  const gain = (n: number) => {
+    const k = learner();
+    const attempts = Array.from({ length: n }, () => attempt());
+    k.learn({ ...QUIET, feedback: attempts.map(() => 'explained') }, attempts);
+    return Math.log(k.skill('add') / (1 - k.skill('add'))) - Math.log(0.3 / 0.7);
+  };
+  assert.ok(gain(2) > gain(1));
+  assert.ok(gain(20) < 2 * gain(1) + 1e-9);
+});
+
 test('a question counts as repeated only once its answer was seen', () => {
   const k = learner();
   const q = question();
