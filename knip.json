@@ -5,6 +5,7 @@
     "src/modules/tutor/tooling/step.ts!",
     "src/modules/tutor/tooling/play.ts!",
     "src/modules/tutor/tooling/evals.ts!",
+    "src/modules/tutor/tooling/recall.ts!",
     "src/lib/cli/providerSmoke.ts!",
     "src/lib/csp.ts!",
     "e2e/bench/run.ts",
