@@ -8,13 +8,16 @@ import { apply, fold } from '@/modules/tutor/engine/fold';
 import { effectiveEvents } from '@/modules/tutor/engine/log';
 import { nextReadyNode, unmetPrerequisites } from '@/modules/tutor/engine/plan';
 import {
-  MASTERY_PRIOR,
-  MISCONCEPTION_CLEAR_MIN,
-  PRACTISING,
-  READY,
-  masteryBand,
-  percent,
-} from '@/modules/tutor/engine/rules';
+  goalIn,
+  goalLine,
+  moveAfter,
+  nextMove,
+  shownCount,
+  topicChecklist,
+  type ChecklistLine,
+  type LineStatus,
+  type NextMove,
+} from '@/modules/tutor/engine/checklist';
 import {
   DAY_MS,
   HOUR_MS,
@@ -23,15 +26,9 @@ import {
   lastStudiedAt,
 } from '@/modules/tutor/engine/review';
 import {
-  confidenceOf,
   currentNode,
   diagnosed,
-  openMisconceptions,
   remainingBudgets,
-  readyToComplete,
-  rightInARow,
-  rightSinceNoted,
-  startingEstimateCap,
   type DiagnosticRecord,
   type TutorPhase,
   type TutorState,
@@ -46,7 +43,7 @@ const PHASE_LINE: Record<TutorPhase, string> = {
   complete: 'complete (every topic is done; offer review or propose a new plan)',
 };
 
-const HOW_LABEL = { mastered: 'mastered', known: 'known already', skipped: 'skipped' } as const;
+const HOW_LABEL = { mastered: 'shown', known: 'known already', skipped: 'skipped' } as const;
 
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -70,7 +67,7 @@ function topicLine(
   now: number | undefined,
   due: ReadonlySet<string>,
 ): string {
-  const c = confidenceOf(state, node.id);
+  const { shown, total } = shownCount(state, node);
   const parts: string[] = [];
   if (node.status === 'completed') {
     parts.push(node.completedHow ? `done (${HOW_LABEL[node.completedHow]})` : 'done');
@@ -79,7 +76,7 @@ function topicLine(
   } else {
     parts.push('not started');
   }
-  parts.push(`${masteryBand(c)} ${percent(c)}%`);
+  parts.push(`${shown} of ${total} shown`);
   if (state.mastery[node.id]?.evidence.some((entry) => entry.carriedOver)) {
     parts.push('carried over from another chat');
   }
@@ -123,9 +120,6 @@ function skippedQuestions(state: TutorState): string[] {
     .flatMap((diagnostic) => diagnostic.items.map((item) => `- ${quote(item.question, 160)}`));
 }
 
-/** How many right answers in a row make another of the same kind tell the tutor nothing new. */
-const SAME_KIND_ENOUGH = 2;
-
 /** How many questions the tutor is reminded of per topic: the most recent. */
 const ASKED_SHOWN = 6;
 
@@ -168,87 +162,122 @@ function askedOnTopic(state: TutorState, nodeId: string, before: number): string
     .map((entry) => entry.line);
 }
 
-/** How many of the learner's recorded answers on the current topic the tutor is reminded of. */
-const ANSWERS_SHOWN = 4;
+const LINE_STATUS: Record<LineStatus, string> = {
+  unasked: 'not asked yet',
+  not_yet: 'latest answer wrong',
+  partly: 'latest answer partly right',
+  helped: 'right only with your help so far',
+  once: 'right once on their own, once more to go',
+  shown: 'shown',
+  said: 'they say they know it',
+};
 
-/**
- * What the tutor last recorded of the learner's own answers on a topic since
- * it was (re)opened, most recent last: the conversation's memory of practice,
- * as `askedOnTopic` is the cards', so a question they have answered is not put
- * to them again in new words.
- */
-function shownOnTopic(state: TutorState, nodeId: string): string[] {
-  const since = state.counts.evidenceAtReopen[nodeId] ?? 0;
-  return (state.mastery[nodeId]?.evidence ?? [])
-    .slice(since)
-    .filter(
-      (entry) =>
-        !!entry.eventId &&
-        entry.kind !== 'misconception' &&
-        (entry.source === 'observation' || entry.source === 'learner_said'),
-    )
-    .slice(-ANSWERS_SHOWN)
-    .map((entry) => `- ${entry.kind ?? 'observed'}: ${quote(entry.details, 100)}`);
+function lineStanding(line: ChecklistLine): string {
+  const last = line.tries.at(-1);
+  return [
+    LINE_STATUS[line.status],
+    ...(line.left ? ['tried enough for now, leave it'] : []),
+    ...(last && line.status !== 'shown' ? [`latest answer: ${quote(last.quote, 100)}`] : []),
+  ].join('; ');
 }
 
-function budgetsAllowDiagnostic(state: TutorState): boolean {
-  return remainingBudgets(state).diagnosticsLeft > 0;
+/** What the tutor calls a line: its number in the topic in progress, its words when it is elsewhere. */
+function lineName(state: TutorState, current: LearningPlanNode, line: ChecklistLine): string {
+  if (line.kind === 'mixup') return `the mix-up ${quote(line.text, 200)}`;
+  if (line.nodeId === current.id) return `line ${current.objectives.indexOf(line.text) + 1}`;
+  const topic = state.plan?.nodes.find((n) => n.id === line.nodeId)?.name ?? line.nodeId;
+  return `${quote(line.text, 200)}, from ${topic}`;
 }
 
-/**
- * What an open misconception still needs before it can be cleared, in the
- * engine's own count, so the tutor sees how close it is and what to ask next
- * instead of finding out from a refusal.
- */
-function misconceptionStatus(state: TutorState, node: LearningPlanNode, id: string): string {
-  const { own, helped } = rightSinceNoted(state, node.id, id);
-  if (own >= MISCONCEPTION_CLEAR_MIN) {
-    return `${own} right on their own since: if this belief would have got those wrong, call resolve_misconception now and go on to something new; if not, ask one it would get wrong`;
-  }
-  const count = `${own} of ${MISCONCEPTION_CLEAR_MIN} right on their own since`;
-  if (own === 0 && helped > 0) {
-    return `${count}; ${helped} right only after you told them the move, which does not count: ask one and leave the move to them`;
-  }
-  if (node.status === 'completed') return `${count}; its topic closed with this open`;
-  return count;
-}
-
-/**
- * The open misconceptions, those on the topic in progress first, each with
- * what it still needs. The guidance on testing them appears only while one is
- * open on the topic in progress: one on a later topic waits for that topic.
- */
-function misconceptionLines(
+/** A move as an instruction, given the line the question now waiting is on. */
+function moveWords(
   state: TutorState,
-  nodes: readonly LearningPlanNode[],
-  current: LearningPlanNode | undefined,
-): string[] {
-  const line = (node: LearningPlanNode) =>
-    openMisconceptions(state, node.id).map(
-      (m) =>
-        `- ${m.id} on ${node.id}${m.occurrences > 1 ? ` (seen ${m.occurrences}x)` : ''}: ${m.description} [${misconceptionStatus(state, node, m.id)}]`,
-    );
-  const here = current ? line(current) : [];
-  const elsewhere = nodes.filter((node) => node.id !== current?.id).flatMap(line);
-  const lines: string[] = [];
-  if (here.length) {
-    lines.push(
-      'Open misconceptions on this topic. Unless they ask to move on, make your next question test one: a new case where the belief gives a different answer from the right idea, with no hint. Where both give the same answer, a right one shows nothing:',
-      ...here,
-    );
-    if (openMisconceptions(state, current!.id).some((m) => m.occurrences > 1)) {
-      lines.push(
-        'One seen more than once has outlasted being told: have them work out or run a case where the belief goes visibly wrong, and say what they see, before you explain again.',
-      );
-    }
+  current: LearningPlanNode,
+  move: NextMove,
+  from?: ChecklistLine,
+): string {
+  if (move.kind === 'close') {
+    const left = move.left.map((line) => lineName(state, current, line));
+    return `close the topic: call complete_topic, then sum up what they can now do${left.length ? ` and say plainly what is still open (${left.join('; ')})` : ''}`;
   }
-  if (elsewhere.length) {
+  const { line } = move;
+  const name = lineName(state, current, line);
+  if (move.example) {
+    return `work one parallel example all the way through, every step shown, then ask them a near-copy on ${name}`;
+  }
+  if (line.kind === 'mixup') {
+    return `ask a question where this belief gives a different answer from the right idea, with no hint: ${quote(line.text, 200)}`;
+  }
+  if (move.goal) {
+    return `have them try ${name}: it is what they came for, so they meet it now, as a first try, before its topic. Say so in a few words`;
+  }
+  return from?.key === line.key
+    ? `ask another on ${name}, a new case of a different kind`
+    : `ask about ${name}`;
+}
+
+/** The topic in progress as its checklist, and what comes next by the engine's rules. */
+function checklistLines(state: TutorState, current: LearningPlanNode): string[] {
+  const { skills, mixups } = topicChecklist(state, current);
+  const lines = [
+    'What they should be able to do here. The app marks every answer; two right on their own, in separate turns, tick a line:',
+    ...skills.map((line, i) => `${i + 1}. ${line.text} [${lineStanding(line)}]`),
+  ];
+  if (mixups.length) {
     lines.push(
-      'Open misconceptions on other topics. Test each when the work reaches it:',
-      ...elsewhere,
+      'Mix-ups on this topic. The learner sees only the ones they have shown; never tell them another is on your list:',
+      ...mixups.map(
+        (line) =>
+          `- ${line.text} [${line.noted ? 'they showed it' : 'likely, not seen yet'}; ${line.settled ? 'cleared' : lineStanding(line)}]`,
+      ),
     );
   }
+  const now = nextMove(state);
+  const right = moveAfter(state, 'right');
+  const wrong = moveAfter(state, 'wrong');
+  // With a card open, the next step waits for their answers to it.
+  if (state.awaiting || !now || !right || !wrong) return lines;
+  if (now.kind === 'close') {
+    lines.push(
+      `Next: answer what they just wrote, then ${moveWords(state, current, now)}. If they want more practice instead, give it.`,
+    );
+    return lines;
+  }
+  const waiting = now.line;
+  lines.push(
+    `Next. The question now is on ${lineName(state, current, waiting)}.`,
+    `- If their message answers it right, on their own: say what was right in a sentence, then ${moveWords(state, current, right, waiting)}.`,
+    `- If it answers it wrong or only partly: help them with that, then ${moveWords(state, current, wrong, waiting)}.`,
+    `- If it answers nothing (a question, "I don't know", a request, or you have not asked yet): deal with what they wrote, then ${moveWords(state, current, now)}.`,
+  );
   return lines;
+}
+
+/** The skill they came for, until they have tried it. */
+function goalLines(state: TutorState): string[] {
+  const goal = goalLine(state);
+  const left = goalIn(state);
+  if (!goal || left == null) return [];
+  return [
+    `What they came for: ${quote(goal.text, 200)} [${goal.nodeId}]. Not tried yet; ${left ? `the app brings it in after ${count(left, 'more answer', 'more answers')} at the latest` : 'due now'}.`,
+  ];
+}
+
+/** Mix-ups they showed on other topics, waiting for the work to reach them. */
+function openElsewhere(state: TutorState, current: LearningPlanNode | undefined): string[] {
+  const lines = (state.plan?.nodes ?? [])
+    .filter((node) => node.id !== current?.id)
+    .flatMap((node) =>
+      topicChecklist(state, node)
+        .mixups.filter((line) => line.noted && !line.settled)
+        .map((line) => `- ${line.text} [${node.id}]`),
+    );
+  return lines.length
+    ? [
+        'Mix-ups they showed on other topics. Each gets its question when the work reaches it:',
+        ...lines,
+      ]
+    : [];
 }
 
 /** How many topics after the current one the tutor is shown the objectives of. */
@@ -285,7 +314,7 @@ function otherChatLines(records: readonly LearningRecord[]): string[] {
       `- [${record.chatId}] ${record.subject ? `${record.subject}: ` : ''}${record.goal}${record.finished ? ' (finished)' : ''}`,
       ...record.topics.map(
         (topic) =>
-          `  - ${topic.name}: ${RECORD_STATE[topic.state]}${topic.percent != null ? `, ${topic.percent}%` : ''}${topic.dueForReview ? ', due for a refresher' : ''}`,
+          `  - ${topic.name}: ${RECORD_STATE[topic.state]}${topic.total != null ? `, ${topic.shown} of ${topic.total} shown` : ''}${topic.dueForReview ? ', due for a refresher' : ''}`,
       ),
     ]),
   ];
@@ -312,12 +341,12 @@ function awaitingLine(state: TutorState): string | undefined {
 
 function controlsLine(flags: TutorFlags): string {
   const plan = flags.planEditable ? 'may change the plan' : 'may not change the plan';
-  const model = !flags.learnerModelVisible
-    ? 'does not see the learner model (do not quote mastery numbers)'
+  const checklist = !flags.learnerModelVisible
+    ? 'does not see the checklist (do not mention it)'
     : flags.learnerModelEditable
-      ? 'sees the learner model and may correct it'
-      : 'sees the learner model but may not correct it';
-  return `Learner controls: ${plan}; ${model}.`;
+      ? 'sees the checklist and may correct it'
+      : 'sees the checklist but may not correct it';
+  return `Learner controls: ${plan}; ${checklist}.`;
 }
 
 export type RenderOptions = {
@@ -361,8 +390,7 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
   lines.push(`Phase: ${PHASE_LINE[state.phase]}`);
 
   if (current) {
-    lines.push(`Current topic: ${current.name} [${current.id}]`);
-    lines.push(`Objectives: ${current.objectives.join('; ')}`);
+    lines.push(`Current topic: ${current.name} [${current.id}]`, ...checklistLines(state, current));
     const asked = askedOnTopic(state, current.id, before);
     if (asked.length) {
       lines.push(
@@ -370,27 +398,11 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
         ...asked,
       );
     }
-    const shown = shownOnTopic(state, current.id);
-    if (shown.length) {
-      lines.push(
-        'What their answers on this topic have shown so far, from your notes, the latest last. Take the next step from here:',
-        ...shown,
-      );
-    }
-    const inARow = rightInARow(state, current.id);
-    if (
-      inARow >= SAME_KIND_ENOUGH &&
-      !openMisconceptions(state, current.id).length &&
-      !readyToComplete(state, current.id)
-    ) {
-      lines.push(
-        `Their last ${inARow} answers here were right, on their own. Another of the same kind shows nothing new: ask about an objective they have not shown yet, or a case where a common wrong belief about this topic gives a different answer from the right idea.`,
-      );
-    }
+    lines.push(...goalLines(state));
     const later = laterTopicLines(state);
     if (later.length) {
       lines.push(
-        'Coming up in the plan, with their own objectives. Teach these there, not inside the current topic; work the learner does on them is evidence for that topic:',
+        'Coming up in the plan, with their own objectives. Teach these there, not inside the current topic:',
         ...later,
       );
     }
@@ -400,30 +412,20 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
   }
 
   if (plan) {
-    lines.push(
-      `Topics (building < ${percent(PRACTISING)}%, practising ${percent(PRACTISING)}-${percent(READY) - 1}%, ready >= ${percent(READY)}%):`,
-    );
+    lines.push('Topics:');
     for (const node of plan.nodes) lines.push(topicLine(state, node, now, dueIds));
     if (due.length) {
       const name = (id: string) => plan.nodes.find((n) => n.id === id)?.name ?? id;
+      const numbered = (id: string) =>
+        (plan.nodes.find((n) => n.id === id)?.objectives ?? [])
+          .map((objective, i) => `${i + 1}. ${objective}`)
+          .join('; ');
       lines.push(
-        `Due for a refresher, studied a while ago and not practised since: ${due.map((s) => `${name(s.nodeId)} [${s.nodeId}]`).join(', ')}.`,
+        'Due for a refresher, studied a while ago and not practised since:',
+        ...due.map((s) => `- ${name(s.nodeId)} [${s.nodeId}]: ${numbered(s.nodeId)}`),
       );
     }
-    lines.push(...misconceptionLines(state, plan.nodes, current));
-    const cleared = (current ? (state.mastery[current.id]?.misconceptions ?? []) : []).filter(
-      (m) => m.resolved,
-    );
-    if (cleared.length) {
-      lines.push(
-        `Cleared before on ${current!.id} (if one comes back, note it again with its id):`,
-        ...cleared.map((m) => {
-          const unshown =
-            m.resolvedBy === 'learner' && rightSinceNoted(state, current!.id, m.id).own === 0;
-          return `- ${m.id}: ${m.description}${unshown ? ' [cleared on their word, with no right answer of their own since: let one of your next questions be a case it would get wrong]' : ''}`;
-        }),
-      );
-    }
+    lines.push(...openElsewhere(state, current));
   }
 
   if (state.proposal) {
@@ -457,9 +459,7 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
     .filter((summary): summary is string => !!summary);
   lines.push(...summaries);
   if (plan && summaries.some((summary) => summary.includes('. Missed: '))) {
-    lines.push(
-      'A wrong belief those picks share is a misconception: if you have not noted it yet, note it now on the topic it belongs to, even one that comes later in the plan.',
-    );
+    lines.push('Those picks show what they believe: make the teaching confront it.');
   }
   const skipped = plan && state.phase !== 'complete' ? skippedQuestions(state) : [];
   if (skipped.length) {
@@ -477,19 +477,12 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
     state.awaiting?.kind !== 'diagnostic' &&
     heardBack &&
     !diagnosed(state) &&
-    budgetsAllowDiagnostic(state)
+    remainingBudgets(state).diagnosticsLeft > 0
   ) {
     lines.push(
       'No diagnostic yet. Unless they are new to the subject, see them try before you plan: give_diagnostic on the weak spot they named or the skill they claim, and on the other ideas their goal needs, so the plan rests on what they do.',
     );
   }
-  if (!plan && !state.proposal && heardBack) {
-    const cap = percent(startingEstimateCap(state));
-    lines.push(
-      `Starting estimates: in propose_plan, give a startingEstimate (up to ${cap}%) with a one-line reason only to a topic these answers show the learner already knows, not to the topics built on it; the rest start at ${percent(MASTERY_PRIOR)}%.`,
-    );
-  }
-
   const waiting = awaitingLine(state);
   if (waiting) lines.push(waiting);
 
@@ -512,9 +505,14 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
   return lines.join('\n');
 }
 
+const lineText = (state: TutorState, nodeId: string, mixupId = '') =>
+  state.mastery[nodeId]?.misconceptions.find((m) => m.id === mixupId)?.description ??
+  state.plan?.nodes.find((n) => n.id === nodeId)?.mixups?.find((m) => m.id === mixupId)?.text ??
+  mixupId;
+
 /**
  * Plain sentences for what the learner did after `seq`: answers, approvals,
- * and the quiet edits (sliders, mark known, flags) that never sent a message.
+ * and the quiet edits (mark known, flags) that never sent a message.
  * Replays the log so each change can say what it changed from.
  */
 export function learnerChangesSince(
@@ -534,7 +532,6 @@ export function learnerChangesSince(
 
   for (const event of sorted) {
     if (event.seq <= seq) continue;
-    const before = rolling;
     rolling = apply(rolling, event);
     if (event.by !== 'learner') continue;
 
@@ -573,9 +570,7 @@ export function learnerChangesSince(
       case 'topic_completed': {
         const topic = name(event.nodeId);
         if (event.how === 'known') {
-          lines.push(
-            `Marked ${topic} as already known (now ${percent(confidenceOf(rolling, event.nodeId))}%).`,
-          );
+          lines.push(`Marked ${topic} as already known.`);
         } else if (event.how === 'skipped') {
           lines.push(`Skipped ${topic}.`);
         } else {
@@ -586,12 +581,13 @@ export function learnerChangesSince(
       case 'topic_reopened':
         lines.push(`Reopened ${name(event.nodeId)} for more practice.`);
         break;
-      case 'evidence_recorded': {
-        if (event.kind === 'marked_known') break;
-        const from = percent(confidenceOf(before, event.nodeId));
-        const to = percent(confidenceOf(rolling, event.nodeId));
-        const why = event.kind === 'more_practice' ? ' by asking for more practice' : '';
-        lines.push(`Set ${name(event.nodeId)} to ${to}%${why} (was ${from}%).`);
+      case 'line_said': {
+        const words = event.objective ?? lineText(rolling, event.nodeId, event.mixupId);
+        lines.push(
+          event.say === 'known'
+            ? `Said they know ${quote(words, 200)} on ${name(event.nodeId)}. Take their word for it.`
+            : `Said they are not sure about ${quote(words, 200)} on ${name(event.nodeId)}. It is open again.`,
+        );
         break;
       }
       case 'misconception_resolved': {

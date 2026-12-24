@@ -13,7 +13,7 @@
 // that check what the app sent; DELETE /__requests clears them.
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { isLesson, tutorRound } from './tutor';
+import { isLesson, markAnswer, tutorRound } from './tutor';
 
 const PORT = Number(process.env.PORT || 4399);
 
@@ -122,7 +122,11 @@ async function chat(req: IncomingMessage, res: ServerResponse) {
       id: 'mock',
       object: 'chat.completion',
       choices: [
-        { index: 0, message: { role: 'assistant', content: 'Mock title' }, finish_reason: 'stop' },
+        {
+          index: 0,
+          message: { role: 'assistant', content: markAnswer(lastUser) ?? 'Mock title' },
+          finish_reason: 'stop',
+        },
       ],
     });
     return;

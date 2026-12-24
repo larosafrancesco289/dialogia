@@ -838,6 +838,7 @@ const messages: Translation<typeof en> = {
     'Τα μαθήματα εμφανίζονται εδώ μόνα τους, με την πρόοδό τους όπως είναι τώρα στη συζήτηση.',
   'memory.record.finished': 'Ολοκληρώθηκε {date}',
   'memory.record.progress': '{done} από {count} έγιναν · τελευταία μελέτη {date}',
+  'memory.record.shown': 'Έδειξες {shown} από {count}',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey': 'Αυτό το κλειδί απορρίφθηκε. Έλεγξέ το στις Ρυθμίσεις › Συνδέσεις.',

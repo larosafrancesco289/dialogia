@@ -1,16 +1,10 @@
 // Module: tutor engine command helpers
-// Responsibility: what the gate and both halves of `decide` share: the event emitter, errors and phase hints, topic lookup, argument cleanup, and the two commands both sides can issue (start a topic, resolve a misconception).
+// Responsibility: what the gate and both halves of `decide` share: the event emitter, errors and phase hints, topic lookup, argument cleanup, and starting a topic, which both sides can do.
 
 import type { LearningPlan, LearningPlanNode } from '@/lib/types';
 import type { TutorEvent, TutorEventDraft } from '@/modules/tutor/engine/events';
 import { findPlanNode, readyNodes, unmetPrerequisites } from '@/modules/tutor/engine/plan';
-import { MISCONCEPTION_CLEAR_MIN } from '@/modules/tutor/engine/rules';
-import {
-  openMisconceptions,
-  shownGone,
-  type TutorPhase,
-  type TutorState,
-} from '@/modules/tutor/engine/state';
+import type { TutorPhase, TutorState } from '@/modules/tutor/engine/state';
 import type {
   CommandContext,
   TutorError,
@@ -23,7 +17,7 @@ export class Emitter {
   constructor(
     private readonly state: TutorState,
     private readonly ctx: CommandContext,
-    private readonly by: 'tutor' | 'learner',
+    private readonly by: 'tutor' | 'learner' | 'system',
   ) {}
 
   push(draft: TutorEventDraft, by: 'tutor' | 'learner' | 'system' = this.by): TutorEvent {
@@ -53,7 +47,7 @@ export const PHASE_HINT: Record<TutorPhase, string> = {
   proposal:
     'A plan proposal is waiting for the learner. Answer their questions, or call propose_plan again to revise it.',
   teaching:
-    'A topic is in progress. Teach it, check understanding with give_quiz, record_evidence as you observe, and call complete_topic when it is mastered.',
+    'A topic is in progress. Teach it, ask what the state says comes next, and call complete_topic when it says the topic can close.',
   interlude:
     'A topic just finished and the learner is choosing what comes next. Call start_topic when they ask to go on.',
   complete:
@@ -151,55 +145,4 @@ export function startTopic(
   }
   out.push({ type: 'topic_started', nodeId: node.id });
   return null;
-}
-
-export function resolveMisconception(
-  state: TutorState,
-  cmd: { nodeId?: string; misconceptionId: string; note?: string },
-  by: 'tutor' | 'learner',
-  out: Emitter,
-): TutorError | null {
-  if (!state.plan) return resolveNode(state, cmd.nodeId, false).error ?? null;
-  const wanted = text(cmd.misconceptionId);
-  const everywhere = state.plan.nodes.map((n) => n.id);
-  // The misconception id is the key; a topic id only narrows the search, and
-  // one that does not hold the misconception is ignored rather than refused.
-  const named = text(cmd.nodeId) ? resolveNode(state, cmd.nodeId, false).node?.id : undefined;
-  const holds = (id: string) => !!state.mastery[id]?.misconceptions.some((m) => m.id === wanted);
-  const nodeIds = named && holds(named) ? [named] : everywhere;
-  for (const nodeId of nodeIds) {
-    const hit = state.mastery[nodeId]?.misconceptions.find((m) => m.id === wanted);
-    if (!hit) continue;
-    if (hit.resolved) {
-      if (by === 'tutor') return null;
-      return err(
-        'already_resolved',
-        `Misconception "${wanted}" is already resolved.`,
-        'Nothing to do; note it again if it comes back.',
-      );
-    }
-    // The learner's word stands on its own; the tutor's needs their answer behind it.
-    if (by === 'tutor' && !shownGone(state, nodeId, hit.id)) {
-      return err(
-        'needs_evidence',
-        `Not enough they did on their own since "${hit.id}" was noted shows it is gone: it takes ${MISCONCEPTION_CLEAR_MIN} right answers of their own, in separate turns.`,
-        'Give them a fresh question that this belief would get wrong, with no hint; when they have answered such questions right on their own, recorded each time, resolve it then.',
-      );
-    }
-    out.push({
-      type: 'misconception_resolved',
-      nodeId,
-      misconceptionId: hit.id,
-      ...(text(cmd.note) ? { note: text(cmd.note) } : {}),
-    });
-    return null;
-  }
-  const open = nodeIds.flatMap((id) => openMisconceptions(state, id).map((m) => `${m.id} (${id})`));
-  return err(
-    'unknown_misconception',
-    `There is no misconception "${wanted}".`,
-    open.length
-      ? `Set misconceptionId to one of the open misconceptions: ${open.join(', ')}.`
-      : 'There are no open misconceptions; stop calling resolve_misconception.',
-  );
 }

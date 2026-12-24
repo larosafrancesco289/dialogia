@@ -39,7 +39,6 @@ const TOOL_STRICT = 'agent_test_strict';
 const TOOL_LOOKUP = 'agent_test_lookup';
 const TOOL_STOP = 'agent_test_stop';
 const TOOL_SHOWN = 'agent_test_shown';
-const TOOL_KEPT = 'agent_test_kept';
 
 let stopController: AbortController | undefined;
 
@@ -88,12 +87,6 @@ before(async () => {
     result: { ok: true, shown: 'card' },
     endsTurn: 'after_text',
     resultBeforeText: { ok: true, shown: 'card', note: 'Introduce it.' },
-  }));
-  register(TOOL_KEPT, true, () => ({
-    usedTool: true,
-    usedContentTool: false,
-    result: { ok: true, kept: true },
-    quiet: true,
   }));
   register(TOOL_STOP, true, () => {
     stopController?.abort();
@@ -208,7 +201,7 @@ async function runAgentTurn(
       TOOL_LOOKUP,
       TOOL_STOP,
       TOOL_SHOWN,
-      TOOL_KEPT,
+      TOOL_NOTE,
     ]
   ).map(definition);
   const run = options.viaRunTurn
@@ -373,26 +366,10 @@ test('a card after an earlier round with words ends the turn without an introduc
   assert.equal(turn.message()?.content, 'Noted.');
 });
 
-test('a record kept without a reply asks for the whole reply, and says none was seen', async () => {
-  const turn = await runAgentTurn((round, callbacks) => {
-    if (round === 1) return reply(callbacks, '', [call(TOOL_KEPT)]);
-    return reply(callbacks, 'Here is the whole reply.');
-  });
-  await turn.run;
-
-  assert.equal(turn.requests.length, 2);
-  const result = JSON.parse(toolMessages(turn.requests[1].messages)[0].content);
-  assert.equal(result.kept, true, 'the result itself stays');
-  assert.match(result.reply, /No full reply has reached the user/);
-  assert.equal(turn.message()?.content, 'Here is the whole reply.');
-  // Later turns replay what the model read.
-  assert.match(String(turn.persisted.at(-1)?.toolRounds?.[0]?.calls[0].result), /No full reply/);
-});
-
 test('a turn that would end blank is asked once more, without tools', async () => {
   const turn = await runAgentTurn((round, callbacks) =>
     round < 3
-      ? reply(callbacks, '', round === 1 ? [call(TOOL_KEPT)] : undefined)
+      ? reply(callbacks, '', round === 1 ? [call(TOOL_NOTE)] : undefined)
       : reply(callbacks, 'Sorry, here it is.'),
   );
   await turn.run;
@@ -410,35 +387,6 @@ test('a turn still blank after that fails and says so', async () => {
   assert.equal(turn.requests.length, 2);
   assert.equal(turn.message()?.cutOff, 'failed');
   assert.ok(turn.message()?.cutOffReason);
-});
-
-test('a round that wrote its reply and only kept records ends the turn', async () => {
-  const written =
-    'Right: dividing both sides by two was the move. Now try one on your own: 2x = 8.';
-  const replied = await runAgentTurn((round, callbacks) => {
-    if (round === 1) return reply(callbacks, written, [call(TOOL_KEPT)]);
-    return reply(callbacks, written);
-  });
-  await replied.run;
-  assert.equal(replied.requests.length, 1);
-  assert.equal(replied.message()?.content, written);
-  assert.equal(replied.persisted.at(-1)?.toolRounds?.[0]?.text, written);
-
-  // No words yet, only a lead-in to the calls, or a call that did more than
-  // keep a record: the model goes on.
-  for (const first of [
-    (callbacks: StreamCallbacks | undefined) => reply(callbacks, '', [call(TOOL_KEPT)]),
-    (callbacks: StreamCallbacks | undefined) =>
-      reply(callbacks, 'Good, let me note that.', [call(TOOL_KEPT)]),
-    (callbacks: StreamCallbacks | undefined) =>
-      reply(callbacks, written, [call(TOOL_KEPT), call(TOOL_NOTE)]),
-  ]) {
-    const turn = await runAgentTurn((round, callbacks) =>
-      round === 1 ? first(callbacks) : reply(callbacks, 'Now try 2x = 8.'),
-    );
-    await turn.run;
-    assert.equal(turn.requests.length, 2);
-  }
 });
 
 test('agent loop caps its rounds and forbids tools on the last one', async () => {

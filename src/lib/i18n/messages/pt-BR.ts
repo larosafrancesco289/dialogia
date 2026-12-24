@@ -828,6 +828,7 @@ const messages: Translation<typeof en> = {
     'As sessões de estudo aparecem aqui sozinhas, com o progresso lido ao vivo da conversa.',
   'memory.record.finished': 'Concluída em {date}',
   'memory.record.progress': '{done} de {count} feitos · último estudo em {date}',
+  'memory.record.shown': '{shown} de {count} demonstrados',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey': 'Essa chave foi recusada. Confira em Configurações › Conexões.',

@@ -3,7 +3,7 @@ import type en from '@/modules/tutor/sample/words/en';
 
 const fr: Translation<typeof en> = {
   'open.about':
-    'Voici une leçon d’essai. Ma part a été écrite à l’avance, alors tu réponds en choisissant une réponse. Le plan, le quiz et les estimations marchent comme dans une vraie leçon.',
+    'Voici une leçon d’essai. Ma part a été écrite à l’avance, alors tu réponds en choisissant une réponse. Le plan, le quiz et la liste de ce que tu as montré marchent comme dans une vraie leçon.',
   'open.question':
     'Voici la question : **pourquoi fait-il plus chaud en été qu’en hiver ?** Choisis ce que tu penses vraiment. Une idée fausse est un bon point de départ.',
   'reply.distance': 'La Terre est plus près du Soleil en été.',
@@ -21,13 +21,11 @@ const fr: Translation<typeof en> = {
   'plan.warm': 'Ce qui rend l’été chaud',
   'plan.warm.distance': 'Vérifier si la distance au Soleil peut expliquer les saisons',
   'plan.warm.height': 'Expliquer comment la hauteur du Soleil change la chaleur que reçoit le sol',
+  'plan.warm.mixup': 'Tu pensais que la Terre est plus près du Soleil en été.',
   'plan.days': 'Jours longs et jours courts',
   'plan.days.why': 'Expliquer pourquoi les jours d’été sont plus longs que ceux d’hiver',
   'plan.world': 'Les saisons dans le monde',
   'plan.world.equator': 'Expliquer pourquoi il n’y a presque pas de saisons à l’équateur',
-  'start.distance': 'Tu as dit que la Terre est plus près du Soleil en été.',
-  'start.tilt': 'Tu as dit que les saisons viennent de l’inclinaison de la Terre.',
-  'start.unsure': 'Tu as dit ne pas en avoir la certitude.',
 
   'test.distance': 'Mettons ton idée à l’épreuve.',
   'test.unsure':
@@ -47,8 +45,6 @@ const fr: Translation<typeof en> = {
 
   'seen.says':
     'Exact. La distance réchaufferait toute la Terre en même temps, donc ce n’est pas elle qui fait l’été. D’ailleurs, la Terre est au plus près du Soleil début janvier, en plein hiver italien.',
-  'seen.note':
-    'Tu as vu qu’avec la distance, ce serait l’été en Italie et en Australie en même temps.',
   'closer.says':
     'C’est une idée astucieuse, et très répandue. Mais pencher ne rapproche cette moitié que de quelques milliers de kilomètres, et le Soleil est à environ 150 millions de kilomètres. La différence est bien trop petite pour se sentir. D’ailleurs, la Terre est au plus près du Soleil début janvier, en plein hiver italien.',
   'closer.idea':
@@ -57,7 +53,6 @@ const fr: Translation<typeof en> = {
     'Allons-y doucement. Si être plus près faisait l’été, toute la Terre se rapprocherait en même temps, et ce serait l’été partout à la fois. Or c’est l’hiver en Australie pendant que c’est l’été en Italie. Il y a donc autre chose de différent entre les deux moitiés.',
   'higher.says':
     'Oui, et c’est ce qui échappe à presque tout le monde. La distance compte à peine : la Terre est au plus près du Soleil début janvier, en plein hiver italien.',
-  'higher.note': 'Tu as expliqué que la lumière d’un Soleil plus haut arrive plus directement.',
   'only.says':
     'C’est un bon début. L’inclinaison compte parce qu’elle change la hauteur à laquelle le Soleil monte dans le ciel.',
 
@@ -67,11 +62,8 @@ const fr: Translation<typeof en> = {
   'reply.same': 'Elle se déplace, c’est tout. La lumière est aussi forte.',
   'spreads.says':
     'Exactement. Le Soleil haut de l’été, c’est la lampe tenue bien droite. Le Soleil bas de l’hiver, c’est la lampe penchée : la même lumière, étalée sur plus de sol.',
-  'spreads.note': 'Tu as trouvé que la lumière qui arrive de biais s’étale sur plus de sol.',
   'same.says':
     'Regarde la forme de la tache. Avec la lampe droite, c’est un petit cercle. De biais, elle s’étire en un long ovale. La même lumière couvre maintenant plus de table, donc chaque endroit en reçoit moins. Le Soleil bas de l’hiver fait la même chose avec le sol.',
-  'same.note':
-    'Tu t’attendais à ce que la lumière de biais soit aussi forte que celle qui vient d’en haut.',
 
   'quiz.intro':
     'En plus, les jours d’été sont plus longs, donc le sol a plus de temps pour se réchauffer. Maintenant, deux questions, sans mon aide.',
@@ -92,30 +84,30 @@ const fr: Translation<typeof en> = {
   'estimate.both': 'Les deux sont justes, et tu les as faites sans mon aide.',
   'estimate.one': 'Une juste, et une à revoir. La carte dit pourquoi.',
   'estimate.none': 'Elles étaient difficiles. La carte dit pourquoi pour chacune.',
-  'estimate.cleared': 'J’ai aussi noté comme éclaircie l’idée de se pencher plus près.',
-  'estimate.now': 'Je t’estime maintenant à **{percent}** sur ce sujet.',
+  'estimate.now':
+    'Cela fait **{shown} sur {total}** acquis sur ce sujet. Tu peux voir la liste, avec tes réponses, dans le panneau {hub}.',
   'estimate.ask':
-    'C’est une estimation, et je peux me tromper : tu sais sur ta propre compréhension des choses que je ne vois pas. Est-ce qu’elle te paraît juste ?',
-  'reply.agree': 'Elle me paraît à peu près juste.',
-  'reply.tooHigh': 'Elle me paraît trop haute.',
-  'reply.tooLow': 'Elle me paraît trop basse.',
-  'reply.how': 'D’où vient ce chiffre ?',
+    'C’est moi qui note les réponses, et je peux me tromper : tu sais sur ta propre compréhension des choses que je ne vois pas. Est-ce que ça te paraît juste ?',
+  'reply.agree': 'Ça me paraît juste.',
+  'reply.notSure': 'J’ai encore un doute sur l’un d’eux.',
+  'reply.knowMore': 'J’en sais plus que ça.',
+  'reply.how': 'Comment ça compte ?',
   'how.says':
-    'Chaque réponse l’a fait bouger. Une bonne réponse à un quiz la monte un peu. Appliquer une idée à quelque chose de nouveau la monte davantage. Une mauvaise réponse la baisse. Dans le panneau {hub}, tu peux ouvrir le sujet, voir chaque étape et la corriger quand tu veux.',
-  'how.ask': 'Alors, est-ce qu’elle te paraît juste ?',
+    'Deux réponses justes sans aide, à des moments différents, cochent un point. Une réponse fausse ne le coche pas, et une réponse où je t’ai aidé non plus. Dans le panneau {hub}, tu peux ouvrir un point, lire les réponses qui sont derrière et dire si quelque chose est faux.',
+  'how.ask': 'Alors, est-ce que ça te paraît juste ?',
 
   'agree.on':
     'Bien, alors nous sommes d’accord. Ensuite, nous passerions aux jours longs et aux jours courts.',
   'agree.practice':
     'Bien, alors nous sommes d’accord. Ensuite, nous ferions encore un peu d’exercice avant de continuer.',
   'lowered.says':
-    'C’est noté : elle est à {percent} maintenant. Ta propre assurance compte aussi, alors nous ferions plus d’exercice avant de continuer.',
+    'C’est noté : ce point est de nouveau ouvert, cela fait donc {shown} sur {total} maintenant. Ta propre assurance compte aussi, alors nous ferions plus d’exercice avant de continuer.',
   'raised.says':
-    'C’est noté : elle est à {percent} maintenant. Je vérifierais bientôt avec une question plus difficile, mais ta parole compte.',
+    'C’est noté : pour ce point, je te croirais sur parole et je ne le redemanderais pas. Le compte reste à {shown} sur {total}, car il ne compte que ce que tu as montré.',
   'end.says':
     'La leçon d’essai s’arrête ici. Dans une vraie leçon, tu écris tes propres réponses, tu choisis le sujet que tu veux, et tu peux ajouter tes notes.',
 
-  'aside.estimate': 'C’est noté : elle est à {percent} maintenant.',
+  'aside.estimate': 'C’est noté : cela fait {shown} sur {total} maintenant.',
   'aside.other': 'C’est noté.',
   'aside.carryOn': 'Reprenons où nous en étions.',
 };

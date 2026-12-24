@@ -4,6 +4,7 @@
 // multiple-choice answers are drawn from the scenario's error rates, so knowledge gaps show
 // up in the scores the engine records.
 
+import type { LineWord, ShownCount } from '@/modules/tutor/engine';
 import type { ModelMessage } from '@/lib/transport/contracts';
 import type { LearningPlan } from '@/lib/types';
 import type { IntakeQuestion } from '@/modules/tutor/engine';
@@ -35,7 +36,7 @@ export type ChapterChoice = { choice: 'go_on' | 'more_practice' | 'type'; messag
 
 export type QuietEdit =
   | { action: 'mark_known'; topicId: string }
-  | { action: 'adjust'; topicId: string; to: number };
+  | { action: 'say_line'; topicId: string; line: number; say: LineWord };
 
 /** mulberry32: small, seedable, good enough to make runs repeatable. */
 export function seededRandom(seed: number): () => number {
@@ -199,10 +200,10 @@ export class SimulatedStudent {
   async atChapterBreak(
     completed: string,
     next?: string,
-    estimate?: number,
+    count?: ShownCount,
   ): Promise<ChapterChoice> {
     const parsed = await this.ask(
-      `A chapter break appeared: "${completed}" is finished${estimate !== undefined ? ` and the tutor puts you at ${estimate}%` : ''}. You can press "${next ? `Go on: ${next}` : 'Go on'}", press "Not yet, more practice", or type a message instead.\n\nReply with JSON only: {"choice": "go_on" | "more_practice" | "type", "message": "<only when you type>"}`,
+      `A chapter break appeared: "${completed}" is finished${count ? ` with ${count.shown} of ${count.total} things on its list shown` : ''}. You can press "${next ? `Go on: ${next}` : 'Go on'}", press "Not yet, more practice", or type a message instead.\n\nReply with JSON only: {"choice": "go_on" | "more_practice" | "type", "message": "<only when you type>"}`,
     );
     const choice = parsed?.choice;
     if (choice === 'more_practice') return { choice };
@@ -220,11 +221,11 @@ export class SimulatedStudent {
         ? '{"action": "mark_known", "topicId": "<id>"} for a topic you already know well from class (never one you are weak on)'
         : undefined,
       canAdjust
-        ? '{"action": "adjust", "topicId": "<id>", "to": <0-100>} when a percentage is clearly wrong about you'
+        ? '{"action": "say_line", "topicId": "<id>", "line": <number>, "say": "known" | "unsure"} when a line of the topic in progress is clearly wrong about you'
         : undefined,
     ].filter(Boolean);
     const parsed = await this.ask(
-      `This is your learning plan and the tutor's estimate of you, as the side panel shows it:\n${view}\n\nYou may correct it without telling the tutor. Most of the time leave it alone. Allowed edits:\n${allowed.map((a) => `- ${a}`).join('\n')}\n\nReply with JSON only: {"edits": []}`,
+      `This is your learning plan and the checklist of what you have shown, as the side panel shows it:\n${view}\n\nYou may correct it without telling the tutor. Most of the time leave it alone. Allowed edits:\n${allowed.map((a) => `- ${a}`).join('\n')}\n\nReply with JSON only: {"edits": []}`,
     );
     const edits = Array.isArray(parsed?.edits) ? (parsed.edits as unknown[]) : [];
     const out: QuietEdit[] = [];
@@ -234,11 +235,17 @@ export class SimulatedStudent {
       if (typeof edit.topicId !== 'string') continue;
       if (edit.action === 'mark_known' && canMarkKnown) {
         out.push({ action: 'mark_known', topicId: edit.topicId });
-      } else if (edit.action === 'adjust' && canAdjust && typeof edit.to === 'number') {
+      } else if (
+        edit.action === 'say_line' &&
+        canAdjust &&
+        typeof edit.line === 'number' &&
+        (edit.say === 'known' || edit.say === 'unsure')
+      ) {
         out.push({
-          action: 'adjust',
+          action: 'say_line',
           topicId: edit.topicId,
-          to: Math.min(100, Math.max(0, edit.to)),
+          line: edit.line,
+          say: edit.say,
         });
       }
     }

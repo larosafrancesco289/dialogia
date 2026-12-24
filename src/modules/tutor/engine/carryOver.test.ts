@@ -1,26 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CARRIED_MAX,
   MASTERY_PRIOR,
-  STARTING_ESTIMATE_MAX,
-  explainTopic,
   fold,
   otherChatsRead,
   parseTutorEvent,
   parseTutorToolCall,
   renderStateBlock,
+  shownCount,
   step,
   tutorToolResult,
   withAdjustments,
   type TutorToolCommand,
 } from '@/modules/tutor/engine';
-import {
-  CALCULUS,
-  QUIZ_ITEMS,
-  harness,
-  master,
-  teaching,
-} from '@/modules/tutor/engine/testSupport';
+import { CALCULUS, QUIZ_ITEMS, harness, teaching } from '@/modules/tutor/engine/testSupport';
 import type { LearningRecord } from '@/lib/types';
 
 const SOURCE = 'chat-src';
@@ -28,7 +22,8 @@ const SOURCE = 'chat-src';
 /** A finished-ish earlier chat: Limits studied to 83%, Derivatives never touched. */
 function earlierChat() {
   const source = teaching();
-  master(source);
+  // Six right answers of their own.
+  for (let i = 0; i < 3; i += 1) source.show();
   return source.state;
 }
 
@@ -46,7 +41,7 @@ function continuing(carriedFrom: { chatId: string; topic: string }[] = []) {
 test('a carried-over topic starts from the source estimate at approval, capped, as evidence', () => {
   const source = earlierChat();
   const from = source.mastery.limits;
-  assert.ok(from.confidence > STARTING_ESTIMATE_MAX, 'the source is above the cap');
+  assert.ok(from.confidence > CARRIED_MAX, 'the source is above the cap');
 
   const h = harness();
   h.otherChats = { [SOURCE]: source };
@@ -57,7 +52,7 @@ test('a carried-over topic starts from the source estimate at approval, capped, 
 
   h.learner({ type: 'approve_plan', proposalId: h.state.proposal!.proposalId });
   const limits = h.state.mastery.limits;
-  assert.equal(limits.confidence, STARTING_ESTIMATE_MAX);
+  assert.equal(limits.confidence, CARRIED_MAX);
   assert.equal(limits.evidence.length, 1);
   assert.equal(limits.evidence[0].kind, 'placement');
   assert.deepEqual(limits.evidence[0].carriedOver, {
@@ -68,12 +63,6 @@ test('a carried-over topic starts from the source estimate at approval, capped, 
   });
   assert.equal(h.state.mastery.derivatives.confidence, MASTERY_PRIOR);
   assert.equal(h.state.plan!.subject, 'Calculus');
-
-  // Contestable like any estimate, and explained where it came from.
-  const why = explainTopic(h.state, 'limits')!;
-  assert.equal(why.settledAt, 0);
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.6 });
-  assert.equal(h.state.mastery.limits.confidence, 0.6);
 });
 
 test('replay is exact without the source chat, and survives storage', () => {
@@ -139,20 +128,17 @@ test('an earlier topic carries to one topic here: the topics built on it start f
   assert.match((read.adjusted as string[])[0], /topics\.1\.carriedFrom.*already carries over/);
 });
 
-test('a carried-over estimate never closes a topic without two of the learner’s own answers', () => {
+test('what an earlier chat showed ticks nothing here: the topic is still checked', () => {
   const h = harness();
   h.otherChats = { [SOURCE]: earlierChat() };
   h.tutor({ type: 'propose_plan', ...continuing([{ chatId: SOURCE, topic: 'Limits' }]) });
   h.learner({ type: 'approve_plan', proposalId: h.state.proposal!.proposalId });
-  h.tutor({ type: 'give_quiz', items: QUIZ_ITEMS });
-  const quizId = h.state.awaiting!.id;
-  h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q1', choice: 0 });
-  assert.ok(h.state.mastery.limits.confidence >= 0.8, 'ready on the number alone');
-  const thin = h.refuse({ by: 'tutor', type: 'complete_topic', how: 'mastered' });
-  assert.equal(thin.code, 'not_ready');
-  assert.match(thin.message, /only 1 of the 2/);
-
-  h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q2', choice: 1 });
+  assert.deepEqual(shownCount(h.state, h.state.plan!.nodes[0]), { shown: 0, total: 1 });
+  assert.equal(
+    h.refuse({ by: 'tutor', type: 'complete_topic', how: 'mastered' }).code,
+    'not_ready',
+  );
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' });
   assert.equal(h.state.plan!.nodes[0].status, 'completed');
 });
@@ -184,7 +170,7 @@ test('a revision keeps the subject it leaves out, and carries only into topics w
   h.otherChats = { [SOURCE]: earlierChat() };
   h.tutor({ type: 'propose_plan', ...continuing() });
   h.learner({ type: 'approve_plan', proposalId: h.state.proposal!.proposalId });
-  master(h);
+  h.show();
   const earned = h.state.mastery.limits.confidence;
   h.tutor({
     type: 'propose_plan',
@@ -230,7 +216,7 @@ const record = (chatId: string, studiedAt: number, subject?: string): LearningRe
   studiedAt,
   finished: false,
   topics: [
-    { name: 'Bayes’ rule', state: 'done', percent: 84, status: 'Done' },
+    { name: 'Bayes’ rule', state: 'done', shown: 2, total: 3, status: 'Done' },
     { name: 'Base rates', state: 'ready', status: 'Up next' },
   ],
 });
@@ -244,7 +230,7 @@ test('before a plan, the state block lists the five most recently studied other 
   assert.match(block, /other tutor chats, most recently studied first/);
   assert.match(
     block,
-    /- \[c6\] Probability: Goal of c6\n {2}- Bayes’ rule: done, 84%\n {2}- Base rates: not started/,
+    /- \[c6\] Probability: Goal of c6\n {2}- Bayes’ rule: done, 2 of 3 shown\n {2}- Base rates: not started/,
   );
   assert.ok(block.indexOf('[c6]') < block.indexOf('[c2]'));
   assert.doesNotMatch(block, /\[c1\]/);

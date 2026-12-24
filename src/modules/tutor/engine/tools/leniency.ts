@@ -12,31 +12,8 @@
 import { z } from 'zod';
 import { isRecord } from '@/lib/utils/guards';
 import type { TutorToolName } from '@/modules/tutor/engine/commands';
-import {
-  STARTING_ESTIMATE_MAX,
-  WEIGHT_MAX,
-  WEIGHT_MIN,
-  percent,
-} from '@/modules/tutor/engine/rules';
 
 const PLACEHOLDER_WORDS = new Set(['none', 'null', 'n/a', 'na', 'undefined', 'nil']);
-
-/**
- * Fields a tool no longer has. A model that still sends one (GPT-6 Luna sent
- * record_evidence's old setTo on every call) has it dropped without a word:
- * naming it back on every call would teach nothing.
- */
-const RETIRED_FIELDS: Partial<Record<TutorToolName, readonly string[]>> = {
-  record_evidence: ['setTo'],
-};
-
-export function retire(name: TutorToolName, input: unknown): unknown {
-  const retired = RETIRED_FIELDS[name];
-  if (!retired || !isRecord(input)) return input;
-  return Object.fromEntries(
-    Object.entries(input).filter(([key]) => !retired.includes(camelCase(key))),
-  );
-}
 
 /** Keys a model tends to use for a field the schema names differently. */
 const KEY_ALIASES: Record<string, string> = { nodeId: 'topicId', node: 'topicId' };
@@ -135,14 +112,15 @@ function choiceIndex(value: unknown, choices: unknown[]): unknown {
   return value;
 }
 
-/** An item whose `correct` is one choice rather than a list, or with no explanation. */
+/** An item whose `correct` is one choice rather than a list, whose objective is a number, or with no explanation. */
 function relaxItem(item: unknown): unknown {
   if (!isRecord(item)) return item;
-  const { choices, correct } = item;
+  const { choices, correct, objective } = item;
   const marked = Array.isArray(correct) ? correct : correct === undefined ? [] : [correct];
   return {
     ...item,
     explanation: typeof item.explanation === 'string' ? item.explanation : '',
+    ...(typeof objective === 'number' ? { objective: String(objective) } : {}),
     correct: Array.isArray(choices) ? marked.map((c) => choiceIndex(c, choices)) : marked,
   };
 }
@@ -173,43 +151,9 @@ export function relax(name: TutorToolName, value: unknown, adjusted: string[]): 
           adjusted.push(`ignored topics.${i}.carriedFrom: it needs both a chatId and a topic`);
           delete next.carriedFrom;
         }
-        const estimate = next.startingEstimate;
-        if (isRecord(estimate)) {
-          let v = estimate.value;
-          if (typeof v === 'number' && v > 1 && v <= 100) v = v / 100;
-          if (typeof v !== 'number' || v <= 0) {
-            // No value, or zero: a placeholder, not a placement.
-            delete next.startingEstimate;
-          } else if (v > STARTING_ESTIMATE_MAX) {
-            adjusted.push(
-              `topics.${i}.startingEstimate capped at ${percent(STARTING_ESTIMATE_MAX)}%: the tutor still checks a topic before it counts as ready`,
-            );
-            next.startingEstimate = { ...estimate, value: STARTING_ESTIMATE_MAX };
-          } else {
-            next.startingEstimate = { ...estimate, value: v };
-          }
-        }
         return next;
       });
       return args;
-
-    case 'record_evidence': {
-      if (args.weight === 0) delete args.weight;
-      const sources = ['observation', 'learner_said'];
-      if (args.source !== undefined && !sources.includes(String(args.source))) {
-        adjusted.push(`ignored source "${String(args.source)}": recorded as "observation"`);
-        delete args.source;
-      }
-      if (
-        typeof args.weight === 'number' &&
-        (args.weight > WEIGHT_MAX || args.weight < WEIGHT_MIN)
-      ) {
-        const clamped = Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, args.weight));
-        adjusted.push(`weight clamped to ${clamped}`);
-        args.weight = clamped;
-      }
-      return args;
-    }
 
     default:
       return args;

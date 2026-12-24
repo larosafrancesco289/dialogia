@@ -833,6 +833,7 @@ const messages: Translation<typeof en> = {
     'Las sesiones de estudio aparecen aquí solas, con su progreso leído en directo del chat.',
   'memory.record.finished': 'Terminada el {date}',
   'memory.record.progress': '{done} de {count} hechos · último estudio el {date}',
+  'memory.record.shown': '{shown} de {count} demostrados',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey': 'Se rechazó esa clave. Revísala en Ajustes › Conexiones.',

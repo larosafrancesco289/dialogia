@@ -15,8 +15,8 @@ import { createAssistantMessage, createUserMessage } from '@/lib/messages/create
 import { appendMessagesToChat, getMessagesForChat, findMessage } from '@/lib/messages/transcripts';
 import type { ResolvedTurnSettings } from '@/lib/settings/resolve';
 import { buildTutorComposeContribution } from '@/modules/tutor/agent/compose';
-import { STARTING_ESTIMATE_MAX, remainingBudgets } from '@/modules/tutor/engine';
-import { CALCULUS, MASTERY_ITEMS, QUIZ_ITEMS } from '@/modules/tutor/engine/testSupport';
+import { CARRIED_MAX, remainingBudgets, type AppCommand } from '@/modules/tutor/engine';
+import { CALCULUS, QUIZ_ITEMS } from '@/modules/tutor/engine/testSupport';
 import { cardsForMessage } from '@/modules/tutor/ui/messageViews';
 import { tutorSaveFailedNotice } from '@/modules/tutor/store/tutorLog';
 import { makeChat } from './helpers/makeChat';
@@ -445,37 +445,30 @@ async function teachingChat() {
   return { id, store };
 }
 
+/** The app marking a typed answer right, on the only skill of Limits. */
+const mark = (quote: string): AppCommand => ({
+  by: 'app',
+  type: 'mark_answer',
+  nodeId: 'limits',
+  line: { nodeId: 'limits', objective: CALCULUS.nodes[0].objectives[0] },
+  result: 'right',
+  helped: false,
+  quote,
+  tested: [],
+  shown: [],
+});
+
 test('concurrent dispatches for one chat run in turn and lose nothing', async () => {
   const { id, store } = await teachingChat();
   const { dispatchTutor } = store.getState();
 
   // Tool calls of two replies, and a click racing them.
   const results = await Promise.all([
+    dispatchTutor(id, mark('Solved one'), { by: 'app', messageId: 'm1' }),
+    dispatchTutor(id, mark('Explained why'), { by: 'app', messageId: 'm2' }),
     dispatchTutor(
       id,
-      {
-        by: 'tutor',
-        type: 'record_evidence',
-        kind: 'applied',
-        note: 'Solved one',
-        source: 'observation',
-      },
-      { by: 'tutor', messageId: 'm1' },
-    ),
-    dispatchTutor(
-      id,
-      {
-        by: 'tutor',
-        type: 'record_evidence',
-        kind: 'explained',
-        note: 'Explained why',
-        source: 'observation',
-      },
-      { by: 'tutor', messageId: 'm2' },
-    ),
-    dispatchTutor(
-      id,
-      { by: 'learner', type: 'adjust_mastery', nodeId: 'limits', setTo: 0.9 },
+      { by: 'learner', type: 'flag_review', nodeId: 'limits', flagged: true },
       { by: 'learner' },
     ),
     dispatchTutor(
@@ -497,10 +490,10 @@ test('concurrent dispatches for one chat run in turn and lose nothing', async ()
     'one gapless sequence',
   );
   assert.equal(new Set(events.map((e) => e.id)).size, events.length);
-  // Each saw the one before: the learner's 90% let the topic complete as mastered.
+  // Each saw the one before: the second right answer let the topic complete as mastered.
   assert.deepEqual(
     state.mastery.limits.evidence.map((e) => e.kind),
-    ['applied', 'explained', 'adjusted'],
+    ['applied', 'applied'],
   );
   assert.equal(state.phase, 'interlude');
   // Every result's `before` is the state the previous dispatch produced.
@@ -588,7 +581,7 @@ test('a dispatch decides only after the one before it is on disk', async () => {
     await Promise.all([
       dispatchTutor(
         id,
-        { by: 'tutor', type: 'note_misconception', description: 'Plugs in before simplifying' },
+        { by: 'tutor', type: 'give_quiz', items: QUIZ_ITEMS },
         { by: 'tutor', messageId: 'm3' },
       ),
       dispatchTutor(
@@ -690,11 +683,7 @@ async function chatWithTranscript() {
     { by: 'learner', messageId: 'm2' },
   );
   const seenByM3 = store.getState().tutorSessions[id].state.lastSeq;
-  await dispatchTutor(
-    id,
-    { by: 'tutor', type: 'record_evidence', kind: 'applied', note: 'Later', source: 'observation' },
-    { by: 'tutor', messageId: 'm3' },
-  );
+  await dispatchTutor(id, mark('Later'), { by: 'app', messageId: 'm3' });
   let clock = 1_000;
   const user = (msgId: string, content: string, ledger = false) =>
     createUserMessage({ id: msgId, chatId: id, content, createdAt: (clock += 1), ledger });
@@ -858,17 +847,7 @@ test('a failed write is sent again with the next one, so the disk never has a ho
     assert.equal(store.getState().ui.notice, tutorSaveFailedNotice(), 'a failed retry is');
 
     // The next write carries both unsaved ones ahead of its own.
-    await dispatchTutor(
-      id,
-      {
-        by: 'tutor',
-        type: 'record_evidence',
-        kind: 'applied',
-        note: 'Solved',
-        source: 'observation',
-      },
-      { by: 'tutor', messageId: 'm2' },
-    );
+    await dispatchTutor(id, mark('Solved'), { by: 'app', messageId: 'm2' });
   } finally {
     repository.appendTutorEvents = original;
   }
@@ -940,29 +919,11 @@ test('an append at a position another tab took reloads the log and decides again
   tabB.setState({ chats: tabA.getState().chats });
   await tabB.getState().ensureTutorSession(id);
 
-  await tabA.getState().dispatchTutor(
-    id,
-    {
-      by: 'tutor',
-      type: 'record_evidence',
-      kind: 'applied',
-      note: 'In A',
-      source: 'observation',
-    },
-    { by: 'tutor', messageId: 'm2' },
-  );
+  await tabA.getState().dispatchTutor(id, mark('In A'), { by: 'app', messageId: 'm2' });
   // Tab B still thinks the next position is free.
-  const result = await tabB.getState().dispatchTutor(
-    id,
-    {
-      by: 'tutor',
-      type: 'record_evidence',
-      kind: 'explained',
-      note: 'In B',
-      source: 'observation',
-    },
-    { by: 'tutor', messageId: 'm3' },
-  );
+  const result = await tabB
+    .getState()
+    .dispatchTutor(id, mark('In B'), { by: 'app', messageId: 'm3' });
   assert.equal(result.ok, true);
 
   const stored = await repository.loadTutorEvents(id);
@@ -1024,17 +985,7 @@ test('deleting a chat mid-dispatch leaves no events behind and refuses what was 
   };
   try {
     const { dispatchTutor } = store.getState();
-    const inFlight = dispatchTutor(
-      id,
-      {
-        by: 'tutor',
-        type: 'record_evidence',
-        kind: 'applied',
-        note: 'Late',
-        source: 'observation',
-      },
-      { by: 'tutor', messageId: 'm2' },
-    );
+    const inFlight = dispatchTutor(id, mark('Late'), { by: 'app', messageId: 'm2' });
     const queued = dispatchTutor(
       id,
       { by: 'learner', type: 'flag_review', nodeId: 'limits', flagged: true },
@@ -1057,24 +1008,13 @@ test('deleting a chat mid-dispatch leaves no events behind and refuses what was 
   assert.ok(!exported.tutorEvents.some((e) => e.chatId === id));
 });
 
-/** A tutor chat on disk whose Limits is past READY from a full-length quiz answered in full. */
+/** A tutor chat on disk where Limits has been shown many times over. */
 async function studiedChat() {
   const { id, store } = await teachingChat();
-  const { dispatchTutor: teach } = store.getState();
-  await teach(id, { by: 'tutor', type: 'give_quiz', items: MASTERY_ITEMS }, { by: 'tutor' });
-  const quizId = store.getState().tutorSessions[id].state.awaiting!.id;
-  for (const [i, item] of MASTERY_ITEMS.entries()) {
-    await teach(
-      id,
-      {
-        by: 'learner',
-        type: 'answer_quiz_item',
-        quizId,
-        itemId: `q${i + 1}`,
-        choice: item.correct,
-      },
-      { by: 'learner' },
-    );
+  for (let i = 0; i < 6; i += 1) {
+    await store
+      .getState()
+      .dispatchTutor(id, mark('Right'), { by: 'app', messageId: `studied-${i}` });
   }
   return { id, studied: store.getState().tutorSessions[id].state.mastery.limits.confidence };
 }
@@ -1118,8 +1058,8 @@ test('a plan carries a topic over from another tutor chat, whose log is loaded t
   const [entry] = store.getState().tutorSessions[id].state.mastery.limits.evidence;
   assert.equal(entry.carriedOver?.chatId, source);
   assert.equal(entry.carriedOver?.estimate, studied);
-  assert.ok(studied > STARTING_ESTIMATE_MAX, 'the source is above the cap');
-  assert.equal(entry.setTo, STARTING_ESTIMATE_MAX);
+  assert.ok(studied > CARRIED_MAX, 'the source is above the cap');
+  assert.equal(entry.setTo, CARRIED_MAX);
   // What was read is on disk with the event, for a replay that never reads the source.
   const stored = await repository.loadTutorEvents(id);
   assert.ok(stored.some((row) => (row as { carriedOver?: unknown }).carriedOver));

@@ -67,9 +67,9 @@ test('kinds drive the scheduler predicates', () => {
   assert.equal(getToolKind('web_search'), 'action');
   assert.equal(isSearchTool('web_search'), true);
   assert.equal(isContentTool('give_quiz'), true);
-  assert.equal(getToolKind('record_evidence'), 'action');
-  assert.equal(isContentTool('record_evidence'), false);
-  assert.equal(isMetaTool('record_evidence'), false);
+  assert.equal(getToolKind('complete_topic'), 'action');
+  assert.equal(isContentTool('complete_topic'), false);
+  assert.equal(isMetaTool('complete_topic'), false);
 });
 
 test('unknown names are inert rather than throwing', () => {

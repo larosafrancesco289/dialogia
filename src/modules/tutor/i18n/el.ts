@@ -23,18 +23,29 @@ const messages: Translation<typeof en> = {
   },
   'hub.hours': { one: 'περίπου {count} ώρα συνολικά', other: 'περίπου {count} ώρες συνολικά' },
   'hub.hint':
-    'Κάθε ποσοστό είναι η εκτίμηση του δασκάλου για το πόσο καλά ξέρεις την ενότητα. Άνοιξε μια ενότητα για να δεις γιατί.',
+    'Ένα σημείο τσεκάρεται όταν το κάνεις σωστά δύο φορές χωρίς βοήθεια, σε διαφορετικές απαντήσεις. Άνοιξέ το για να διαβάσεις τις απαντήσεις σου.',
   'hub.hintCorrect':
-    'Κάθε ποσοστό είναι η εκτίμηση του δασκάλου για το πόσο καλά ξέρεις την ενότητα. Άνοιξε μια ενότητα για να δεις γιατί ή για να τη διορθώσεις.',
+    'Ένα σημείο τσεκάρεται όταν το κάνεις σωστά δύο φορές χωρίς βοήθεια, σε διαφορετικές απαντήσεις. Άνοιξέ το για να διαβάσεις τις απαντήσεις σου ή για να πεις πού κάνει λάθος η λίστα.',
+  'hub.count': '{shown} από {count}',
+  'hub.shown': 'Έδειξες {shown} από {count}',
+  'hub.goal': 'Αυτό που θέλεις να μάθεις',
+  'hub.goalNext': 'Έρχεται αμέσως μετά.',
+  'hub.goalIn': {
+    one: 'Θα το δοκιμάσεις το πολύ σε {count} απάντηση.',
+    other: 'Θα το δοκιμάσεις το πολύ σε {count} απαντήσεις.',
+  },
+  'hub.mixups': {
+    one: 'Μένει {count} συνηθισμένη παρανόηση να ελεγχθεί εδώ. Θα τη δεις μόνο αν φανεί σε μια απάντηση.',
+    other:
+      'Μένουν {count} συνηθισμένες παρανοήσεις να ελεγχθούν εδώ. Θα δεις κάποια μόνο αν φανεί σε μια απάντηση.',
+  },
+  'hub.before': 'Από πριν από αυτή τη λίστα',
+  'hub.notSure': 'Εδώ έχω αμφιβολίες',
   'hub.toClear': {
     one: '{count} πράγμα να ξεκαθαρίσει',
     other: '{count} πράγματα να ξεκαθαρίσουν',
   },
   'hub.objectives': 'Θα μπορείς να',
-  'hub.seemsWrong': 'Δεν σου φαίνεται σωστό;',
-  'hub.correct': 'Διόρθωση της εκτίμησης',
-  'hub.tooHigh': 'Πολύ υψηλή',
-  'hub.tooLow': 'Πολύ χαμηλή',
   'hub.toClearLabel': 'Να ξεκαθαρίσει',
   'hub.gotIt': 'Τώρα το κατάλαβα',
   'hub.startsOnce': 'Ξεκινά μόλις τελειώσεις {topics}.',
@@ -48,6 +59,26 @@ const messages: Translation<typeof en> = {
   'hub.done': 'Τέλος',
   'hub.editPlan': 'Επεξεργασία πλάνου',
 
+  // A line of a topic's checklist: where it stands, and how each answer on it went
+  'line.unasked': 'Δεν ρωτήθηκε ακόμα',
+  'line.now': 'Είναι η τωρινή ερώτηση',
+  'line.notYet': 'Όχι ακόμα',
+  'line.partly': 'Εν μέρει σωστό ως τώρα',
+  'line.helped': 'Σωστό, με βοήθεια',
+  'line.once': 'Σωστό μία φορά χωρίς βοήθεια',
+  'line.shown': 'Σωστό δύο φορές χωρίς βοήθεια',
+  'line.said': 'Είπες ότι το ξέρεις',
+  'line.cleared': 'Ξεκαθάρισε: σωστό δύο φορές από τότε',
+  'line.saidCleared': 'Το σημείωσες ως ξεκαθαρισμένο',
+  'line.onceSince': 'Σωστό μία φορά από τότε',
+  'line.left': {
+    one: 'Μένει για αργότερα, μετά από {count} προσπάθεια',
+    other: 'Μένει για αργότερα, μετά από {count} προσπάθειες',
+  },
+  'answer.right': 'Σωστό',
+  'answer.helped': 'Σωστό, με βοήθεια',
+  'answer.partly': 'Εν μέρει σωστό',
+
   // Coming back to topics studied a while ago
   'review.title': 'Ώρα για επανάληψη',
   'review.hint': 'Λίγες γρήγορες ερωτήσεις τώρα σε βοηθούν να κρατήσεις όσα έμαθες.',
@@ -57,22 +88,11 @@ const messages: Translation<typeof en> = {
     other: 'Μελετήθηκε πριν από {count} μέρες',
   },
   'review.now': 'Επανάληψη τώρα',
-  'why.title': 'Γιατί {percent}',
-  'why.starting': 'Αρχική εκτίμηση',
-  'why.carriedBefore': 'Μεταφέρθηκε από πριν',
-  'why.now': 'Τώρα',
-  'why.morePractice': 'Ζήτησες περισσότερη εξάσκηση',
-  'why.markedKnown': 'Το σημείωσες ως γνωστό',
-  'why.corrected': 'Τη διόρθωσες εσύ',
-  'why.told': 'Το είπες στον δάσκαλο',
-  'why.byTutor': 'Την όρισε ο δάσκαλος',
 
-  // Margin notes and "Why N%": what moved an estimate
+  // What is known of a topic from outside its checklist
   'carried.elsewhere': '{topic} σε άλλο μάθημα',
   'carried.inChat': '{topic} στο {title}',
-  'carried.plain': 'Μεταφέρθηκε από {from} ({estimate}, {date}).',
-  'carried.capped':
-    'Μεταφέρθηκε από {from} ({estimate}, {date}), με ανώτατο όριο {cap} μέχρι να απαντήσεις εδώ {questions} ερωτήσεις.',
+  'carried.plain': 'Το έχεις ξαναμελετήσει: {from} ({date}). Εδώ θα το δείξεις ξανά.',
   'note.fromBefore': 'Από όσα είπες πριν από το πλάνο',
   'note.markedKnown': 'Σημειώθηκε ως ήδη γνωστό.',
   'note.you': 'Εσύ ',
@@ -80,20 +100,6 @@ const messages: Translation<typeof en> = {
   'note.quizWrong': 'Έχασες μια ερώτηση του κουίζ: «{question}»',
   'note.checkRight': 'Απάντησες σωστά σε μια ερώτηση του γρήγορου ελέγχου: «{question}»',
   'note.checkWrong': 'Έχασες μια ερώτηση του γρήγορου ελέγχου: «{question}»',
-  'note.quizOneRight': 'Σωστή η ερώτηση του κουίζ',
-  'note.quizOneMissed': 'Λάθος η ερώτηση του κουίζ',
-  'note.checkOneRight': 'Σωστή η ερώτηση του γρήγορου ελέγχου',
-  'note.checkOneMissed': 'Λάθος η ερώτηση του γρήγορου ελέγχου',
-  'note.quizScore': {
-    one: '{right} από {count} ερώτηση του κουίζ σωστή',
-    other: '{right} από {count} ερωτήσεις του κουίζ σωστές',
-  },
-  'note.checkScore': {
-    one: '{right} από {count} ερώτηση του γρήγορου ελέγχου σωστή',
-    other: '{right} από {count} ερωτήσεις του γρήγορου ελέγχου σωστές',
-  },
-  'note.feltHigh': 'Είπες ότι η εκτίμηση σου φάνηκε πολύ υψηλή',
-  'note.feltLow': 'Είπες ότι η εκτίμηση σου φάνηκε πολύ χαμηλή',
   'common.close': 'Κλείσιμο',
   'common.cancel': 'Ακύρωση',
   'common.next': 'Επόμενο',
@@ -128,20 +134,23 @@ const messages: Translation<typeof en> = {
   'plan.changesRequested': 'Ζητήθηκαν αλλαγές',
   'plan.revisedBelow': 'Αναθεωρήθηκε παρακάτω',
   'plan.hours': { one: 'Περίπου {count} ώρα', other: 'Περίπου {count} ώρες' },
+  'plan.things': {
+    one: '{count} πράγμα να δείξεις, σε τουλάχιστον {answers} απαντήσεις',
+    other: '{count} πράγματα να δείξεις, σε τουλάχιστον {answers} απαντήσεις',
+  },
   'plan.recording': 'Καταγραφή…',
   'plan.viewFull': 'Όλο το πλάνο',
 
   // The end of a topic
   'chapter.label': 'Τέλος ενότητας: {name}',
   'chapter.kicker': 'Ολοκληρώθηκε η ενότητα {at} από {count}',
-  'chapter.estimate': 'Είσαι στο {percent} σε αυτή την ενότητα.',
   'chapter.ready': 'Πάμε παρακάτω;',
   'chapter.last': 'Αυτή ήταν η τελευταία ενότητα του πλάνου.',
   'chapter.goOn': 'Συνέχεια: {topic}',
   'chapter.morePractice': 'Πρώτα λίγη εξάσκηση ακόμα',
   'chapter.back': 'Ξανά για εξάσκηση',
-  'chapter.finishedAt': 'Ολοκληρώθηκε στο {percent}',
   'chapter.finished': 'Ολοκληρώθηκε',
+  'chapter.left': 'Μένει να δείξεις: {lines}.',
   'chapter.next': 'Μετά: {topic}',
 
   // Cards in a tutor's reply
@@ -173,8 +182,6 @@ const messages: Translation<typeof en> = {
 
   // Margin notes beside a reply
   'margin.label': 'Τι σημείωσε ο δάσκαλος',
-  'margin.change': 'από {from} σε {to}',
-  'margin.now': 'Τώρα {percent}.',
 
   // Asking the tutor to change the plan
   'feedback.title': 'Πες στον δάσκαλο τι να αλλάξει',
@@ -260,8 +267,8 @@ const messages: Translation<typeof en> = {
   'ledger.started': 'Διάλεξα τι ακολουθεί: {topic}',
   'ledger.reopened': 'Ξανάπιασα μια ενότητα: {topic}',
   'ledger.markedKnown': 'Το σημείωσα ως γνωστό: {topic}',
-  'ledger.tooHigh': 'Είπα ότι η εκτίμηση μού φάνηκε πολύ υψηλή: {topic}',
-  'ledger.tooLow': 'Είπα ότι η εκτίμηση μού φάνηκε πολύ χαμηλή: {topic}',
+  'ledger.notSure': 'Εδώ έχω ακόμα αμφιβολίες: {line}',
+  'ledger.knownLine': 'Αυτό το ξέρω: {line}',
   'ledger.clearedUp': 'Το σημείωσα ως ξεκαθαρισμένο: {idea}',
   'ledger.review': 'Ζήτησα επανάληψη: {topics}',
   'notice.saveFailed':

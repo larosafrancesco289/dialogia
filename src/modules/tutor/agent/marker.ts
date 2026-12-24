@@ -28,6 +28,8 @@ export type Mark = {
   line?: string;
   /** Listed mix-ups the answer shows. */
   mixups: string[];
+  /** Listed mix-ups the question would have caught. */
+  tested: string[];
   /** A mistaken belief the answer shows that is not on the list, put to the learner. */
   newMixup?: string;
 };
@@ -38,7 +40,7 @@ Work out the right answer to the tutor's question yourself, every step and every
 
 Answer with one JSON object and nothing else:
 
-{"working": "<the right answer to each part, and what the learner gave, in a few words of plain text>", "result": "right", "helped": false, "line": "<id or null>", "mixups": [], "new_mixup": null}
+{"working": "<the right answer to each part, and what the learner gave, in a few words of plain text>", "result": "right", "helped": false, "line": "<id or null>", "mixups": [], "tested": [], "new_mixup": null}
 
 - result, for the whole of what the tutor asked:
   - "right": every part asked for is answered correctly. Wording, spelling, tone and "is that right?" don't matter, nor does leaving out an explanation when the answer itself is right.
@@ -48,7 +50,8 @@ Answer with one JSON object and nothing else:
 - helped: true when the tutor's message had already given the learner the move they then made: it stated the answer or part of it, said which step to fix and how, or led them through this very problem step by step. false when the tutor set a new problem and left the move to the learner, even if the same message explained the rule or worked a different example.
 - line: the id of the skill on the checklist that the question tests, or null when none fits.
 - mixups: ids of listed mix-ups that this answer itself shows. Leave out one the learner has just got past.
-- new_mixup: a mistaken belief behind a wrong answer that is not on the list, written to the learner as "You thought ...". null for a slip, a guess or a gap.`;
+- tested: ids of listed mix-ups the question would have caught: someone who still believed it would have answered this question wrong. Leave out any that would lead to the same answer as the right idea.
+- new_mixup: a mistaken belief behind a wrong answer that is not on the list, written to the learner as "You thought ...", in the language the lesson is in. null for a slip, a guess or a gap.`;
 
 export function markerMessages({ lines, question, answer, reply }: MarkerInput): ModelMessage[] {
   const listed = lines
@@ -71,16 +74,17 @@ export function parseMark(text: string, lines: readonly MarkerLine[]): Mark | un
   const known = (id: unknown, kind: MarkerLine['kind']) =>
     lines.find((line) => line.kind === kind && line.id === id)?.id;
   const line = known(raw.line, 'skill');
-  const mixups = (Array.isArray(raw.mixups) ? raw.mixups : []).flatMap(
-    (id) => known(id, 'mixup') ?? [],
-  );
+  const listed = (ids: unknown) => [
+    ...new Set((Array.isArray(ids) ? ids : []).flatMap((id) => known(id, 'mixup') ?? [])),
+  ];
   const newMixup = typeof raw.new_mixup === 'string' ? raw.new_mixup.trim() : '';
   return {
     result,
     // Credit needs a plain "false": anything unclear counts as help.
     helped: raw.helped !== false,
     ...(line ? { line } : {}),
-    mixups: [...new Set(mixups)],
+    mixups: listed(raw.mixups),
+    tested: listed(raw.tested),
     ...(newMixup ? { newMixup } : {}),
   };
 }

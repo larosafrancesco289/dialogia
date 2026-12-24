@@ -374,7 +374,7 @@
   .memory-path__step {
     position: relative;
     display: grid;
-    grid-template-columns: var(--dot) minmax(0, 1fr) minmax(48px, 96px) 4ch;
+    grid-template-columns: var(--dot) minmax(0, 1fr) minmax(24px, 72px) 7.5rem;
     align-items: center;
     column-gap: var(--space-3);
     padding: 5px 0;
@@ -437,7 +437,7 @@
     background: color-mix(in oklab, var(--color-fg) 58%, transparent);
     transform-origin: left center;
   }
-  .memory-path__pct {
+  .memory-path__count {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }

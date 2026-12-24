@@ -17,6 +17,8 @@ import type { StoreGetter, StoreSetter, StoreState } from '@/lib/store/stateType
 import type { ModuleSettingsDefaults, ModuleSettingsPhase } from '@/lib/settings/moduleDefaults';
 import type { ModulePanels } from '@/lib/ui/panels';
 import type { TurnStore } from '@/lib/agent/contracts';
+import type { PipelineClient } from '@/lib/agent/pipelineClient';
+import type { TransportAuth } from '@/lib/auth/transport';
 import type { Chat, LearningRecord, Message } from '@/lib/types';
 import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { inLatestExchange } from '@/lib/messages/latestExchange';
@@ -85,6 +87,17 @@ export type ChatBranch = {
   messageIds: Record<string, string>;
 };
 
+export type ModuleAfterReplyArgs = {
+  chatId: string;
+  messageId: string;
+  /** The model that replied, and how it was reached. */
+  modelId: string;
+  auth: TransportAuth;
+  store: TurnStore;
+  /** Replaces the network in tests and tooling. */
+  pipeline?: PipelineClient;
+};
+
 export type ModuleRuntime = {
   /** Reacts to the turn's composition, plan result, and message. */
   turnEffects?(context: TurnEffectsContext): ModuleTurnEffects | undefined;
@@ -93,6 +106,8 @@ export type ModuleRuntime = {
   compose?(args: ModuleComposeArgs): Promise<ModuleComposeContribution | undefined>;
   /** Contributes gating and per-turn context when the module is active for this turn. */
   planning?(args: ModulePlanningArgs): ModulePlanningContribution | undefined;
+  /** A reply finished and is saved; whatever this starts, the turn does not wait for it. */
+  afterReply?(args: ModuleAfterReplyArgs): void;
 };
 
 export type AppModule = {

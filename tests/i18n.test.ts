@@ -5,7 +5,7 @@ import { tutorMessages } from '@/modules/tutor/i18n';
 import { sampleMessages } from '@/modules/tutor/sample/words';
 import { LOCALES, matchLocale, resolveLanguage, type Locale } from '@/lib/i18n/locales';
 import { getLocale, setLocale } from '@/lib/i18n/state';
-import { formatList, formatPercent } from '@/lib/i18n/format';
+import { formatList, formatNumber } from '@/lib/i18n/format';
 import type { MessageSource, PluralMessage } from '@/lib/i18n/catalogue';
 
 const CATALOGUES = {
@@ -90,10 +90,10 @@ test('a message fills its placeholders and picks its form by number', async () =
     assert.equal(getLocale(), 'it');
     assert.equal(t('folder.count', { count: 1 }), '1 chat');
     assert.notEqual(t('sidebar.newChat'), 'New chat');
-    assert.equal(formatPercent(0.42).replace(/\s/g, ' '), '42%');
+    assert.equal(formatNumber(12345.6), '12.345,6');
     assert.equal(formatList(['a', 'b', 'c']), 'a, b e c');
     await setLocale('de');
-    assert.equal(formatPercent(0.42).replace(/\s/g, ' '), '42 %');
+    assert.equal(formatNumber(0.5), '0,5');
     await setLocale('el');
     assert.equal(formatList(['α', 'β']), 'α και β');
   } finally {

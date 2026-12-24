@@ -4,6 +4,7 @@ import { PlanFeedbackModal } from '@/modules/tutor/components/plan/PlanFeedbackM
 import type { ProposalView } from '@/modules/tutor/ui/messageViews';
 import { useApprovePlan, useRequestPlanChanges } from '@/modules/tutor/ui/usePlanCallbacks';
 import { useTutorAffordances } from '@/modules/tutor/ui/useTutorFlags';
+import { SHOWN_MIN } from '@/modules/tutor/engine';
 import { Markdown } from '@/components/Markdown';
 import { useT } from '@/modules/tutor/i18n';
 
@@ -25,11 +26,12 @@ export function PlanProposalCard({
   // would find the proposal already approved and report a failure.
   const acting = useRef(false);
   // Declining is negotiating the plan; a read-only plan only takes approval.
-  const { revisePlan } = useTutorAffordances();
+  const { revisePlan, showMastery } = useTutorAffordances();
 
   // Once answered, the card is a record: its choices go, and only what became of it stays.
   const resolved = proposal.status !== 'pending';
   const disableActions = approving || declining;
+  const things = proposal.plan.nodes.reduce((sum, node) => sum + node.objectives.length, 0);
   const estimatedHours = proposal.plan.metadata?.estimatedHours;
 
   // An approved proposal is the plan the Hub already shows; one still open is
@@ -99,6 +101,11 @@ export function PlanProposalCard({
               </li>
             ))}
           </ol>
+          {showMastery && things > 0 && (
+            <p className="exercise__meta">
+              {t('plan.things', { count: things, answers: things * SHOWN_MIN })}
+            </p>
+          )}
           {estimatedHours ? (
             <p className="exercise__meta">{t('plan.hours', { count: estimatedHours })}</p>
           ) : null}

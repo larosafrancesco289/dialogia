@@ -1,5 +1,6 @@
 import { BookOpenIcon } from '@heroicons/react/24/outline';
 import type { LearningPlan } from '@/lib/types';
+import type { ShownCount } from '@/modules/tutor/engine';
 import { useT } from '@/modules/tutor/i18n';
 
 type PlanProgress = {
@@ -10,12 +11,15 @@ type PlanProgress = {
 export function PlanStatusBadge({
   hasPlan,
   planProgress,
+  shown,
   learningPlan,
   panelOpen,
   onToggleRightPanel,
 }: {
   hasPlan: boolean;
   planProgress: PlanProgress | null;
+  /** Lines shown over the whole plan; without it, the topics done stand in. */
+  shown?: ShownCount;
   learningPlan?: LearningPlan;
   panelOpen?: boolean;
   onToggleRightPanel: () => void;
@@ -33,16 +37,13 @@ export function PlanStatusBadge({
       aria-pressed={panelOpen}
     >
       <BookOpenIcon className="plan-button__icon h-5 w-5" />
-      {/* Topics done, in the panel's own words; a bare percentage here read as
-          mastery and disagreed with the Learning Hub. */}
-      <span
-        className="plan-button__progress"
-        aria-label={t('hub.topicsDone', {
-          done: planProgress.completed,
-          count: learningPlan.nodes.length,
-        })}
-      >
-        {planProgress.completed}/{learningPlan.nodes.length}
+      <span className="plan-button__progress">
+        {shown
+          ? t('hub.shown', { shown: shown.shown, count: shown.total })
+          : t('hub.topicsOf', {
+              done: planProgress.completed,
+              count: learningPlan.nodes.length,
+            })}
       </span>
     </button>
   );

@@ -1,9 +1,9 @@
 @layer components {
   /* ===== Learning Hub: the plan as a path =====
      Topics in plan order as stops on a line: a check once done, a ring
-     where the learner is. Every state is said in words, every estimate is
-     a number with an ink meter. The topic in hand stands open, the others
-     are a press away: the evidence behind its estimate, then what it covers.
+     where the learner is. Every state is said in words, every topic counts
+     what the learner has shown. The topic in hand stands open, the others
+     are a press away: its checklist, with the learner's own answers behind it.
      Changing the plan lives in Edit. */
   .learning-panel__title-row {
     flex: 1;
@@ -149,7 +149,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
-    /* The meter belongs to the line it measures: closer to it than to the status. */
     gap: 3px var(--space-2);
     width: 100%;
     padding: 10px 0 var(--space-4);
@@ -189,7 +188,7 @@
     align-items: center;
     gap: var(--space-1);
   }
-  .hub-path__pct {
+  .hub-path__count {
     font-size: 0.875rem;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -272,26 +271,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--color-fg-muted);
   }
-  .hub-path__meter {
-    display: block;
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in oklab, var(--color-fg) 10%, transparent);
-    overflow: hidden;
-  }
-  .hub-path__meter > span {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: color-mix(in oklab, var(--color-fg) 58%, transparent);
-    transform-origin: left center;
-    transition: transform var(--duration-slow) var(--ease-out-expo);
-  }
-  .hub-path__step.is-current .hub-path__meter > span {
-    background: var(--color-fg);
-  }
-
-  /* An opened topic: what it covers, why its estimate, what to clear up. */
+  /* An opened topic: what it covers, and where each line of its checklist stands. */
   .hub-topic {
     display: flex;
     flex-direction: column;
@@ -321,81 +301,140 @@
     margin: 0;
     color: var(--color-fg-muted);
   }
-  /* Seems wrong? Too high / Too low, here and under a margin note. */
-  .estimate {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    font-size: 0.8125rem;
-    color: var(--color-fg-muted);
-  }
-  .estimate__choices {
-    display: inline-flex;
-    flex: none;
-    gap: var(--space-2);
-  }
 
-  /* "Why N%": a small account that adds up, oldest first. */
-  .hub-why__list {
-    margin: var(--space-1) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .hub-why__list li {
-    display: grid;
-    grid-template-columns: 2.75rem minmax(0, 1fr);
-    gap: var(--space-2);
-    padding: 5px 0;
-    border-top: 1px solid var(--chrome-rule);
-    color: var(--color-fg);
-  }
-  .hub-why__list li:first-child {
-    border-top: 0;
-  }
-  .hub-why__figure {
-    padding-right: var(--space-1);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-fg-muted);
-  }
-  .hub-why__figure.is-up {
-    color: var(--color-fg);
-  }
-  .hub-why__figure.is-down {
-    color: var(--color-danger);
-  }
-  .hub-why__list li.is-edge {
-    color: var(--color-fg-muted);
-  }
-  .hub-why__note {
-    display: block;
-    font-size: 0.75rem;
-    color: var(--color-fg-muted);
-  }
-  .hub-why__list li.is-now {
-    border-top: 1px solid color-mix(in oklab, var(--color-fg) 35%, transparent);
-    font-weight: 600;
-  }
-  .hub-why__list li.is-now .hub-why__figure {
-    color: var(--color-fg);
-  }
-  /* Something to clear up: a misconception, said plainly, with the way to
-     close it. Its label is crimson, the colour of anything wrong. */
-  .hub-clear {
-    padding-bottom: var(--space-5);
+  /* What the learner came for, at the top until its topic is in hand. */
+  .hub-goal {
+    margin-bottom: var(--space-5);
     font-size: 0.8125rem;
     line-height: 1.5;
   }
-  .hub-clear .hub-label {
-    color: var(--color-danger);
-  }
-  .hub-clear__text {
+  .hub-goal__text {
     margin: var(--space-1) 0 0;
+    font-size: 0.9375rem;
     color: var(--color-fg);
   }
-  .hub-clear .btn-outline {
-    margin-top: var(--space-2);
+  .hub-goal__when {
+    margin: 0;
+    color: var(--color-fg-muted);
+  }
+
+  /* A line's mark, in the Hub and in the margin of the chat. Ink for what is shown, half
+     filled on the way there, crimson where it went wrong, gold for the question now waiting. */
+  .line-mark {
+    --mark: 16px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--mark);
+    height: var(--mark);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--color-fg) 34%, transparent);
+    color: var(--color-fg);
+  }
+  .line-mark svg {
+    width: 10px;
+    height: 10px;
+    stroke-width: 3;
+  }
+  .line-mark.is-once,
+  .line-mark.is-partly,
+  .line-mark.is-helped {
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-fg) 62%, transparent) 50%,
+      transparent 50%
+    );
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--color-fg) 62%, transparent);
+  }
+  .line-mark.is-shown {
+    background: color-mix(in oklab, var(--color-fg) 82%, var(--color-canvas));
+    box-shadow: none;
+    color: var(--color-canvas);
+  }
+  .line-mark.is-said {
+    box-shadow: inset 0 0 0 1.25px color-mix(in oklab, var(--color-fg) 62%, transparent);
+  }
+  .line-mark.is-not_yet {
+    box-shadow: inset 0 0 0 1.25px var(--color-danger);
+    color: var(--color-danger);
+  }
+  .line-mark.is-now {
+    outline: 2px solid color-mix(in oklab, var(--color-accent) 70%, transparent);
+    outline-offset: 2px;
+  }
+
+  .hub-lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hub-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+    border-top: 1px solid var(--chrome-rule);
+  }
+  .hub-line:first-child {
+    border-top: 0;
+  }
+  .hub-line > .line-mark {
+    margin-top: 10px;
+  }
+  .hub-line__row {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    color: var(--color-fg);
+    cursor: pointer;
+  }
+  .hub-line__row:disabled {
+    cursor: default;
+  }
+  .hub-line__row:focus-visible {
+    border-radius: var(--radius-inner);
+  }
+  .hub-line__text {
+    display: block;
+  }
+  .hub-line__status {
+    font-size: 0.75rem;
+    color: var(--color-fg-muted);
+  }
+  @media (hover: hover) {
+    .hub-line__row:not(:disabled):hover .hub-line__status {
+      text-decoration: underline;
+      text-decoration-color: var(--rule-light);
+      text-underline-offset: 3px;
+    }
+  }
+  .hub-line__more {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: 0 0 var(--space-3);
+  }
+  .hub-answers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .hub-answers dt {
+    font-size: 0.75rem;
+    color: var(--color-fg-muted);
+  }
+  .hub-answers dd {
+    margin: 0;
+    font-family: var(--font-serif-assistant);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    color: var(--color-fg);
   }
 
   /* ===== Edit plan: the same path, with what can change under each topic ===== */

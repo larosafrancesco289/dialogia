@@ -47,14 +47,18 @@ export function defineSample() {
     await say('Go on');
 
     await expect(main.getByText('Answered the quiz: 2 of 2 right')).toBeVisible();
-    await expect(main.getByText('I now put you at 67% on this topic.')).toBeVisible();
-    await say('It feels too high.');
-    await expect(main.getByText(/^Noted: it’s 52% now/)).toBeVisible();
+    await expect(main.getByText(/^That makes 1 of 2 shown in this topic/)).toBeVisible();
+    await say('I’m not sure about one of those yet.');
+    await expect(
+      main.getByText(/^Noted: that one is open again, so it’s 0 of 2 now/),
+    ).toBeVisible();
     if (!isPhone(page)) {
-      // The topic in hand stands open in the Learning Hub: its estimate, and how it came to it.
+      // The topic in hand stands open in the Learning Hub: its checklist, with their own words behind it.
       const hub = page.locator('.learning-panel');
-      await expect(hub.getByText('Why 52%')).toBeVisible();
-      await expect(hub.getByText('Starting estimate')).toBeVisible();
+      await hub.getByRole('button', { name: /^Check whether distance/ }).click();
+      await expect(
+        hub.getByText('“Maybe the half that has summer leans closer to the Sun.”').first(),
+      ).toBeVisible();
     }
 
     await replies.getByRole('button', { name: 'Connect a model' }).click();

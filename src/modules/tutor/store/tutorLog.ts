@@ -267,6 +267,7 @@ export function createTutorLog(set: StoreSetter, get: () => StoreState, dropped:
       idFactory: uuidv4,
       flags: resolveTutorFlags(chat?.settings.features.tutor),
       ...(meta.messageId ? { messageId: meta.messageId } : {}),
+      ...(meta.answering ? { answering: true } : {}),
       otherChats,
     });
     if (!result.ok) return result;

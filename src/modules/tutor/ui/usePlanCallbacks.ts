@@ -6,15 +6,19 @@ import { selectMessagesForCurrentChat } from '@/lib/store/selectors';
 import { MEDIA_QUERIES } from '@/lib/ui/breakpoints';
 import type { LearningPlan, TopicMastery } from '@/lib/types';
 import {
-  confidenceOf,
-  contestTarget,
+  type ChecklistLine,
   type LearnerCommand,
+  type LineWord,
+  type ShownCount,
   type TutorState,
 } from '@/modules/tutor/engine';
 import type { TutorDispatchResult } from '@/modules/tutor/store/tutorSlice';
+import { planShown } from '@/modules/tutor/lib/topicStatus';
+import { asTheirIdea } from '@/modules/tutor/lib/text';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import { useLedger } from '@/modules/tutor/ui/ledger';
-import { effectsByMessage, saidEstimateFelt, seamOpen } from '@/modules/tutor/ui/messageViews';
+import { effectsByMessage, seamOpen } from '@/modules/tutor/ui/messageViews';
+import { useTutorAffordances } from '@/modules/tutor/ui/useTutorFlags';
 import { useTutorSession } from '@/modules/tutor/ui/useTutorSession';
 
 type PlanProgress = { completed: number; total: number; percentComplete: number };
@@ -29,6 +33,8 @@ export type PlanCallbacks = {
   mastery: Record<string, TopicMastery>;
   hasPlan: boolean;
   planProgress: PlanProgress | null;
+  /** "4 of 7 shown" over the plan, when there is such a count and the learner may see it. */
+  shown?: ShownCount;
   rightPanelOpen: boolean;
   rightPanelTab: 'plan' | 'progress';
   /** Runs a learner command through the engine; undefined when no chat is selected. */
@@ -44,8 +50,8 @@ export type PlanCallbacks = {
   onMarkKnown: (nodeId: string) => Promise<void>;
   onReopenTopic: (nodeId: string) => Promise<void>;
   onRequestMorePractice: (nodeId: string) => Promise<void>;
-  onContestMastery: (nodeId: string, direction: 'up' | 'down') => Promise<number | undefined>;
-  onClearMisconception: (nodeId: string, misconceptionId: string) => Promise<void>;
+  /** "I know this" and "Not sure about this one", on a line of the checklist. */
+  onSayLine: (line: ChecklistLine, say: LineWord) => Promise<void>;
   onToggleRightPanel: () => void;
   onOpenRightPanel: (tab?: 'plan' | 'progress') => void;
   onCloseRightPanel: () => void;
@@ -181,6 +187,9 @@ export function usePlanCallbacks(): PlanCallbacks {
     return { completed, total, percentComplete: total ? Math.round((completed / total) * 100) : 0 };
   }, [learningPlan]);
 
+  const { showMastery } = useTutorAffordances();
+  const shown = useMemo(() => (showMastery ? planShown(state) : undefined), [showMastery, state]);
+
   const dispatch = useCallback(
     async (command: LearnerAction, messageId?: string) => {
       if (!chatId) return undefined;
@@ -250,36 +259,32 @@ export function usePlanCallbacks(): PlanCallbacks {
     );
   }, [chatId]);
 
-  const onContestMastery = useCallback(
-    async (nodeId: string, direction: 'up' | 'down') => {
-      // From the store at click time, not this render's state: a second click
-      // before the re-render must step from where the first one left it.
-      const latest = chatId ? useChatStore.getState().tutorSessions[chatId]?.state : undefined;
-      const felt = direction === 'down' ? 'high' : 'low';
-      const result = await dispatch({
-        type: 'adjust_mastery',
-        nodeId,
-        setTo: contestTarget(confidenceOf(latest ?? state, nodeId), direction),
-        // Stored as the evidence's note, which the Hub's "Why" shows as it is.
-        note: `${saidEstimateFelt(felt)}.`,
-      });
-      if (!result?.ok) return undefined;
+  const onSayLine = useCallback(
+    async (line: ChecklistLine, say: LineWord) => {
+      const cleared = line.kind === 'mixup' && line.noted && say === 'known';
+      const result = await dispatch(
+        cleared
+          ? {
+              type: 'resolve_misconception',
+              nodeId: line.nodeId,
+              misconceptionId: line.ref.mixupId,
+            }
+          : line.kind === 'mixup'
+            ? { type: 'say_line', say, ...line.ref }
+            : { type: 'say_line', say, ...line.ref },
+      );
       // The change stands at once; the line asks the tutor to answer it.
-      if (!atOpenSeam()) await ledger(LEDGER.contested(felt, nameOf(nodeId)));
-      return confidenceOf(result.state, nodeId);
+      if (!result?.ok || atOpenSeam()) return;
+      const text = line.kind === 'mixup' ? asTheirIdea(line.text) : line.text;
+      await ledger(
+        cleared
+          ? LEDGER.clearedUp(line.text)
+          : say === 'known'
+            ? LEDGER.knownLine(text)
+            : LEDGER.notSure(text),
+      );
     },
-    [atOpenSeam, chatId, dispatch, ledger, nameOf, state],
-  );
-
-  const onClearMisconception = useCallback(
-    async (nodeId: string, misconceptionId: string) => {
-      const description = state.mastery[nodeId]?.misconceptions.find(
-        (m) => m.id === misconceptionId,
-      )?.description;
-      const result = await dispatch({ type: 'resolve_misconception', nodeId, misconceptionId });
-      if (result?.ok && description && !atOpenSeam()) await ledger(LEDGER.clearedUp(description));
-    },
-    [atOpenSeam, dispatch, ledger, state],
+    [atOpenSeam, dispatch, ledger],
   );
 
   const onToggleRightPanel = useCallback(() => {
@@ -318,6 +323,7 @@ export function usePlanCallbacks(): PlanCallbacks {
     mastery: state.mastery,
     hasPlan: !!learningPlan,
     planProgress,
+    shown,
     rightPanelOpen,
     rightPanelTab,
     dispatch,
@@ -326,8 +332,7 @@ export function usePlanCallbacks(): PlanCallbacks {
     onMarkKnown,
     onReopenTopic,
     onRequestMorePractice,
-    onContestMastery,
-    onClearMisconception,
+    onSayLine,
     onToggleRightPanel,
     onOpenRightPanel,
     onCloseRightPanel,

@@ -23,11 +23,6 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
   return cached('number', options, (tag) => new Intl.NumberFormat(tag, options)).format(value);
 }
 
-/** 0.42 → "42%" ("42 %" in French and German). */
-export function formatPercent(fraction: number, options?: Intl.NumberFormatOptions): string {
-  return formatNumber(fraction, { style: 'percent', maximumFractionDigits: 0, ...options });
-}
-
 export function formatDate(at: number | Date, options?: Intl.DateTimeFormatOptions): string {
   return cached('date', options, (tag) => new Intl.DateTimeFormat(tag, options)).format(at);
 }

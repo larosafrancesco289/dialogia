@@ -145,28 +145,28 @@ test('the engine’s gate refuses with a hint: no quiz before a plan, no unknown
   assert.equal(early.result?.error, 'wrong_phase');
 
   const tt = await teaching();
-  const unknown = await tt.call('record_evidence', {
-    kind: 'applied',
-    note: 'Did it',
-    topicId: 'integrals',
-  });
+  const unknown = await tt.call('start_topic', { topicId: 'integrals' });
   assert.equal(unknown.result?.error, 'unknown_node');
   assert.match(String(unknown.result?.hint), /limits/);
 });
 
-test('a state tool returns the new estimate and does not end the turn', async () => {
+test('a state tool returns where things stand and does not end the turn', async () => {
   const t = await teaching();
-  const outcome = await t.call('record_evidence', { kind: 'applied', note: 'Solved one' });
+  const outcome = await t.call('start_topic', { topicId: 'limits' });
   assert.equal(outcome.usedTool, true);
   assert.equal(outcome.usedContentTool, false);
   assert.equal(outcome.endsTurn, false);
   assert.equal(outcome.resultBeforeText, undefined);
   assert.deepEqual(outcome.result, {
     ok: true,
-    id: 'limits',
-    mastery: 51,
-    band: 'practising',
-    was: 30,
+    phase: 'teaching',
+    topic: {
+      id: 'limits',
+      shown: '0 of 1',
+      name: 'Limits',
+      objectives: ['Evaluate simple limits'],
+    },
+    note: 'It was already in progress; nothing changed.',
   });
 });
 
@@ -187,19 +187,18 @@ test('a quiz replays without its answer keys', async () => {
   assert.equal(quiz.items[0].correct, 0);
 });
 
-test('two state tools in one round both land, in order', async () => {
+test('two state tools called at once both land, in order', async () => {
   const t = await teaching();
-  // Enough evidence to complete as mastered: the second call must see the first.
-  await t.call('record_evidence', { kind: 'applied', note: 'Applied it', weight: 0.7 }, 'reply-0');
-  const [evidence, complete] = await Promise.all([
-    t.call('record_evidence', { kind: 'insight', note: 'Saw why', weight: 0.5 }),
-    t.call('complete_topic', {}),
+  // The second call must see the first: a topic starts only once the one before it is closed.
+  const [complete, start] = await Promise.all([
+    t.call('complete_topic', { how: 'skipped' }),
+    t.call('start_topic', { topicId: 'derivatives' }, 'reply-2'),
   ]);
-  assert.equal(evidence.result?.ok, true);
   assert.equal(complete.result?.ok, true);
   assert.equal(complete.result?.phase, 'interlude');
+  assert.equal(start.result?.ok, true);
   const kinds = t.session().events.map((e) => e.type);
-  assert.deepEqual(kinds.slice(-3), ['evidence_recorded', 'evidence_recorded', 'topic_completed']);
+  assert.deepEqual(kinds.slice(-2), ['topic_completed', 'topic_started']);
 });
 
 const revisedArgs = {

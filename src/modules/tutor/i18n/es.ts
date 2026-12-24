@@ -26,15 +26,26 @@ const messages: Translation<typeof en> = {
     other: 'unas {count} horas en total',
   },
   'hub.hint':
-    'Cada porcentaje es la estimación del tutor de lo bien que conoces ese tema. Abre un tema para ver por qué.',
+    'Un punto se marca cuando lo has hecho bien dos veces sin ayuda, en respuestas distintas. Ábrelo para leer tus respuestas.',
   'hub.hintCorrect':
-    'Cada porcentaje es la estimación del tutor de lo bien que conoces ese tema. Abre un tema para ver por qué, o para corregirla.',
+    'Un punto se marca cuando lo has hecho bien dos veces sin ayuda, en respuestas distintas. Ábrelo para leer tus respuestas, o para decir dónde se equivoca la lista.',
+  'hub.count': '{shown} de {count}',
+  'hub.shown': '{shown} de {count} demostrados',
+  'hub.goal': 'Lo que viniste a aprender',
+  'hub.goalNext': 'Estás a punto de intentarlo.',
+  'hub.goalIn': {
+    one: 'Lo intentarás en {count} respuesta más, como mucho.',
+    other: 'Lo intentarás en {count} respuestas más, como mucho.',
+  },
+  'hub.mixups': {
+    one: 'Queda {count} confusión frecuente por comprobar aquí. Solo la verás si aparece en una respuesta.',
+    other:
+      'Quedan {count} confusiones frecuentes por comprobar aquí. Solo verás una si aparece en una respuesta.',
+  },
+  'hub.before': 'De antes de esta lista',
+  'hub.notSure': 'Aquí tengo dudas',
   'hub.toClear': { one: '{count} cosa por aclarar', other: '{count} cosas por aclarar' },
   'hub.objectives': 'Podrás',
-  'hub.seemsWrong': '¿No te cuadra?',
-  'hub.correct': 'Corregir la estimación',
-  'hub.tooHigh': 'Demasiado alta',
-  'hub.tooLow': 'Demasiado baja',
   'hub.toClearLabel': 'Por aclarar',
   'hub.gotIt': 'Ya lo tengo claro',
   'hub.startsOnce': 'Empieza cuando termines {topics}.',
@@ -48,28 +59,37 @@ const messages: Translation<typeof en> = {
   'hub.done': 'Listo',
   'hub.editPlan': 'Editar el plan',
 
+  // A line of a topic's checklist: where it stands, and how each answer on it went
+  'line.unasked': 'Aún sin preguntar',
+  'line.now': 'Es la pregunta de ahora',
+  'line.notYet': 'Todavía no',
+  'line.partly': 'En parte bien, por ahora',
+  'line.helped': 'Bien, con ayuda',
+  'line.once': 'Bien una vez sin ayuda',
+  'line.shown': 'Bien dos veces sin ayuda',
+  'line.said': 'Dijiste que ya lo sabes',
+  'line.cleared': 'Aclarado: bien dos veces desde entonces',
+  'line.saidCleared': 'Lo marcaste como aclarado',
+  'line.onceSince': 'Bien una vez desde entonces',
+  'line.left': {
+    one: 'Se deja por ahora, tras {count} intento',
+    other: 'Se deja por ahora, tras {count} intentos',
+  },
+  'answer.right': 'Bien',
+  'answer.helped': 'Bien, con ayuda',
+  'answer.partly': 'En parte bien',
+
   // Coming back to topics studied a while ago
   'review.title': 'Hora de repasar',
   'review.hint': 'Unas preguntas rápidas ahora te ayudan a no olvidar lo que aprendiste.',
   'review.studiedToday': 'Estudiado hoy',
   'review.studied': { one: 'Estudiado hace {count} día', other: 'Estudiado hace {count} días' },
   'review.now': 'Repasar ahora',
-  'why.title': 'Por qué {percent}',
-  'why.starting': 'Estimación inicial',
-  'why.carriedBefore': 'Traída de antes',
-  'why.now': 'Ahora',
-  'why.morePractice': 'Pediste más práctica',
-  'why.markedKnown': 'Lo marcaste como sabido',
-  'why.corrected': 'La corregiste tú',
-  'why.told': 'Se lo dijiste al tutor',
-  'why.byTutor': 'La fijó el tutor',
 
-  // Margin notes and "Why N%": what moved an estimate
+  // What is known of a topic from outside its checklist
   'carried.elsewhere': '{topic} en otra sesión de estudio',
   'carried.inChat': '{topic} en {title}',
-  'carried.plain': 'Traída de {from} ({estimate}, {date}).',
-  'carried.capped':
-    'Traída de {from} ({estimate}, {date}), con tope en {cap} hasta que respondas aquí {questions} preguntas.',
+  'carried.plain': 'Ya lo estudiaste: {from} ({date}). Aquí lo demostrarás de nuevo.',
   'note.fromBefore': 'Por lo que dijiste antes del plan',
   'note.markedKnown': 'Marcado como ya sabido.',
   'note.you': 'Tú ',
@@ -77,20 +97,6 @@ const messages: Translation<typeof en> = {
   'note.quizWrong': 'Fallaste una pregunta del quiz: «{question}»',
   'note.checkRight': 'Acertaste una pregunta de la comprobación rápida: «{question}»',
   'note.checkWrong': 'Fallaste una pregunta de la comprobación rápida: «{question}»',
-  'note.quizOneRight': 'Acertaste la pregunta del quiz',
-  'note.quizOneMissed': 'Fallaste la pregunta del quiz',
-  'note.checkOneRight': 'Acertaste la pregunta de la comprobación rápida',
-  'note.checkOneMissed': 'Fallaste la pregunta de la comprobación rápida',
-  'note.quizScore': {
-    one: 'Acertaste {right} de {count} pregunta del quiz',
-    other: 'Acertaste {right} de {count} preguntas del quiz',
-  },
-  'note.checkScore': {
-    one: 'Acertaste {right} de {count} pregunta de la comprobación rápida',
-    other: 'Acertaste {right} de {count} preguntas de la comprobación rápida',
-  },
-  'note.feltHigh': 'Dijiste que la estimación te parecía demasiado alta',
-  'note.feltLow': 'Dijiste que la estimación te parecía demasiado baja',
   'common.close': 'Cerrar',
   'common.cancel': 'Cancelar',
   'common.next': 'Siguiente',
@@ -125,20 +131,23 @@ const messages: Translation<typeof en> = {
   'plan.changesRequested': 'Cambios pedidos',
   'plan.revisedBelow': 'Revisado más abajo',
   'plan.hours': { one: 'Aproximadamente {count} hora', other: 'Unas {count} horas' },
+  'plan.things': {
+    one: '{count} cosa por demostrar, en al menos {answers} respuestas',
+    other: '{count} cosas por demostrar, en al menos {answers} respuestas',
+  },
   'plan.recording': 'Guardando…',
   'plan.viewFull': 'Ver el plan completo',
 
   // The end of a topic
   'chapter.label': 'Fin del tema: {name}',
   'chapter.kicker': 'Tema {at} de {count} terminado',
-  'chapter.estimate': 'Vas por el {percent} en este tema.',
   'chapter.ready': '¿Seguimos?',
   'chapter.last': 'Era el último tema del plan.',
   'chapter.goOn': 'Seguir: {topic}',
   'chapter.morePractice': 'Antes, más práctica',
   'chapter.back': 'De vuelta para practicar más',
-  'chapter.finishedAt': 'Terminado al {percent}',
   'chapter.finished': 'Terminado',
+  'chapter.left': 'Falta por demostrar: {lines}.',
   'chapter.next': 'Después: {topic}',
 
   // Cards in a tutor's reply
@@ -170,8 +179,6 @@ const messages: Translation<typeof en> = {
 
   // Margin notes beside a reply
   'margin.label': 'Lo que anotó el tutor',
-  'margin.change': 'de {from} a {to}',
-  'margin.now': 'Ahora {percent}.',
 
   // Asking the tutor to change the plan
   'feedback.title': 'Dile al tutor qué cambiar',
@@ -255,8 +262,8 @@ const messages: Translation<typeof en> = {
   'ledger.started': 'He elegido lo siguiente: {topic}',
   'ledger.reopened': 'He retomado un tema: {topic}',
   'ledger.markedKnown': 'He marcado como sabido: {topic}',
-  'ledger.tooHigh': 'He dicho que la estimación me parecía demasiado alta: {topic}',
-  'ledger.tooLow': 'He dicho que la estimación me parecía demasiado baja: {topic}',
+  'ledger.notSure': 'Aquí todavía tengo dudas: {line}',
+  'ledger.knownLine': 'Esto ya lo sé: {line}',
   'ledger.clearedUp': 'He marcado como aclarado: {idea}',
   'ledger.review': 'He pedido repasar: {topics}',
   'notice.saveFailed':

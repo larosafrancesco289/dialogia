@@ -4,7 +4,6 @@ import { useChatStore } from '@/lib/store';
 import type { LearningRecord } from '@/lib/types';
 import { useOpenChat } from '@/components/memory/MemoryNotes';
 import { useT } from '@/lib/i18n';
-import { formatPercent } from '@/lib/i18n/format';
 import { displayChatTitle } from '@/lib/ui/chatTitle';
 
 /**
@@ -44,17 +43,15 @@ function RecordView({ record }: { record: LearningRecord }) {
             </span>
             <span className="memory-path__name">
               {topic.name}
-              {topic.percent === undefined && (
-                <span className="memory-path__status">{topic.status}</span>
-              )}
+              {!topic.total && <span className="memory-path__status">{topic.status}</span>}
             </span>
-            {topic.percent !== undefined && (
+            {!!topic.total && (
               <>
                 <span className="memory-path__meter" aria-hidden="true">
-                  <span style={{ transform: `scaleX(${topic.percent / 100})` }} />
+                  <span style={{ transform: `scaleX(${(topic.shown ?? 0) / topic.total})` }} />
                 </span>
-                <span className="memory-path__pct">
-                  {formatPercent(topic.percent / 100)}
+                <span className="memory-path__count">
+                  {t('memory.record.shown', { shown: topic.shown ?? 0, count: topic.total })}
                   <span className="sr-only">, {topic.status}</span>
                 </span>
               </>

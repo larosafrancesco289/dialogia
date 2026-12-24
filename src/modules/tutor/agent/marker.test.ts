@@ -14,6 +14,7 @@ const reply = (over: object = {}) =>
     result: 'right',
     helped: false,
     line: 's1',
+    tested: [],
     mixups: [],
     new_mixup: null,
     ...over,
@@ -34,12 +35,14 @@ test('a mark keeps only ids that are on the list, each as its own kind', () => {
     result: 'right',
     helped: false,
     line: 's1',
+    tested: [],
     mixups: [],
   });
   const odd = parseMark(
     reply({
       result: 'wrong',
       line: 'm1',
+      tested: ['s1', 'm1'],
       mixups: ['m1', 'm1', 's1', 'm9'],
       new_mixup: ' You thought x ',
     }),
@@ -48,6 +51,7 @@ test('a mark keeps only ids that are on the list, each as its own kind', () => {
   assert.deepEqual(odd, {
     result: 'wrong',
     helped: false,
+    tested: ['m1'],
     mixups: ['m1'],
     newMixup: 'You thought x',
   });
@@ -79,7 +83,7 @@ test('the score counts ticks that should not happen apart from ordinary disagree
     one('bad', ['wrong', 'partly'], null),
     one('lost', ['right'], false),
   ];
-  const mark = { result: 'right' as const, helped: false, mixups: [] };
+  const mark = { result: 'right' as const, helped: false, tested: [], mixups: [] };
   const marked = [
     { id: 'own', mark },
     { id: 'led', mark },

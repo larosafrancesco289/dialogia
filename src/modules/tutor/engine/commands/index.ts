@@ -1,9 +1,10 @@
 // Module: tutor engine commands
-// Responsibility: `decide` and `step`. This directory is the only place a tutor rule or precondition is checked: the gate (gate.ts), then the tutor's half (tutor.ts) or the learner's (learner.ts). Commands in, events or a structured error out.
+// Responsibility: `decide` and `step`. This directory is the only place a tutor rule or precondition is checked: the gate (gate.ts), then the tutor's half (tutor.ts) or the learner's (learner.ts), or the app's own marking (app.ts). Commands in, events or a structured error out.
 
 import { apply } from '@/modules/tutor/engine/fold';
 import type { TutorState } from '@/modules/tutor/engine/state';
 import { decideLearner } from '@/modules/tutor/engine/commands/learner';
+import { markAnswer } from '@/modules/tutor/engine/commands/app';
 import { Emitter } from '@/modules/tutor/engine/commands/shared';
 import { decideTutor } from '@/modules/tutor/engine/commands/tutor';
 import type {
@@ -21,11 +22,13 @@ export function decide(
   command: TutorCommand,
   ctx: CommandContext,
 ): DecideResult {
-  const out = new Emitter(state, ctx, command.by);
+  const out = new Emitter(state, ctx, command.by === 'app' ? 'system' : command.by);
   const error =
     command.by === 'tutor'
       ? decideTutor(state, command, ctx, out)
-      : decideLearner(state, command, ctx, out);
+      : command.by === 'app'
+        ? markAnswer(state, command, ctx, out)
+        : decideLearner(state, command, ctx, out);
   return error ? { ok: false, error } : { ok: true, events: out.events };
 }
 

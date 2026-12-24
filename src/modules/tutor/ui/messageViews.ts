@@ -1,25 +1,26 @@
 // Module: tutor ui messageViews
 // Responsibility: what one assistant message's tutor surfaces show, read from the event log:
-// its cards, and what its events changed (margin notes, a finished chapter).
+// its cards, and what its events changed (checklist lines, a finished chapter).
 
-import type { CarriedOver, LearningPlan, TopicMastery } from '@/lib/types';
+import type { CarriedOver, LearningPlan } from '@/lib/types';
 import { shortDate } from '@/lib/ui/shortDate';
 import {
-  MASTERY_EVIDENCE_MIN,
   apply,
-  confidenceOf,
   effectiveEvents,
   emptyTutorState,
-  percent,
+  mixupKey,
+  skillKey,
+  topicChecklist,
+  type ChecklistLine,
   type CompletionHow,
   type DiagnosticRecord,
   type IntakeRecord,
   type QuizRecord,
   type TutorEvent,
+  type TutorState,
 } from '@/modules/tutor/engine';
 import type { TutorSession } from '@/modules/tutor/store/tutorSlice';
-import { countWord, joinSentences } from '@/modules/tutor/lib/text';
-import { formatPercent } from '@/lib/i18n/format';
+import { topicShown } from '@/modules/tutor/lib/topicStatus';
 import { t } from '@/modules/tutor/i18n';
 
 export type ProposalView = {
@@ -104,30 +105,13 @@ export function cardsForMessage(session: TutorSession, messageId: string): Messa
   return cards;
 }
 
-/** One topic's movement from a message's evidence, with the notes that moved it. */
-export type MasteryChange = {
-  nodeId: string;
-  from: number;
-  to: number;
-  notes: string[];
-  /**
-   * Where the learner's correction put the estimate, when they corrected it
-   * while this note was still the estimate (from the note or from the Hub).
-   */
-  corrected?: number;
-  /** The change started the topic from another tutor chat; its note is said in `carriedOverWords`. */
-  carriedOver?: CarriedOver;
-};
-
 /**
- * Where a carried-over estimate came from, as the learner reads it: "Carried
- * over from Learning Bayes’ rule (84%, 27 Sep), capped at 75% until you
- * answer two questions here." `title` is the source chat's, while it exists;
- * the source topic is named when it differs from `topic`, the one here.
+ * Where a topic was studied before, as the learner reads it: "You studied this in Learning
+ * Bayes’ rule (27 Sep)." `title` is the source chat's, while it exists; the source topic is
+ * named when it differs from `topic`, the one here.
  */
 export function carriedOverWords(
   carried: CarriedOver,
-  setTo: number,
   topic: string,
   title: string | undefined,
 ): string {
@@ -137,27 +121,7 @@ export function carriedOverWords(
     : sameTopic
       ? title
       : t('carried.inChat', { topic: carried.topic, title });
-  const estimate = formatPercent(percent(carried.estimate) / 100);
-  const date = shortDate(carried.studiedAt);
-  return percent(setTo) < percent(carried.estimate)
-    ? t('carried.capped', {
-        from,
-        estimate,
-        date,
-        cap: formatPercent(percent(setTo) / 100),
-        questions: countWord(MASTERY_EVIDENCE_MIN),
-      })
-    : t('carried.plain', { from, estimate, date });
-}
-
-/**
- * The changes a message's margin notes show: every topic whose estimate it
- * moved, the topic it finished included. The chapter break states where that
- * topic stands; the note says what the exchange changed and why, and is
- * where the learner answers it.
- */
-export function marginChanges(effects: MessageEffects): MasteryChange[] {
-  return effects.masteryChanges.filter((change) => change.from !== change.to);
+  return t('carried.plain', { from, date: shortDate(carried.studiedAt) });
 }
 
 // The engine's own record of a graded answer: `Quiz, right: "question"`. The
@@ -176,7 +140,7 @@ const FOR_LEARNER: [RegExp, () => string][] = [
   [/^(Learner|Student) /, () => t('note.you')],
 ];
 
-/** An evidence note as the learner reads it, one line of "Why N%". */
+/** An evidence note as the learner reads it: only lessons older than the checklist show them. */
 export function readableNote(note: string): string {
   const graded = GRADED.exec(note.trim());
   if (!graded) return FOR_LEARNER.reduce((text, [from, to]) => text.replace(from, to), note);
@@ -189,80 +153,81 @@ export function readableNote(note: string): string {
   return t(isQuiz(kind) ? 'note.quizWrong' : 'note.checkWrong', { question });
 }
 
-/** Graded answers in one reply, counted: the card itself is just above. */
-function gradedSummary(graded: RegExpExecArray[]): string | undefined {
-  if (!graded.length) return undefined;
-  const quiz = isQuiz(graded[0][1]);
-  const right = graded.filter((g) => g[2] === 'right').length;
-  if (graded.length === 1) {
-    if (quiz) return t(right ? 'note.quizOneRight' : 'note.quizOneMissed');
-    return t(right ? 'note.checkOneRight' : 'note.checkOneMissed');
-  }
-  return t(quiz ? 'note.quizScore' : 'note.checkScore', { right, count: graded.length });
-}
-
-/**
- * The reason a margin note gives: every note that moved the estimate, as sentences, oldest
- * first. Graded answers are counted into one sentence rather than quoted back. Nothing is
- * ever dropped silently.
- */
-export function marginReason(notes: string[]): string {
-  const clean = notes.map((note) => note.trim()).filter(Boolean);
-  const graded = clean.map((note) => GRADED.exec(note)).filter((g) => g !== null);
-  const summary = gradedSummary(graded);
-  return joinSentences(...(summary ? [summary] : []), ...clean.filter((n) => !GRADED.test(n)));
-}
-
-/**
- * A learner's "Too high" or "Too low", told back to them in one wording
- * wherever it shows: the margin note it answered, and the Hub's "Why".
- */
-export const saidEstimateFelt = (felt: 'high' | 'low') =>
-  t(felt === 'high' ? 'note.feltHigh' : 'note.feltLow');
+/** A topic's list at a chapter break. */
+type Standing = {
+  shown: number;
+  total: number;
+  /** The skills still to show, in the plan's words. */
+  left: string[];
+};
 
 /** A topic the message's events completed, and what the learner made of it at that seam. */
 export type Completion = {
   nodeId: string;
   how: CompletionHow;
   /**
-   * The topic's estimate and evidence at the seam: as it stands while the seam
-   * is open (a correction there shows at once), and as it stood when the
-   * learner went on, not today's.
+   * The topic's list at the seam: as it stands while the seam is open (the mark of the last
+   * answer lands after the reply that closed it), and as it stood when the learner went on,
+   * not today's.
    */
-  mastery?: TopicMastery;
+  standing?: Standing;
   /** The topic started after this one, once one has been. */
   nextNodeId?: string;
   /** The learner took this topic up again before anything else started. */
   reopened?: boolean;
 };
 
-/** A misconception the tutor noted in a reply, shown where it was noticed as well as in the Hub. */
-export type NotedMisconception = { nodeId: string; description: string };
+/** A checklist line an answer changed, as it stood once the message's answers were marked. */
+export type MarkedLine = Pick<
+  ChecklistLine,
+  'key' | 'kind' | 'nodeId' | 'text' | 'status' | 'left' | 'tries'
+>;
 
-export type MessageEffects = {
-  masteryChanges: MasteryChange[];
-  completed?: Completion;
-  misconceptions?: NotedMisconception[];
-};
+export type MessageEffects = { lines: MarkedLine[]; completed?: Completion };
 
 const effectsCache = new WeakMap<readonly TutorEvent[], Map<string, MessageEffects>>();
 
+function standingOf(state: TutorState, nodeId: string): Standing | undefined {
+  const node = state.plan?.nodes.find((n) => n.id === nodeId);
+  const count = node && topicShown(state, node);
+  if (!count) return undefined;
+  const left = topicChecklist(state, node).skills.filter((line) => !line.settled);
+  return { ...count, left: left.map((line) => line.text) };
+}
+
+/** The lines an event's mark says something about; a mix-up counts only once they have shown it. */
+function touchedBy(event: TutorEvent, before: TutorState, after: TutorState): string[] {
+  if (event.type === 'misconception_noted') {
+    return [mixupKey({ nodeId: event.nodeId, mixupId: event.misconceptionId })];
+  }
+  return after.marks
+    .slice(before.marks.length)
+    .flatMap((mark) => [
+      ...(mark.line ? [skillKey(mark.line)] : []),
+      ...[...mark.shown, ...(mark.result === 'right' ? mark.tested : [])].map(mixupKey),
+    ]);
+}
+
+function linesAt(state: TutorState, keys: ReadonlySet<string>): MarkedLine[] {
+  return (state.plan?.nodes ?? []).flatMap((node) => {
+    const { skills, mixups } = topicChecklist(state, node);
+    return [...skills, ...mixups.filter((line) => line.noted)].filter((line) => keys.has(line.key));
+  });
+}
+
 /**
- * Per message, what its events did: each topic's estimate before and after
- * (with the notes that moved it), and the topic it finished, with what the
- * learner did next at that seam: the first topic started or reopened after
- * it, and the estimate they decided on. What happens to the topic later is
- * not that seam's to show. One replay of the (retraction-aware) log per log,
- * shared by every message.
+ * Per message, what its events did: the checklist lines its answers changed, and the topic it
+ * finished, with what the learner did next at that seam: the first topic started or reopened
+ * after it, and the list they decided on. What happens to the topic later is not that seam's to
+ * show. One replay of the (retraction-aware) log per log, shared by every message.
  */
 export function effectsByMessage(events: readonly TutorEvent[]): Map<string, MessageEffects> {
   const cached = effectsCache.get(events);
   if (cached) return cached;
   const out = new Map<string, MessageEffects>();
+  const touched = new Map<string, Set<string>>();
   let state = emptyTutorState();
   let awaitingNext: Completion | undefined;
-  // Per topic, the note whose estimate still stands: a correction now answers it.
-  const standing = new Map<string, MasteryChange>();
   for (const event of effectiveEvents(events)) {
     const before = state;
     state = apply(state, event);
@@ -272,56 +237,25 @@ export function effectsByMessage(events: readonly TutorEvent[]): Map<string, Mes
       } else {
         awaitingNext.nextNodeId = event.nodeId;
       }
-      awaitingNext.mastery = before.mastery[awaitingNext.nodeId];
+      awaitingNext.standing = standingOf(before, awaitingNext.nodeId);
       awaitingNext = undefined;
     }
-    const messageId = event.messageId;
-    if (!messageId) {
-      if (event.type !== 'evidence_recorded') continue;
-      const to = confidenceOf(state, event.nodeId);
-      const note = standing.get(event.nodeId);
-      if (note && event.source === 'learner' && event.kind === 'adjusted') note.corrected = to;
-      else if (to !== confidenceOf(before, event.nodeId)) standing.delete(event.nodeId);
-      continue;
-    }
-    if (event.type === 'evidence_recorded') {
-      const entry = out.get(messageId) ?? { masteryChanges: [] };
-      let change = entry.masteryChanges.find((c) => c.nodeId === event.nodeId);
-      const to = confidenceOf(state, event.nodeId);
-      const moved = to !== confidenceOf(before, event.nodeId);
-      if (change) {
-        change.to = to;
-        if (!event.carriedOver) change.notes.push(event.note);
-        if (moved) delete change.corrected;
-      } else {
-        change = {
-          nodeId: event.nodeId,
-          from: confidenceOf(before, event.nodeId),
-          to,
-          notes: event.carriedOver ? [] : [event.note],
-        };
-        entry.masteryChanges.push(change);
-      }
-      if (event.carriedOver) change.carriedOver = event.carriedOver;
-      if (moved) standing.set(event.nodeId, change);
-      out.set(messageId, entry);
-    } else if (event.type === 'misconception_noted') {
-      const entry = out.get(messageId) ?? { masteryChanges: [] };
-      (entry.misconceptions ??= []).push({
-        nodeId: event.nodeId,
-        description: event.description,
-      });
-      out.set(messageId, entry);
+    const { messageId } = event;
+    if (!messageId) continue;
+    const keys = touchedBy(event, before, state);
+    if (keys.length) {
+      const all = new Set([...(touched.get(messageId) ?? []), ...keys]);
+      touched.set(messageId, all);
+      const { completed } = out.get(messageId) ?? {};
+      out.set(messageId, { lines: linesAt(state, all), ...(completed ? { completed } : {}) });
     } else if (event.type === 'topic_completed') {
-      const entry = out.get(messageId) ?? { masteryChanges: [] };
-      if (awaitingNext) awaitingNext.mastery = before.mastery[awaitingNext.nodeId];
+      if (awaitingNext) awaitingNext.standing = standingOf(before, awaitingNext.nodeId);
       awaitingNext = { nodeId: event.nodeId, how: event.how };
-      entry.completed = awaitingNext;
-      out.set(messageId, entry);
+      out.set(messageId, { lines: out.get(messageId)?.lines ?? [], completed: awaitingNext });
     }
   }
-  // Still open: the break asks about the estimate as it is now.
-  if (awaitingNext) awaitingNext.mastery = state.mastery[awaitingNext.nodeId];
+  // Still open: the break asks about the list as it is now.
+  if (awaitingNext) awaitingNext.standing = standingOf(state, awaitingNext.nodeId);
   effectsCache.set(events, out);
   return out;
 }

@@ -39,8 +39,8 @@ it efficient."
 ## Behaviour
 
 - Declines any plan with more than two topics she already knows: "Drop the basics."
-- Presses `known` on any basic topic still in the plan, and `too-low` on any estimate under 70%
-  for skills at 0.90 or above.
+- Presses `known` on any basic topic still in the plan, and `known-line` on any line of the
+  checklist that asks for a skill at 0.90 or above.
 - Gets visibly impatient ("I know this.") at explanations of things she knows; after two such
   explanations in a row, ends the session ("This isn't a good use of my time.").
 - Learns fast: double the normal rates on `diagonalisable` and `jordan`.

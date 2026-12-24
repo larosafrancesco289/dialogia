@@ -1,7 +1,7 @@
 // Module: tutor engine plan
 // Responsibility: building, validating and reading learning plans (ids, prerequisites, readiness).
 
-import type { LearningPlan, LearningPlanNode } from '@/lib/types';
+import type { LearningPlan, LearningPlanNode, PlanMixup } from '@/lib/types';
 import { LIMITS } from '@/modules/tutor/engine/rules';
 
 export type PlanNodeInput = {
@@ -12,8 +12,8 @@ export type PlanNodeInput = {
   /** Ids (or names) of other topics in the same proposal. */
   prerequisites?: string[];
   estimatedMinutes?: number;
-  /** Where the topic's estimate starts once the plan is approved; see `STARTING_ESTIMATE_MAX`. */
-  startingEstimate?: { value: number; reason?: string };
+  /** Beliefs people new to the topic often hold, and whether this learner has shown one. */
+  mixups?: { belief: string; shown?: boolean }[];
   /** A topic of another tutor chat this one continues: its id, and the topic's id or name there. */
   carriedFrom?: { chatId: string; topic: string };
 };
@@ -23,6 +23,8 @@ export type PlanInput = {
   /** Kept from the plan it revises when a revision leaves it out. */
   subject?: string;
   nodes: PlanNodeInput[];
+  /** The one objective the learner came for, word for word. */
+  goalSkill?: string;
   metadata?: LearningPlan['metadata'];
 };
 
@@ -139,6 +141,46 @@ function findCycle(nodes: Array<Pick<LearningPlanNode, 'id' | 'prerequisites'>>)
   return null;
 }
 
+const sameWords = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A topic's likely mix-ups, keeping the ids of those it had; a revision that names none keeps them all. */
+function mixupsOf(
+  node: PlanNodeInput,
+  carried: LearningPlanNode | undefined,
+): Pick<LearningPlanNode, 'mixups'> {
+  const before = carried?.mixups ?? [];
+  const taken = new Set(before.map((m) => m.id));
+  const mixups: PlanMixup[] = [];
+  for (const { belief, shown } of node.mixups ?? []) {
+    const text = belief.trim();
+    if (!text || mixups.some((m) => sameWords(m.text, text))) continue;
+    if (mixups.length === LIMITS.mixups.max) break;
+    const id =
+      before.find((m) => sameWords(m.text, text))?.id ?? uniqueId(slugify(text) || 'mix-up', taken);
+    taken.add(id);
+    mixups.push({ id, text, ...(shown ? { shown: true } : {}) });
+  }
+  const kept = mixups.length ? mixups : before;
+  return kept.length ? { mixups: kept } : {};
+}
+
+function goalSkillOf(
+  wanted: string | undefined,
+  nodes: LearningPlanNode[],
+  current: LearningPlan | undefined,
+): Pick<LearningPlan, 'goalSkill'> {
+  const find = (words: string | undefined) => {
+    if (!words?.trim()) return undefined;
+    for (const node of nodes) {
+      const objective = node.objectives.find((one) => sameWords(one, words));
+      if (objective) return { nodeId: node.id, objective };
+    }
+    return undefined;
+  };
+  const goalSkill = find(wanted) ?? find(current?.goalSkill?.objective);
+  return goalSkill ? { goalSkill } : {};
+}
+
 export type BuiltPlan =
   | { ok: true; plan: LearningPlan; kept: string[]; added: string[]; removed: string[] }
   | { ok: false; problems: string[] };
@@ -223,6 +265,7 @@ export function buildPlan(
       ...(description ? { description } : {}),
       objectives: node.objectives.map((o) => o.trim()).filter(Boolean),
       prerequisites,
+      ...mixupsOf(node, carried),
       status: carried?.status ?? 'not_started',
       ...(carried?.startedAt != null ? { startedAt: carried.startedAt } : {}),
       ...(carried?.completedAt != null ? { completedAt: carried.completedAt } : {}),
@@ -248,6 +291,7 @@ export function buildPlan(
     updatedAt: at,
     version: (current?.version ?? 0) + 1,
     nodes,
+    ...goalSkillOf(input.goalSkill, nodes, current),
     ...(input.metadata ? { metadata: input.metadata } : {}),
   };
   const newIds = new Set(nodes.map((n) => n.id));

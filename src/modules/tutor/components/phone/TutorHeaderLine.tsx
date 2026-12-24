@@ -15,12 +15,14 @@ export function TutorHeaderLine() {
   const t = useT();
   const modelLabel = useTutorModel().label;
   const sample = useChatStore((s) => isSampleLesson(s, s.selectedChatId ?? ''));
-  const { learningPlan, hasPlan, planProgress, onOpenRightPanel, rightPanelOpen } =
+  const { learningPlan, hasPlan, planProgress, shown, onOpenRightPanel, rightPanelOpen } =
     usePlanCallbacks();
 
   const canOpen = hasPlan && !!planProgress && !!learningPlan;
   const detail = canOpen
-    ? t('hub.topicsOf', { done: planProgress.completed, count: learningPlan.nodes.length })
+    ? shown
+      ? t('hub.shown', { shown: shown.shown, count: shown.total })
+      : t('hub.topicsOf', { done: planProgress.completed, count: learningPlan.nodes.length })
     : // The sample lesson is played from a script, with no model to name.
       sample
       ? ''

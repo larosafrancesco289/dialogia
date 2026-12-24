@@ -12,14 +12,7 @@ import {
   topicSchedule,
   type TutorEvent,
 } from '@/modules/tutor/engine';
-import {
-  MASTERY_ITEMS,
-  QUIZ_ITEMS,
-  harness,
-  master,
-  teaching,
-  type Harness,
-} from '@/modules/tutor/engine/testSupport';
+import { QUIZ_ITEMS, harness, teaching, type Harness } from '@/modules/tutor/engine/testSupport';
 
 /** The harness's clock: the time of the latest event. */
 const clock = (h: Harness) => h.events.at(-1)!.at;
@@ -27,7 +20,7 @@ const clock = (h: Harness) => h.events.at(-1)!.at;
 /** Limits mastered and closed in one sitting, Derivatives started. */
 function limitsDone(): Harness {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
   h.learner({ type: 'start_topic', nodeId: 'derivatives' });
   return h;
@@ -157,7 +150,7 @@ test('one refresher per topic per sitting, and only on a topic already studied',
 
 test('at a chapter break and once the plan is done, a quiz needs a topic to refresh', () => {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
   assert.equal(h.state.phase, 'interlude');
   assert.equal(
@@ -209,16 +202,9 @@ test('topics the learner left or said they knew never come due; one they flagged
 
 test('an answer that showed a misconception counts as a miss in its sitting', () => {
   const h = teaching();
-  h.tutor(
-    { type: 'record_evidence', source: 'observation', kind: 'applied', note: 'You plugged in' },
-    'reply-1',
-  );
-  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'reply-1');
+  h.answer({ result: 'wrong', newMixup: 'Plugs in too early' });
   h.advance(DAY_MS);
-  h.tutor(
-    { type: 'record_evidence', source: 'observation', kind: 'explained', note: 'You explained it' },
-    'reply-2',
-  );
+  h.answer();
   const [first, second] = sittingsOf(h.state.mastery.limits.evidence);
   assert.deepEqual([first.right, first.wrong, first.outcome], [0, 1, 'lapsed']);
   assert.deepEqual([second.right, second.wrong, second.outcome], [1, 0, 'clean']);
@@ -235,11 +221,11 @@ test('the state block dates each studied topic and lists what is due, only when 
   assert.match(block, /^Back after a break: the last exchange here was 9 days ago\.$/m);
   assert.match(
     block,
-    /^- Limits \[limits\]: done \(mastered\); ready \d+%; last studied 9 days ago; due for a refresher$/m,
+    /^- Limits \[limits\]: done \(shown\); 1 of 1 shown; last studied 9 days ago; due for a refresher$/m,
   );
   assert.match(
     block,
-    /^Due for a refresher, studied a while ago and not practised since: Limits \[limits\]\.$/m,
+    /^Due for a refresher, studied a while ago and not practised since:\n- Limits \[limits\]: 1\. Evaluate simple limits$/m,
   );
   const sameDay = renderStateBlock(h.state, {
     flags: h.flags,
@@ -254,10 +240,10 @@ test('the state block dates each studied topic and lists what is due, only when 
 test('a refresher survives a reload: the stored event keeps its review mark', () => {
   const h = limitsDone();
   h.advance(DAY_MS);
-  h.tutor({ type: 'give_quiz', nodeId: 'limits', items: MASTERY_ITEMS });
+  h.tutor({ type: 'give_quiz', nodeId: 'limits', items: QUIZ_ITEMS });
   const stored = JSON.parse(JSON.stringify(h.events)) as unknown[];
   const replayed = fold(stored.map(parseTutorEvent).filter((e): e is TutorEvent => !!e));
   const quiz = Object.values(replayed.quizzes).at(-1)!;
   assert.equal(quiz.review, true);
-  assert.equal(replayed.counts.quizzesByNode.limits, 1);
+  assert.equal(replayed.counts.quizzesByNode.limits ?? 0, 0, 'it spends no budget');
 });

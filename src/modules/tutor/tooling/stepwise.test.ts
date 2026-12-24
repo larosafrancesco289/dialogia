@@ -100,7 +100,26 @@ function tutor(params: TransportStreamParams): void {
   return reply(params, `You said: ${said}`);
 }
 
-const pipeline = createPipelineClient({ streamChatCompletion: async (p) => tutor(p) });
+/** The marker finds the one answer typed in the lesson right, for a cost of its own. */
+const pipeline = createPipelineClient({
+  streamChatCompletion: async (p) => tutor(p),
+  chatCompletion: async ({ model }) => ({
+    id: 'mark',
+    object: 'chat.completion',
+    created: 0,
+    model,
+    choices: [
+      {
+        index: 0,
+        message: {
+          role: 'assistant',
+          content: '{"line": "s1", "result": "right", "helped": false}',
+        },
+      },
+    ],
+    usage: { prompt_tokens: 10, completion_tokens: 5, cost: 0.0004 },
+  }),
+});
 
 /** A move in a "fresh process": the database holds nothing of the chat until the run restores it. */
 async function move<T>(dir: string, act: (run: StepRun) => Promise<T>): Promise<T> {
@@ -128,7 +147,10 @@ test('a stepped chat survives being reopened between every move, and shows what 
 
   screen = await move(dir, (run) => run.approve());
   assert.match(screen, /QUIZ CARD/);
-  assert.match(screen, /LEARNING HUB: Fractions\n1\. Equivalent fractions: in progress, \d+%/);
+  assert.match(
+    screen,
+    /1\. Equivalent fractions: in progress, 0 of 1 shown\n {3}line 1: Rewrite 1\/2 as 2\/4 \(Not asked yet/,
+  );
 
   await assert.rejects(
     move(dir, (run) => run.answer(['A'])),
@@ -139,14 +161,17 @@ test('a stepped chat survives being reopened between every move, and shows what 
   assert.match(screen, /2\. You chose C: not quite \(the answer was B\)\. Divide top and bottom/);
   assert.match(screen, /TUTOR\nGood\. Now try 1\/3 = \?\/9\./);
 
-  screen = await move(dir, (run) => run.hub('too-high', '1'));
-  assert.match(screen, /You said: Said the estimate felt too high: Equivalent fractions/);
+  screen = await move(dir, (run) => run.hub('known-line', '1', '1'));
+  assert.match(screen, /You said: I know this: Rewrite 1\/2 as 2\/4/);
 
   // Nine days away: the saved chat moves into the past, and the tutor reads the gap.
   const before = JSON.parse(await fs.readFile(path.join(dir, 'session.json'), 'utf8'));
   screen = await move(dir, (run) => run.wait(9));
   assert.match(screen, /^9 day\(s\) later/);
-  assert.match(screen, /1\. Equivalent fractions: in progress, \d+%, studied 9 day\(s\) ago/);
+  assert.match(
+    screen,
+    /1\. Equivalent fractions: in progress, 0 of 1 shown, studied 9 day\(s\) ago/,
+  );
   const after = JSON.parse(await fs.readFile(path.join(dir, 'session.json'), 'utf8'));
   assert.equal(after.events[0].at, before.events[0].at - 9 * 24 * 60 * 60 * 1000);
   assert.deepEqual(after.waits, [{ afterExchange: 5, days: 9 }]);
@@ -164,7 +189,8 @@ test('a stepped chat survives being reopened between every move, and shows what 
   assert.deepEqual(transcript.waits, [{ afterExchange: 5, days: 9 }]);
   assert.equal(transcript.meta.scenario, 'test');
   assert.match(transcript.promptHash, /^[0-9a-f]{12}$/);
-  assert.ok(transcript.cost > 0);
+  // Six replies, and the mark on the answer typed last.
+  assert.ok(Math.abs(transcript.cost - 0.0064) < 1e-9, String(transcript.cost));
   assert.match(await fs.readFile(path.join(dir, 'report.txt'), 'utf8'), /Persona test/);
 });
 

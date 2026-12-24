@@ -4,9 +4,9 @@ export { resolveTutorFlags, type TutorFlags };
 
 /** What each learner-facing tutor surface may show under a set of flags. */
 export type TutorAffordances = {
-  /** Mastery numbers, meters and the evidence behind them. */
+  /** The checklist: its counts, its lines and the answers behind them. */
   showMastery: boolean;
-  /** "Too high / Too low" and "Resolved": correcting the learner model. */
+  /** "I know this" and "Not sure about this one": correcting the checklist. */
   correctMastery: boolean;
   /** Edit plan, "More practice first", and the chapter break's "Edit plan". */
   revisePlan: boolean;

@@ -11,7 +11,7 @@ import {
 import { cn } from '@/lib/ui/cn';
 import { useT } from '@/modules/tutor/i18n';
 import { choose, goOn, openSample } from '@/modules/tutor/sample/player';
-import { beatAt, cardAnswered, isOver } from '@/modules/tutor/sample/script';
+import { beatAt, cardAnswered, isOver, repliesAt } from '@/modules/tutor/sample/script';
 import { sampleMessages } from '@/modules/tutor/sample/words';
 import { useTutorSession } from '@/modules/tutor/ui/useTutorSession';
 import styles from './Sample.module.css';
@@ -38,6 +38,7 @@ export function SampleReplies() {
   const at = chat?.settings.features.tutor?.sample;
   if (!chat || !at) return null;
   const beat = beatAt(at);
+  const replies = repliesAt(beat, session.state);
 
   const act = (run: () => Promise<void>) => {
     boxRef.current?.focus({ preventScroll: true });
@@ -57,10 +58,10 @@ export function SampleReplies() {
           <p className={styles.hint}>{t('sample.name')}</p>
         ) : isOver(beat) ? (
           <SampleOver />
-        ) : beat.replies ? (
+        ) : replies ? (
           <>
             <p className={styles.hint}>{t('sample.choose')}</p>
-            {beat.replies.map((reply) => (
+            {replies.map((reply) => (
               <button
                 key={reply.words}
                 type="button"

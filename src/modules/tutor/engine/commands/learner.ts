@@ -1,30 +1,25 @@
 // Module: tutor engine learner commands
 // Responsibility: `decide` for what the learner does on a card or in the plan, and what approving a plan sets in motion.
 
+import { topicChecklist } from '@/modules/tutor/engine/checklist';
 import { apply } from '@/modules/tutor/engine/fold';
 import { nextReadyNode } from '@/modules/tutor/engine/plan';
 import {
-  AFTER_CORRECTION_FACTOR,
-  STARTING_ESTIMATE_MAX,
-  clamp01,
+  CARRIED_MAX,
   diagnosticWeight,
   markKnownTarget,
-  percent,
   quizWeight,
 } from '@/modules/tutor/engine/rules';
 import {
   confidenceOf,
-  diagnosed,
-  followsCorrection,
   isMeasured,
+  openMisconceptions,
   quizFinished,
-  startingEstimateCap,
   type TutorState,
 } from '@/modules/tutor/engine/state';
 import {
   err,
   invalid,
-  resolveMisconception,
   resolveNode,
   shorten,
   startTopic,
@@ -194,10 +189,7 @@ export function decideLearner(
             nodeId: quiz.nodeId,
             source: 'quiz',
             kind: correct ? 'correct_answer' : 'incorrect_answer',
-            weight:
-              correct && followsCorrection(state, quiz.nodeId)
-                ? quizWeight(correct) * AFTER_CORRECTION_FACTOR
-                : quizWeight(correct),
+            weight: quizWeight(correct),
             note: `Quiz, ${correct ? 'right' : 'wrong'}: "${shorten(item.question)}"`,
             ref: { quizId: quiz.quizId, itemId: item.id },
           },
@@ -212,7 +204,8 @@ export function decideLearner(
       if (stale) return stale;
       const approved = out.push({ type: 'plan_approved', proposalId: cmd.proposalId });
       const after = apply(state, approved);
-      placeStartingEstimates(state, after, out, ctx.otherChats);
+      placeCarriedOver(state, after, out, ctx.otherChats);
+      noteShownMixups(after, out);
       if (!after.currentNodeId) {
         const next = nextReadyNode(after.plan);
         if (next) out.push({ type: 'topic_started', nodeId: next.id }, 'system');
@@ -286,8 +279,7 @@ export function decideLearner(
 
     // "Not yet, more practice" at a chapter break and "Take it up again" in
     // Revise are one choice: the topic comes back with its estimate as it
-    // stands (asking to practise is not evidence; "Too high" is the learner's
-    // way to disagree with a number), and completing it again as mastered
+    // stands (asking to practise is not evidence), and closing it again as done
     // needs fresh work, counted from the reopening.
     case 'reopen_topic':
     case 'more_practice': {
@@ -305,34 +297,31 @@ export function decideLearner(
       return null;
     }
 
-    case 'adjust_mastery': {
-      if (!flags.learnerModelEditable) return notEditable('Correcting the learner model');
+    case 'say_line': {
+      if (!flags.learnerModelEditable) return notEditable('Correcting the checklist');
       const found = resolveNode(state, cmd.nodeId, false);
       if (found.error) return found.error;
-      if (!Number.isFinite(cmd.setTo) || cmd.setTo < 0 || cmd.setTo > 1) {
-        return invalid('setTo must be between 0 and 1.');
+      const node = found.node;
+      const { skills, mixups } = topicChecklist(state, node);
+      const line =
+        cmd.objective != null
+          ? skills.find((one) => one.ref.objective === cmd.objective)
+          : mixups.find((one) => one.ref.mixupId === cmd.mixupId);
+      if (!line) return err('unknown_item', 'That line is not on the list.', 'Nothing to do.');
+      if (cmd.say === 'known' && line.settled) {
+        return err('nothing_to_change', 'That line is already settled.', 'Nothing to do.');
       }
-      if (cmd.setTo === confidenceOf(state, found.node.id)) {
-        return err(
-          'nothing_to_change',
-          `${found.node.name} is already at that value.`,
-          'Nothing to do.',
-        );
-      }
-      out.push({
-        type: 'evidence_recorded',
-        nodeId: found.node.id,
-        source: 'learner',
-        kind: 'adjusted',
-        setTo: cmd.setTo,
-        note: text(cmd.note) || `Set to ${percent(cmd.setTo)}% by the learner.`,
-      });
+      out.push(
+        line.kind === 'skill'
+          ? { type: 'line_said', say: cmd.say, ...line.ref }
+          : { type: 'line_said', say: cmd.say, ...line.ref },
+      );
       return null;
     }
 
     case 'resolve_misconception':
       if (!flags.learnerModelEditable) return notEditable('Correcting the learner model');
-      return resolveMisconception(state, cmd, 'learner', out);
+      return clearMisconception(state, cmd, out);
 
     case 'flag_review': {
       if (!flags.learnerModelEditable) return notEditable('Flagging a topic for review');
@@ -378,60 +367,54 @@ export function decideLearner(
   }
 }
 
+/** The mix-ups the first check showed, each noted on its own topic, so each gets a question. */
+function noteShownMixups(after: TutorState, out: Emitter): void {
+  for (const node of after.plan?.nodes ?? []) {
+    const noted = after.mastery[node.id]?.misconceptions ?? [];
+    for (const mixup of node.mixups ?? []) {
+      if (!mixup.shown || noted.some((m) => m.id === mixup.id)) continue;
+      out.push(
+        {
+          type: 'misconception_noted',
+          nodeId: node.id,
+          misconceptionId: mixup.id,
+          description: mixup.text,
+          shownBy: 'earlier_answer',
+        },
+        'system',
+      );
+    }
+  }
+}
+
 /**
- * A proposal's starting estimates, as evidence the learner can see, question
- * and contest like any other. Only a topic with no evidence of its own takes
- * one: what the learner has already shown outranks a guess made before. A
- * topic carried over from another tutor chat starts from that topic's
- * estimate as it stands now, capped as a diagnostic's would be; the event
- * keeps what was read, so replay never reads the other chat.
+ * A topic that continues one of another tutor chat starts from that topic's
+ * estimate as it stands now, unless it already has evidence of its own. The
+ * event keeps what was read, so replay never reads the other chat.
  */
-function placeStartingEstimates(
+function placeCarriedOver(
   before: TutorState,
   after: TutorState,
   out: Emitter,
   otherChats: CommandContext['otherChats'],
 ): void {
-  const proposal = before.proposal;
-  const fresh = (nodeId: string) => after.mastery[nodeId]?.evidence.length === 0;
-  const carried = new Set<string>();
-  for (const [nodeId, source] of Object.entries(proposal?.carriedOver ?? {})) {
+  for (const [nodeId, source] of Object.entries(before.proposal?.carriedOver ?? {})) {
     const from = otherChats?.[source.chatId]?.mastery[source.nodeId];
-    if (!fresh(nodeId) || !isMeasured(from)) continue;
-    carried.add(nodeId);
+    if (after.mastery[nodeId]?.evidence.length !== 0 || !isMeasured(from)) continue;
     out.push(
       {
         type: 'evidence_recorded',
         nodeId,
         source: 'placement',
         kind: 'placement',
-        setTo: Math.min(STARTING_ESTIMATE_MAX, from.confidence),
-        note: `Carried over from ${source.topic} in another tutor chat, at ${percent(from.confidence)}% there`,
+        setTo: Math.min(CARRIED_MAX, from.confidence),
+        note: `Carried over from ${source.topic} in another tutor chat`,
         carriedOver: {
           chatId: source.chatId,
           topic: source.topic,
           estimate: from.confidence,
           studiedAt: from.lastInteraction,
         },
-      },
-      'system',
-    );
-  }
-  const fromDiagnostic = diagnosed(before);
-  for (const [nodeId, estimate] of Object.entries(proposal?.startingEstimates ?? {})) {
-    const topic = after.mastery[nodeId];
-    if (!topic || !fresh(nodeId) || carried.has(nodeId)) continue;
-    const setTo = Math.min(startingEstimateCap(before), clamp01(estimate.value));
-    if (setTo === topic.confidence) continue;
-    const reason = estimate.reason || 'From what the learner said before the plan';
-    out.push(
-      {
-        type: 'evidence_recorded',
-        nodeId,
-        source: fromDiagnostic ? 'diagnostic' : 'placement',
-        kind: 'placement',
-        setTo,
-        note: fromDiagnostic ? `Starting estimate from the diagnostic: ${reason}` : reason,
       },
       'system',
     );
@@ -448,5 +431,26 @@ function checkProposal(state: TutorState, proposalId: string): TutorError | null
       `Respond to the latest proposal, "${pending.proposalId}".`,
     );
   }
+  return null;
+}
+
+/** The learner says a noted mix-up is behind them: their word is enough. The topic only narrows the search. */
+function clearMisconception(
+  state: TutorState,
+  cmd: { nodeId?: string; misconceptionId: string },
+  out: Emitter,
+): TutorError | null {
+  if (!state.plan) return resolveNode(state, cmd.nodeId, false).error ?? null;
+  const wanted = text(cmd.misconceptionId);
+  const find = (nodeId: string) =>
+    state.mastery[nodeId]?.misconceptions.find((m) => m.id === wanted);
+  const nodeId = [cmd.nodeId ?? '', ...state.plan.nodes.map((n) => n.id)].find(find);
+  if (!nodeId) {
+    return err('unknown_misconception', `There is no misconception "${wanted}".`, 'Nothing to do.');
+  }
+  if (!openMisconceptions(state, nodeId).some((m) => m.id === wanted)) {
+    return err('already_resolved', `"${wanted}" is already cleared up.`, 'Nothing to do.');
+  }
+  out.push({ type: 'misconception_resolved', nodeId, misconceptionId: wanted });
   return null;
 }

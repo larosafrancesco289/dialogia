@@ -4,7 +4,7 @@ import type en from '@/modules/tutor/sample/words/en';
 // Brazil stands where the others have Australia: the reader's own winter makes the point.
 const ptBR: Translation<typeof en> = {
   'open.about':
-    'Esta é uma aula de demonstração. A minha parte foi escrita com antecedência, então você responde escolhendo uma resposta. O plano, o quiz e as estimativas funcionam como em uma aula de verdade.',
+    'Esta é uma aula de demonstração. A minha parte foi escrita com antecedência, então você responde escolhendo uma resposta. O plano, o quiz e a lista do que você demonstrou funcionam como em uma aula de verdade.',
   'open.question':
     'A pergunta é esta: **por que faz mais calor no verão do que no inverno?** Escolha o que você pensa de verdade. Uma ideia errada é um bom ponto de partida.',
   'reply.distance': 'No verão a Terra está mais perto do Sol.',
@@ -22,13 +22,11 @@ const ptBR: Translation<typeof en> = {
   'plan.warm': 'O que deixa o verão quente',
   'plan.warm.distance': 'Conferir se a distância até o Sol pode explicar as estações',
   'plan.warm.height': 'Explicar como a altura do Sol muda o quanto ele aquece o chão',
+  'plan.warm.mixup': 'Você achava que no verão a Terra está mais perto do Sol.',
   'plan.days': 'Dias longos e dias curtos',
   'plan.days.why': 'Explicar por que os dias de verão são mais longos que os de inverno',
   'plan.world': 'As estações pelo mundo',
   'plan.world.equator': 'Explicar por que quase não há estações na linha do equador',
-  'start.distance': 'Você disse que no verão a Terra está mais perto do Sol.',
-  'start.tilt': 'Você disse que as estações vêm da inclinação da Terra.',
-  'start.unsure': 'Você disse que não tinha certeza.',
 
   'test.distance': 'Vamos testar a sua ideia.',
   'test.unsure':
@@ -47,7 +45,6 @@ const ptBR: Translation<typeof en> = {
 
   'seen.says':
     'Isso mesmo. A distância aqueceria a Terra inteira de uma vez, então não pode ser ela que faz o verão. Aliás, a Terra fica mais perto do Sol no começo de janeiro, em pleno inverno italiano.',
-  'seen.note': 'Você viu que, com a distância, seria verão na Itália e no Brasil ao mesmo tempo.',
   'closer.says':
     'É uma ideia esperta, e muito comum. Mas a inclinação aproxima essa metade só alguns milhares de quilômetros, e o Sol está a cerca de 150 milhões de quilômetros. A diferença é pequena demais para sentir. Aliás, a Terra fica mais perto do Sol no começo de janeiro, em pleno inverno italiano.',
   'closer.idea':
@@ -56,7 +53,6 @@ const ptBR: Translation<typeof en> = {
     'Vamos com calma. Se estar mais perto fizesse o verão, a Terra inteira se aproximaria junto, e seria verão para todo mundo ao mesmo tempo. Mas no Brasil é inverno enquanto na Itália é verão. Então alguma outra coisa tem que ser diferente entre as duas metades.',
   'higher.says':
     'Sim, e essa é a parte que quase todo mundo deixa passar. A distância quase não importa: a Terra fica mais perto do Sol no começo de janeiro, em pleno inverno italiano.',
-  'higher.note': 'Você explicou que, com o Sol mais alto, a luz chega mais direta.',
   'only.says': 'É um bom começo. A inclinação importa porque muda o quanto o Sol sobe no céu.',
 
   'lamp.question':
@@ -65,10 +61,8 @@ const ptBR: Translation<typeof en> = {
   'reply.same': 'Ela só muda de lugar. A luz continua igualmente forte.',
   'spreads.says':
     'Exato. O Sol alto do verão é a lanterna apontada direto para baixo. O Sol baixo do inverno é a lanterna inclinada: a mesma luz, espalhada por mais chão.',
-  'spreads.note': 'Você descobriu que a luz inclinada se espalha por mais chão.',
   'same.says':
     'Olhe a forma da mancha. Com a lanterna reta, é um círculo pequeno. Inclinada, ela se estica em um oval comprido. A mesma luz agora cobre mais mesa, então cada ponto recebe menos. O Sol baixo do inverno faz isso com o chão.',
-  'same.note': 'Você esperava que a luz inclinada fosse tão forte quanto a que vem direto de cima.',
 
   'quiz.intro':
     'Além disso, os dias de verão são mais longos, então o chão tem mais tempo para esquentar. Agora, duas perguntas sem a minha ajuda.',
@@ -90,28 +84,28 @@ const ptBR: Translation<typeof en> = {
   'estimate.both': 'As duas certas, e você fez sem a minha ajuda.',
   'estimate.one': 'Uma certa, e uma para rever. O cartão explica por quê.',
   'estimate.none': 'Eram difíceis. O cartão explica o porquê de cada uma.',
-  'estimate.cleared': 'Também marquei como esclarecida a ideia de se inclinar mais para perto.',
-  'estimate.now': 'Agora a minha estimativa para você neste tema é **{percent}**.',
+  'estimate.now':
+    'Com isso são **{shown} de {total}** demonstrados neste tema. Você pode ver a lista, com as suas respostas, no painel {hub}.',
   'estimate.ask':
-    'É uma estimativa, e posso me enganar: você sabe coisas sobre o seu próprio entendimento que eu não vejo. Parece certa?',
-  'reply.agree': 'Parece mais ou menos certa.',
-  'reply.tooHigh': 'Parece alta demais.',
-  'reply.tooLow': 'Parece baixa demais.',
-  'reply.how': 'Como você chegou a esse número?',
+    'Quem avalia as respostas sou eu, e posso me enganar: você sabe coisas sobre o seu próprio entendimento que eu não vejo. Parece certo?',
+  'reply.agree': 'Parece certo.',
+  'reply.notSure': 'Em um desses eu ainda tenho dúvida.',
+  'reply.knowMore': 'Eu sei mais do que isso.',
+  'reply.how': 'Como se conta?',
   'how.says':
-    'Cada resposta mexeu nela. Um acerto em um quiz sobe um pouco. Usar uma ideia em algo novo sobe mais. Uma resposta errada desce. No painel {hub} você pode abrir o tema, ver cada passo e corrigir quando quiser.',
-  'how.ask': 'Então, parece certa?',
+    'Duas respostas certas sem ajuda, em momentos diferentes, marcam um ponto. Uma errada não marca, e uma em que eu ajudei também não. No painel {hub} você pode abrir um ponto, ler as respostas por trás dele e dizer se algo está errado.',
+  'how.ask': 'Então, parece certo?',
 
   'agree.on': 'Ótimo, então concordamos. Agora passaríamos para os dias longos e os dias curtos.',
   'agree.practice': 'Ótimo, então concordamos. Agora praticaríamos mais um pouco antes de seguir.',
   'lowered.says':
-    'Anotado: agora está em {percent}. A sua segurança também conta, então praticaríamos mais antes de seguir.',
+    'Anotado: esse ponto está aberto de novo, então agora são {shown} de {total}. A sua segurança também conta, então praticaríamos mais antes de seguir.',
   'raised.says':
-    'Anotado: agora está em {percent}. Logo eu conferiria com uma pergunta mais difícil, mas a sua palavra conta.',
+    'Anotado: nesse ponto eu acreditaria na sua palavra e não perguntaria de novo. A conta continua em {shown} de {total}, porque só conta o que você demonstrou.',
   'end.says':
     'A demonstração termina aqui. Em uma aula de verdade você escreve as suas próprias respostas, escolhe qualquer assunto e pode adicionar as suas anotações.',
 
-  'aside.estimate': 'Anotado: agora está em {percent}.',
+  'aside.estimate': 'Anotado: agora são {shown} de {total}.',
   'aside.other': 'Anotado.',
   'aside.carryOn': 'Vamos continuar de onde paramos.',
 };

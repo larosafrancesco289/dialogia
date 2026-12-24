@@ -4,9 +4,11 @@
 
 import type { ModuleRuntime } from '@/lib/modules';
 import { buildTutorComposeContribution } from '@/modules/tutor/agent/compose';
+import { markAfterReply } from '@/modules/tutor/agent/marking';
 import { registerTutorTools } from '@/modules/tutor/tools/register';
 
 export const tutorRuntime: ModuleRuntime = {
   registerTools: registerTutorTools,
   compose: buildTutorComposeContribution,
+  afterReply: markAfterReply,
 };

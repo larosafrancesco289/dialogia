@@ -4,7 +4,7 @@
 import type { z } from 'zod';
 import type { TutorError, TutorToolCommand, TutorToolName } from '@/modules/tutor/engine/commands';
 import { ARGS, TUTOR_TOOL_NAMES } from '@/modules/tutor/engine/tools/definitions';
-import { loosen, relax, retire } from '@/modules/tutor/engine/tools/leniency';
+import { loosen, relax } from '@/modules/tutor/engine/tools/leniency';
 
 export type ParsedToolCall =
   | {
@@ -64,7 +64,7 @@ export function parseTutorToolCall(name: string, rawArgs: unknown): ParsedToolCa
     }
   }
   const adjusted: string[] = [];
-  const loosened = relax(name, loosen(ARGS[name], retire(name, input), [], adjusted), adjusted);
+  const loosened = relax(name, loosen(ARGS[name], input, [], adjusted), adjusted);
   const parsed = ARGS[name].safeParse(loosened);
   if (!parsed.success) {
     const issues = parsed.error.issues.slice(0, 5);
@@ -115,6 +115,7 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         goal: args.goal,
         subject: args.subject,
         rationale: args.rationale,
+        goalSkill: args.goalSkill,
         nodes: args.topics,
       };
     }
@@ -127,18 +128,6 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         items: items.map(asItem),
         ...(nodeId ? { nodeId } : {}),
       };
-    }
-    case 'record_evidence': {
-      const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['record_evidence']>;
-      return { by: 'tutor', type: name, nodeId, ...args };
-    }
-    case 'note_misconception': {
-      const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['note_misconception']>;
-      return { by: 'tutor', type: name, nodeId, ...args };
-    }
-    case 'resolve_misconception': {
-      const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['resolve_misconception']>;
-      return { by: 'tutor', type: name, nodeId, ...args };
     }
     case 'complete_topic': {
       const { topicId: nodeId, ...args } = data as z.infer<(typeof ARGS)['complete_topic']>;

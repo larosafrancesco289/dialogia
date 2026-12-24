@@ -10,10 +10,16 @@ import { setLocale } from '@/lib/i18n/state';
 import { getMessagesForChat } from '@/lib/messages/transcripts';
 import { canRedoReply, loadLearningRecords, playsFromScript } from '@/lib/modules';
 import { normalizeChatSettings } from '@/lib/settings/normalize';
-import { contestTarget, confidenceOf, openMisconceptions } from '@/modules/tutor/engine';
+import { openMisconceptions, shownCount, type LineWord } from '@/modules/tutor/engine';
 import { asTheirIdea } from '@/modules/tutor/lib/text';
 import { choose, goOn, openSample, takeAction } from '@/modules/tutor/sample/player';
-import { BEATS, beatAt, type BeatId } from '@/modules/tutor/sample/script';
+import {
+  BEATS,
+  beatAt,
+  lineToCorrect,
+  repliesAt,
+  type BeatId,
+} from '@/modules/tutor/sample/script';
 import { sampleMessages, type SampleWord } from '@/modules/tutor/sample/words';
 import { SAMPLE_OVER } from '@/modules/tutor/store/selectors';
 import { createTestStore } from './helpers/createTestStoreState';
@@ -38,7 +44,7 @@ async function visit() {
   const state = () => store.getState().tutorSessions[chatId].state;
   const messages = () => getMessagesForChat(store.getState(), chatId);
   const say = async (words: SampleWord) => {
-    const reply = beatAt(at()).replies?.find((entry) => entry.words === words);
+    const reply = repliesAt(beatAt(at()), state())?.find((entry) => entry.words === words);
     assert.ok(reply, `"${words}" is not on offer at ${at()}`);
     await choose(access, chatId, reply);
   };
@@ -69,21 +75,39 @@ async function visit() {
     assert.ok(BEATS[at() as BeatId].waits, 'the explanations are theirs to read first');
     await goOn(access, chatId);
   };
-  const correct = async (direction: 'up' | 'down') => {
-    const nodeId = state().currentNodeId!;
-    await store.getState().dispatchTutor(
-      chatId,
-      {
-        by: 'learner',
-        type: 'adjust_mastery',
-        nodeId,
-        setTo: contestTarget(confidenceOf(state(), nodeId), direction),
-      },
-      { by: 'learner' },
-    );
-    await takeAction(access, chatId, 'Said the estimate felt off');
+  /** From the buttons on a line of the Learning Hub. */
+  const correct = async (say: LineWord) => {
+    const line = lineToCorrect(state(), say);
+    assert.ok(line?.kind === 'skill');
+    await store
+      .getState()
+      .dispatchTutor(
+        chatId,
+        { by: 'learner', type: 'say_line', say, ...line.ref },
+        { by: 'learner' },
+      );
+    await takeAction(access, chatId, 'Said the list was wrong');
   };
-  return { store, access, chatId, chat, at, state, messages, say, approve, answerQuiz, correct };
+  /** "1 of 2" on the topic in progress. */
+  const shown = () => {
+    const node = state().plan!.nodes.find(({ id }) => id === state().currentNodeId)!;
+    const count = shownCount(state(), node);
+    return `${count.shown} of ${count.total}`;
+  };
+  return {
+    store,
+    access,
+    chatId,
+    chat,
+    at,
+    state,
+    messages,
+    say,
+    approve,
+    answerQuiz,
+    correct,
+    shown,
+  };
 }
 
 /** Every way through the replies, from the opening to the quiz. */
@@ -118,16 +142,17 @@ test('every way through the sample reaches its end, and the engine takes every s
   }
 });
 
-test('the estimate follows what the visitor showed, and so do the tutor’s words', async () => {
+test('the list follows what the visitor showed, and so do the tutor’s words', async () => {
   const strong = await visit();
-  await strong.say('reply.tilt');
+  await strong.say('reply.unsure');
   await strong.approve();
-  await strong.say('reply.higher');
+  await strong.say('reply.cannot');
   await strong.say('reply.spreads');
+  assert.equal(strong.shown(), '0 of 2', 'one right answer is not enough');
   await strong.answerQuiz([true, true]);
+  assert.equal(strong.shown(), '2 of 2');
+  assert.match(strong.messages().at(-1)!.content, /\*\*2 of 2\*\* shown/);
   await strong.say('reply.agree');
-  const topic = strong.state().currentNodeId!;
-  assert.ok(confidenceOf(strong.state(), topic) >= 0.8);
   assert.match(strong.messages().at(-1)!.content, /we would go on/);
 
   const weak = await visit();
@@ -136,57 +161,66 @@ test('the estimate follows what the visitor showed, and so do the tutor’s word
   await weak.say('reply.lost');
   await weak.say('reply.same');
   await weak.answerQuiz([false, false]);
+  assert.equal(weak.shown(), '0 of 2');
   await weak.say('reply.agree');
-  assert.ok(confidenceOf(weak.state(), weak.state().currentNodeId!) < 0.2);
   assert.match(weak.messages().at(-1)!.content, /practice this a little more/);
 });
 
-test('a mistaken idea is noted, and cleared only when the quiz shows it gone', async () => {
-  for (const [right, open] of [
-    [[true, true], 0],
-    [[true, false], 1],
-    [[false, false], 1],
-  ] as const) {
-    const visitor = await visit();
-    await visitor.say('reply.tilt');
-    await visitor.approve();
-    await visitor.say('reply.closer');
-    const topic = visitor.state().currentNodeId!;
-    assert.equal(openMisconceptions(visitor.state(), topic).length, 1);
-    await visitor.say('reply.spreads');
-    await visitor.answerQuiz([...right]);
-    assert.equal(openMisconceptions(visitor.state(), topic).length, open);
-    const said = visitor.messages().at(-1)!.content;
-    assert.equal(said.includes('cleared up'), open === 0);
-  }
+test('a mistaken idea the visitor shows is noted, whether said before the plan or after', async () => {
+  const visitor = await visit();
+  await visitor.say('reply.distance');
+  await visitor.approve();
+  const topic = visitor.state().currentNodeId!;
+  const ideas = () =>
+    openMisconceptions(visitor.state(), topic).map(({ description }) => description);
+  assert.deepEqual(ideas(), ['You thought the Earth is closer to the Sun in summer.']);
+  await visitor.say('reply.leans');
+  assert.equal(ideas().length, 2);
+  assert.match(ideas()[1], /leans closer/);
 });
 
-test('correcting the estimate ends the sample where it asks for it, and is only noted before', async () => {
-  for (const [direction, inWords, words] of [
-    ['down', false, /practice this more/],
-    ['up', false, /your word counts/],
-    ['down', true, /practice this more/],
-    ['up', true, /your word counts/],
+test('only a correction there is a line for is on offer', async () => {
+  const offered = async (tilt: SampleWord, right: boolean[]) => {
+    const visitor = await visit();
+    await visitor.say('reply.unsure');
+    await visitor.approve();
+    await visitor.say(tilt);
+    await visitor.say('reply.spreads');
+    await visitor.answerQuiz(right);
+    return repliesAt(beatAt(visitor.at()), visitor.state())!.map(({ words }) => words);
+  };
+  const all = await offered('reply.cannot', [true, true]);
+  assert.ok(all.includes('reply.notSure') && !all.includes('reply.knowMore'));
+  const none = await offered('reply.lost', [false, false]);
+  assert.ok(!none.includes('reply.notSure') && none.includes('reply.knowMore'));
+});
+
+test('correcting the list ends the sample where it asks for it, and is only noted before', async () => {
+  for (const [say, inWords, count, words] of [
+    ['unsure', false, '0 of 2', /practice this more/],
+    ['known', false, '1 of 2', /take your word/],
+    ['unsure', true, '0 of 2', /practice this more/],
+    ['known', true, '1 of 2', /take your word/],
   ] as const) {
     const visitor = await visit();
     await visitor.say('reply.tilt');
     await visitor.approve();
     await visitor.say('reply.higher');
 
-    await visitor.correct(direction);
+    await visitor.correct('known');
     assert.equal(visitor.at(), 'higher', 'the question still stands');
-    assert.match(visitor.messages().at(-1)!.content, /^Noted: it’s \d+% now\. Let’s carry on/);
+    assert.match(visitor.messages().at(-1)!.content, /^Noted\. Let’s carry on/);
 
     await visitor.say('reply.spreads');
+    // Wrong on distance: what the visitor claimed to know, the quiz has just disproved.
     await visitor.answerQuiz([true, false]);
+    assert.equal(visitor.shown(), '1 of 2');
     await visitor.say('reply.how');
-    const nodeId = visitor.state().currentNodeId!;
-    const before = confidenceOf(visitor.state(), nodeId);
-    // From the buttons beside the estimate, or in words: the same correction.
-    if (inWords) await visitor.say(direction === 'down' ? 'reply.tooHigh' : 'reply.tooLow');
-    else await visitor.correct(direction);
+    // From the buttons in the Hub, or in words: the same correction.
+    if (inWords) await visitor.say(say === 'unsure' ? 'reply.notSure' : 'reply.knowMore');
+    else await visitor.correct(say);
     assert.equal(visitor.at(), SAMPLE_OVER);
-    assert.equal(confidenceOf(visitor.state(), nodeId), contestTarget(before, direction));
+    assert.equal(visitor.shown(), count);
     assert.match(visitor.messages().at(-1)!.content, words);
   }
 });
@@ -199,11 +233,10 @@ test('a second click before the first is saved changes nothing', async () => {
   await visitor.say('reply.higher');
   await visitor.say('reply.spreads');
   await visitor.answerQuiz([true, true]);
-  const nodeId = visitor.state().currentNodeId!;
-  const before = confidenceOf(visitor.state(), nodeId);
+  assert.equal(visitor.shown(), '1 of 2');
   const said = visitor.messages().length;
-  await Promise.all([visitor.say('reply.tooHigh'), visitor.say('reply.tooHigh')]);
-  assert.equal(confidenceOf(visitor.state(), nodeId), contestTarget(before, 'down'));
+  await Promise.all([visitor.say('reply.notSure'), visitor.say('reply.notSure')]);
+  assert.equal(visitor.shown(), '0 of 2');
   assert.equal(visitor.messages().length, said + 2);
 
   await Promise.all([openSample(access), openSample(access)]);

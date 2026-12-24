@@ -812,6 +812,7 @@ const en = {
     'Learning sessions appear here on their own, with their progress read live from the chat.',
   'memory.record.finished': 'Finished {date}',
   'memory.record.progress': '{done} of {count} done · last studied {date}',
+  'memory.record.shown': '{shown} of {count} shown',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey': 'That key was rejected. Check it in Settings › Connections.',

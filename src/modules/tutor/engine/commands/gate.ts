@@ -13,9 +13,6 @@ const TOOL_PHASES: Record<TutorToolName, TutorPhase[]> = {
   propose_plan: ['intake', 'proposal', 'teaching', 'interlude', 'complete'],
   // Outside teaching, only as a refresher on a topic already studied.
   give_quiz: ['teaching', 'interlude', 'complete'],
-  record_evidence: ['teaching', 'interlude', 'complete'],
-  note_misconception: ['teaching'],
-  resolve_misconception: ['teaching'],
   complete_topic: ['teaching'],
   start_topic: ['teaching', 'interlude'],
 };
@@ -81,7 +78,7 @@ export function gateTutorTool(
     return err(
       'budget_exhausted',
       'No quizzes left for this topic.',
-      'Check understanding in conversation and use record_evidence instead.',
+      'Check understanding in conversation instead.',
     );
   }
   if (tool === 'give_diagnostic' && budgets.diagnosticsLeft === 0) {

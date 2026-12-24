@@ -12,6 +12,7 @@ import {
   tutorStateNote,
   type TutorEvent,
 } from '@/modules/tutor/engine';
+import { markSettled } from '@/modules/tutor/agent/marking';
 import { tutorLanguagePrompt, tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { appLanguageForModel } from '@/lib/i18n/state';
 import { tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
@@ -44,6 +45,7 @@ export async function buildTutorComposeContribution({
   if (!settings.tutorEnabled) return undefined;
 
   const tutor = tutorStore(store?.get);
+  await markSettled(chat.id);
   const session = tutor ? await tutor.ensureTutorSession(chat.id) : EMPTY_TUTOR_SESSION;
   const { state, events } = session;
   const flags = resolveTutorFlags(chat.settings.features.tutor);

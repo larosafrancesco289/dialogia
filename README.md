@@ -15,9 +15,9 @@ and it will run entirely against a model on your own machine if you want it to.
 - **Everything stays local.** Chats, messages and folders live in IndexedDB. There is no account,
   no sync, and no server at all.
 - **Try it with no key.** The welcome page has a three-minute sample lesson, written in advance, with
-  the tutor's real plan, quiz and estimates.
-- **Tutor mode.** An optional structured-learning mode. It generates a plan, tracks mastery, runs
-  diagnostics that adapt as you go, and brings a topic back when it is due for a refresher.
+  the tutor's real plan, quiz and checklist.
+- **Tutor mode.** An optional structured-learning mode. It generates a plan, keeps a checklist of
+  what you have shown, asks what comes next, and brings a topic back when it is due for a refresher.
 - **Memory you can read.** The model notes what it learns about you, in plain words, in folders you
   can open, edit and undo. The notes are kept in this browser, and any chat can be kept out.
 - **Bring your old chats.** Import the export ChatGPT or Claude gives you, as the `.zip` it came in.
@@ -156,18 +156,19 @@ twice. Pictures and files stay behind, with a note where each one was.
 
 Choose **Learn** beside **Chat** on a new chat, or in the header of one under way, then state a goal
 such as "I want to learn Python basics" or "teach me linear algebra fundamentals". The tutor generates
-a structured plan with prerequisites and objectives, and estimates how well you know each topic from
-what you actually demonstrate in conversation and in short quizzes. When you have shown a topic, it
-closes it and asks whether to go on or practise more.
+a structured plan with prerequisites and objectives. The objectives are a checklist the app keeps:
+a line is ticked once you have got it right twice on your own, in chat or in a short quiz, and the
+list decides what the tutor asks next. When a topic's lines are done, the tutor closes it and asks
+whether to go on or practise more.
 
-Progress shows in the header and in the **Learning Hub**, where each estimate opens to show what moved
-it, and can be corrected if it seems wrong. You can edit the plan or move between topics yourself.
+Progress shows in the header and in the **Learning Hub**, where each line opens to show your own answers
+behind it, and can be corrected if it is wrong. You can edit the plan or move between topics yourself.
 Topics you studied a while ago come back as a short refresher.
 
 ![Tutor mode](assets/tutor.png)
 
 It works best on focused, skill-shaped goals and needs a reasonably capable model that can use tools.
-Mastery is inferred from conversation and a few quick questions rather than from formal assessment.
+Your answers are marked by a model, which can be mistaken, rather than by formal assessment.
 
 Tutor mode is a self-contained module under `src/modules/tutor`. A fork that does not want it can
 delete that directory and its entry in `src/lib/modules.ts`, and the rest of the app compiles and

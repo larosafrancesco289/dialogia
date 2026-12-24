@@ -10,9 +10,11 @@ import { runTurn } from '@/lib/agent/orchestrator/turn';
 import { streamFinal } from '@/lib/agent/streaming';
 import {
   createPipelineClient,
+  getChatCompletion,
   getStreamChatCompletion,
   type PipelineClient,
 } from '@/lib/agent/pipelineClient';
+import type { Usage } from '@/lib/api/normalizers';
 import type { TransportAuth } from '@/lib/auth/transport';
 import { repository } from '@/lib/db';
 import { createAssistantMessage, createUserMessage } from '@/lib/messages/createMessage';
@@ -34,6 +36,7 @@ import {
   type TutorDispatchResult,
   type TutorSession,
 } from '@/modules/tutor/store/tutorSlice';
+import { markSettled } from '@/modules/tutor/agent/marking';
 import { createHeadlessStore } from '@/modules/tutor/tooling/store';
 
 /** Distributes Omit over the command union: a learner command without its actor. */
@@ -61,7 +64,9 @@ export type TurnRecord = {
   requests: RequestRecord[];
   /** Tool results the loop answered for calls it did not run. */
   droppedCalls: string[];
-  /** Events appended while the turn ran (the tutor's, and nothing else). */
+  /** What marking the learner's answer cost, a request at a time. */
+  marking: { model: string; usage?: Usage }[];
+  /** Events appended while the turn ran: the tutor's, and the app's mark. */
   events: TutorEvent[];
   error?: string;
 };
@@ -73,6 +78,9 @@ export type HeadlessTutorSessionOptions = {
   /** Replaces the network; tests script the tutor model here. */
   pipeline?: PipelineClient;
 };
+
+/** Longer than a marking request may take. */
+const MARK_WAIT_MS = 60_000;
 
 const NOT_RUN_MARKER = 'This call was not run.';
 
@@ -141,6 +149,7 @@ export class HeadlessTutorSession {
   private readonly persistMessage = repository.saveMessage;
   private requests: RequestRecord[] = [];
   private dropped: string[] = [];
+  private marking: TurnRecord['marking'] = [];
   private clock = Date.now();
 
   constructor(options: HeadlessTutorSessionOptions) {
@@ -152,8 +161,13 @@ export class HeadlessTutorSession {
       modelIndex: createModelIndex(options.models),
     });
     const stream = getStreamChatCompletion(options.pipeline);
+    const complete = getChatCompletion(options.pipeline);
     this.pipeline = createPipelineClient({
-      ...(options.pipeline ? { chatCompletion: options.pipeline.chatCompletion } : {}),
+      chatCompletion: async (params) => {
+        const response = await complete(params);
+        this.marking.push({ model: params.model, usage: response.usage });
+        return response;
+      },
       streamChatCompletion: (params) => {
         this.dropped.push(...droppedIn(params));
         const record = { ...recordRequest(params, this.requests.length + 1), text: '' };
@@ -222,6 +236,7 @@ export class HeadlessTutorSession {
     const seqBefore = this.tutor().state.lastSeq;
     this.requests = [];
     this.dropped = [];
+    this.marking = [];
 
     const user = createUserMessage({
       chatId: this.chatId,
@@ -286,12 +301,16 @@ export class HeadlessTutorSession {
       error = caught instanceof Error ? caught.message : String(caught);
     }
 
+    // Everything the turn led to is in its record, the mark on the answer included.
+    await markSettled(this.chatId, MARK_WAIT_MS);
+
     const final = getMessage(get(), this.chatId, assistant.id) ?? assistant;
     return {
       user,
       assistant: final,
       requests: this.requests,
       droppedCalls: this.dropped,
+      marking: this.marking,
       events: this.tutor().events.filter((e) => e.seq > seqBefore),
       ...(error ? { error } : {}),
     };

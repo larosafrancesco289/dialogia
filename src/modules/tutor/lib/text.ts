@@ -4,7 +4,6 @@
 
 import { getLocale } from '@/lib/i18n/state';
 import { t } from '@/modules/tutor/i18n';
-import { formatNumber } from '@/lib/i18n/format';
 
 // A sentence has ended when its last word is followed by . ! ? or an ellipsis,
 // possibly inside a closing quote or bracket: `...describe?"` has ended.
@@ -92,35 +91,3 @@ const fold = (text: string) =>
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
     .toLowerCase();
-
-const NUMBER_WORDS = [
-  'one',
-  'two',
-  'three',
-  'four',
-  'five',
-  'six',
-  'seven',
-  'eight',
-  'nine',
-  'ten',
-  'eleven',
-  'twelve',
-  'thirteen',
-  'fourteen',
-  'fifteen',
-  'sixteen',
-  'seventeen',
-  'eighteen',
-  'nineteen',
-  'twenty',
-];
-
-/**
- * A count as prose sets it: in English small numbers in words ("four"), then
- * digits past twenty; a numeral in any other language.
- */
-export const countWord = (n: number) =>
-  getLocale() === 'en' && n >= 1 && n <= NUMBER_WORDS.length
-    ? NUMBER_WORDS[n - 1]
-    : formatNumber(n);

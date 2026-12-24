@@ -17,20 +17,21 @@ import type { Usage } from '@/lib/api/normalizers';
 import type { Chat, Message, ModelDescriptor } from '@/lib/types';
 import {
   DAY_MS,
-  confidenceOf,
-  contestTarget,
   daysBetween,
   dueTopics,
   lastStudiedAt,
   nextReadyNode,
   openMisconceptions,
-  percent,
+  nextMove,
   resolveTutorFlags,
+  shownCount,
+  topicChecklist,
   type TutorEvent,
   type TutorFlags,
   type TutorState,
 } from '@/modules/tutor/engine';
 import { t } from '@/modules/tutor/i18n';
+import { lineWords } from '@/modules/tutor/lib/checklistWords';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import {
   checkRun,
@@ -38,9 +39,17 @@ import {
   leftBlank,
   type CheckResult,
 } from '@/modules/tutor/tooling/check';
-import { connectProvider, type SimProvider } from '@/modules/tutor/tooling/providers';
+import {
+  connectProvider,
+  type ProviderConnection,
+  type SimProvider,
+} from '@/modules/tutor/tooling/providers';
 import { renderReport } from '@/modules/tutor/tooling/report';
-import { HeadlessTutorSession, type LearnerAction } from '@/modules/tutor/tooling/session';
+import {
+  HeadlessTutorSession,
+  type LearnerAction,
+  type TurnRecord,
+} from '@/modules/tutor/tooling/session';
 import {
   snapshot,
   summarizeTurn,
@@ -77,7 +86,7 @@ export type StepMeta = {
   /** Who plays the learner, for the record (a persona file's id). */
   persona?: string;
   createdAt: string;
-  /** Tutor spend so far, from the provider's usage and the app's price table. */
+  /** Tutor spend so far, marking included, from the provider's usage and the app's price table. */
   cost: number;
   /** The kind of learner `tutor:play` used, when it was not the first one. */
   learner?: number;
@@ -174,13 +183,18 @@ function newChat(tutorModel: string, flags: TutorFlags): Chat {
 
 /** One tutor chat, opened from its folder; every move saves it back. */
 export class StepRun {
+  private readonly priced: Map<string, ModelDescriptor>;
+
   private constructor(
     readonly dir: string,
     private saved: SavedSession,
     private readonly session: HeadlessTutorSession,
     private readonly model: ModelDescriptor,
     private readonly deps: StepDeps,
-  ) {}
+    private readonly describe: ProviderConnection['describe'],
+  ) {
+    this.priced = new Map([[model.id, model]]);
+  }
 
   static async create(dir: string, options: NewRunOptions, deps: StepDeps = {}): Promise<StepRun> {
     const taken = await fs
@@ -251,7 +265,7 @@ export class StepRun {
       ...(deps.pipeline ? { pipeline: deps.pipeline } : {}),
     });
     await session.restore(saved.messages, saved.events);
-    return new StepRun(dir, saved, session, model, deps);
+    return new StepRun(dir, saved, session, model, deps, connection.describe);
   }
 
   get meta(): StepMeta {
@@ -329,6 +343,17 @@ export class StepRun {
     return true;
   }
 
+  /** The marker may be another model than the tutor, with a price of its own. */
+  private async markingCost(marking: TurnRecord['marking']): Promise<number> {
+    let total = 0;
+    for (const { model: id, usage } of marking) {
+      const known = this.priced.get(id) ?? (await this.describe([id]))[0];
+      this.priced.set(id, known);
+      total += computeCost({ model: known, usage }).total ?? 0;
+    }
+    return total;
+  }
+
   /** Sends the learner's move and runs the tutor's turn; returns the screen after it. */
   private async turn(move: StudentTurn, before = ''): Promise<string> {
     await this.withinBudget();
@@ -336,7 +361,7 @@ export class StepRun {
     const tutor = summarizeTurn(record);
     const usage = record.assistant.usage as Usage | undefined;
     const spent = computeCost({ model: this.model, usage }).total ?? 0;
-    this.saved.meta.cost += spent;
+    this.saved.meta.cost += spent + (await this.markingCost(record.marking));
     this.saved.exchanges.push({
       index: this.saved.exchanges.length + 1,
       student: { ...move, actions: [...this.saved.pending, ...move.actions] },
@@ -566,14 +591,14 @@ export class StepRun {
 
   /** A change from the Learning Hub, as its buttons make it. */
   async hub(
-    kind: 'known' | 'too-high' | 'too-low' | 'reopen' | 'cleared',
+    kind: 'known' | 'known-line' | 'not-sure' | 'reopen' | 'cleared',
     topicIndex: string,
-    misconceptionIndex?: string,
+    lineIndex?: string,
   ): Promise<string> {
     const node = this.topic(topicIndex);
     const actions: LearnerActionRecord[] = [];
-    if ((kind === 'too-high' || kind === 'too-low') && !this.meta.flags.learnerModelEditable) {
-      throw new Error('Estimates cannot be changed in this session.');
+    if ((kind === 'known-line' || kind === 'not-sure') && !this.meta.flags.learnerModelEditable) {
+      throw new Error('The checklist cannot be changed in this session.');
     }
     switch (kind) {
       case 'known':
@@ -582,23 +607,20 @@ export class StepRun {
       case 'reopen':
         await this.act(actions, { type: 'reopen_topic', nodeId: node.id });
         return this.turn({ kind: 'ledger', text: LEDGER.reopenedTopic(node.name), actions });
-      case 'too-high':
-      case 'too-low': {
-        const felt = kind === 'too-high' ? 'high' : 'low';
-        await this.act(actions, {
-          type: 'adjust_mastery',
-          nodeId: node.id,
-          setTo: contestTarget(confidenceOf(this.state, node.id), felt === 'high' ? 'down' : 'up'),
-          note: `${t(felt === 'high' ? 'note.feltHigh' : 'note.feltLow')}.`,
-        });
-        return this.quietOrTurn(actions, LEDGER.contested(felt, node.name));
+      case 'known-line':
+      case 'not-sure': {
+        const line = topicChecklist(this.state, node).skills[Number(lineIndex) - 1];
+        if (line?.kind !== 'skill') {
+          throw new Error(`Topic ${topicIndex} has no line ${lineIndex}.`);
+        }
+        const say = kind === 'known-line' ? 'known' : 'unsure';
+        await this.act(actions, { type: 'say_line', say, ...line.ref });
+        const said = say === 'known' ? LEDGER.knownLine : LEDGER.notSure;
+        return this.quietOrTurn(actions, said(line.text));
       }
       case 'cleared': {
-        const misconception = openMisconceptions(this.state, node.id)[
-          Number(misconceptionIndex) - 1
-        ];
-        if (!misconception)
-          throw new Error(`Topic ${topicIndex} has no open idea ${misconceptionIndex}.`);
+        const misconception = openMisconceptions(this.state, node.id)[Number(lineIndex) - 1];
+        if (!misconception) throw new Error(`Topic ${topicIndex} has no open idea ${lineIndex}.`);
         await this.act(actions, {
           type: 'resolve_misconception',
           nodeId: node.id,
@@ -627,11 +649,10 @@ export class StepRun {
     if (card) out.push(card);
     const seam = this.chapterBreak();
     if (seam) {
-      const estimate = this.meta.flags.learnerModelVisible
-        ? ` (estimate ${percent(confidenceOf(state, seam.node.id))}%)`
-        : '';
+      const { shown, total } = shownCount(state, seam.node);
+      const count = this.meta.flags.learnerModelVisible ? ` (${shown} of ${total} shown)` : '';
       out.push(
-        `CHAPTER BREAK: you finished "${seam.node.name}"${estimate}.${seam.next ? ` Next up: "${seam.next.name}".` : ' That was the last topic.'}`,
+        `CHAPTER BREAK: you finished "${seam.node.name}"${count}.${seam.next ? ` Next up: "${seam.next.name}".` : ' That was the last topic.'}`,
       );
     }
     if (state.phase === 'complete') out.push('The plan is complete.');
@@ -681,14 +702,10 @@ export class StepRun {
       case 'proposal': {
         const proposal = state.proposal;
         if (!proposal) return undefined;
-        const topics = proposal.plan.nodes.map((n, i) => {
-          const start = proposal.startingEstimates?.[n.id];
-          const pct =
-            start && this.meta.flags.learnerModelVisible
-              ? ` (starting estimate ${percent(start.value)}%)`
-              : '';
-          return `${i + 1}. ${n.name}${pct}${n.objectives.length ? `\n   You will: ${n.objectives.join('; ')}` : ''}`;
-        });
+        const topics = proposal.plan.nodes.map(
+          (n, i) =>
+            `${i + 1}. ${n.name}${n.objectives.length ? `\n   You will: ${n.objectives.join('; ')}` : ''}`,
+        );
         return `PLAN PROPOSAL CARD: ${proposal.plan.goal}\n${proposal.rationale ? `${proposal.rationale}\n` : ''}${topics.join('\n')}`;
       }
     }
@@ -700,6 +717,8 @@ export class StepRun {
     const now = Date.now();
     const cardOpen = !!state.awaiting && state.awaiting.kind !== 'proposal';
     const due = new Set(cardOpen ? [] : dueTopics(state, now).map((s) => s.nodeId));
+    const move = nextMove(state);
+    const asked = move?.kind === 'ask' ? move.line.key : undefined;
     const lines = plan.nodes.map((node, i) => {
       const status =
         node.status === 'completed'
@@ -709,16 +728,24 @@ export class StepRun {
           : node.status === 'in_progress'
             ? 'in progress'
             : 'not started';
-      const estimate = this.meta.flags.learnerModelVisible
-        ? `, ${percent(confidenceOf(state, node.id))}%`
-        : '';
-      const ideas = openMisconceptions(state, node.id).map(
-        (m, j) => `\n   open idea ${j + 1}: ${m.description}`,
+      const visible = this.meta.flags.learnerModelVisible;
+      const { shown, total } = shownCount(state, node);
+      const count = visible ? `, ${shown} of ${total} shown` : '';
+      const open = visible && node.id === state.currentNodeId;
+      const list = open ? topicChecklist(state, node).skills : [];
+      const skills = list.map(
+        (line, j) =>
+          `\n   line ${j + 1}: ${line.text} (${lineWords(line)}${line.key === asked ? `; ${t('line.now')}` : ''})`,
       );
+      const ideas = visible
+        ? openMisconceptions(state, node.id).map(
+            (m, j) => `\n   open idea ${j + 1}: ${m.description}`,
+          )
+        : [];
       const studied = lastStudiedAt(state, node.id);
       const when = studied != null ? `, studied ${daysBetween(studied, now)} day(s) ago` : '';
       const refresh = due.has(node.id) ? ', due for a refresher' : '';
-      return `${i + 1}. ${node.name}: ${status}${estimate}${when}${refresh}${ideas.join('')}`;
+      return `${i + 1}. ${node.name}: ${status}${count}${when}${refresh}${skills.join('')}${ideas.join('')}`;
     });
     const box = due.size
       ? `\nTIME FOR A REFRESHER: a few quick questions now help you keep what you learned. (move: review)`
@@ -751,7 +778,11 @@ export class StepRun {
       if (!cardOpen && dueTopics(state, Date.now()).length) moves.push('review');
       moves.push('known <topic#>', 'reopen <topic#>');
       if (this.meta.flags.learnerModelEditable) {
-        moves.push('too-high <topic#>', 'too-low <topic#>', 'cleared <topic#> <idea#>');
+        moves.push(
+          'known-line <topic#> <line#>',
+          'not-sure <topic#> <line#>',
+          'cleared <topic#> <idea#>',
+        );
       }
     }
     return `YOUR MOVES: ${moves.join(' | ')}`;

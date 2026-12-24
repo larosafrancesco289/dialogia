@@ -6,6 +6,7 @@ import {
   decide,
   type CommandContext,
   type DecideResult,
+  type AppCommand,
   type LearnerCommand,
   type TutorCommand,
   type TutorError,
@@ -24,12 +25,24 @@ export type Harness = {
   flags: TutorFlags;
   /** The learner's other tutor chats, given to every command as `ctx.otherChats`. */
   otherChats: Record<string, TutorState>;
+  /** The tutor's next commands come in a reply to a typed answer; see `CommandContext`. */
+  answering: boolean;
   readonly state: TutorState;
   readonly events: TutorEvent[];
   ctx(messageId?: string): CommandContext;
   /** Decides and applies; fails the test on an error. */
   tutor(command: WithoutBy<TutorToolCommand>, messageId?: string): TutorEvent[];
   learner(command: WithoutBy<LearnerCommand>, messageId?: string): TutorEvent[];
+  /**
+   * One typed answer, marked: right and their own unless said otherwise, on the
+   * topic in progress, in a turn of its own unless `messageId` is given.
+   */
+  answer(
+    mark?: Partial<Omit<AppCommand, 'by' | 'type'>> & { on?: number },
+    messageId?: string,
+  ): TutorEvent[];
+  /** Two right answers on every line of the topic in progress. */
+  show(): void;
   /** Decides only; expects an error and returns it. */
   refuse(command: TutorCommand): TutorError;
   decide(command: TutorCommand): DecideResult;
@@ -39,6 +52,7 @@ export type Harness = {
 
 export function harness(flags: Partial<TutorFlags> = {}): Harness {
   let ids = 0;
+  let answers = 0;
   let clock = 1_000;
   let state = emptyTutorState();
   const events: TutorEvent[] = [];
@@ -46,6 +60,7 @@ export function harness(flags: Partial<TutorFlags> = {}): Harness {
   const h: Harness = {
     flags: { ...DEFAULT_TUTOR_FLAGS, ...flags },
     otherChats: {},
+    answering: false,
     get state() {
       return state;
     },
@@ -58,6 +73,7 @@ export function harness(flags: Partial<TutorFlags> = {}): Harness {
         idFactory: () => `id-${++ids}`,
         flags: h.flags,
         ...(messageId ? { messageId } : {}),
+        answering: h.answering,
         otherChats: h.otherChats,
       };
     },
@@ -66,6 +82,30 @@ export function harness(flags: Partial<TutorFlags> = {}): Harness {
     },
     learner(command, messageId) {
       return run({ ...command, by: 'learner' } as TutorCommand, messageId);
+    },
+    answer({ on = 0, ...mark } = {}, messageId = `answer-${(answers += 1)}`) {
+      const nodeId = mark.nodeId ?? state.currentNodeId ?? '';
+      const objective = state.plan?.nodes.find((n) => n.id === nodeId)?.objectives[on] ?? '';
+      const command: AppCommand = {
+        by: 'app',
+        type: 'mark_answer',
+        nodeId,
+        line: { nodeId, objective },
+        result: 'right',
+        helped: false,
+        quote: 'An answer',
+        tested: [],
+        shown: [],
+        ...mark,
+      };
+      return run(command, messageId);
+    },
+    show() {
+      const node = state.plan?.nodes.find((n) => n.id === state.currentNodeId);
+      node?.objectives.forEach((_, on) => {
+        h.answer({ on });
+        h.answer({ on });
+      });
     },
     refuse(command) {
       const result = decide(state, command, h.ctx());
@@ -130,22 +170,3 @@ export const QUIZ_ITEMS = [
 
 /** What the learner wrote in a message's text: everything after the tutor's state note. */
 export const learnerWords = (text: string) => text.split('</tutor_state>').pop()!.trimStart();
-
-/**
- * A full-length quiz: five right answers take a topic from the prior past READY
- * (30% -> 83%), where three no longer do.
- */
-export const MASTERY_ITEMS = [
-  ...QUIZ_ITEMS,
-  { question: 'lim x->3 of x+1?', choices: ['3', '4'], correct: 1 },
-  { question: 'lim x->0 of 5?', choices: ['0', '5'], correct: 1 },
-];
-
-/** Raises the current topic past READY by answering a full quiz correctly. */
-export function master(h: Harness) {
-  h.tutor({ type: 'give_quiz', items: MASTERY_ITEMS });
-  const quizId = h.state.awaiting!.id;
-  MASTERY_ITEMS.forEach((item, i) =>
-    h.learner({ type: 'answer_quiz_item', quizId, itemId: `q${i + 1}`, choice: item.correct }),
-  );
-}

@@ -6,51 +6,17 @@ import type {
   DiagnosticItem,
   IntakeOption,
   IntakeQuestion,
-  StartingEstimate,
 } from '@/modules/tutor/engine/events';
-import {
-  buildPlan,
-  findPlanNode,
-  slugify,
-  uniqueId,
-  type PlanNodeInput,
-} from '@/modules/tutor/engine/plan';
-import {
-  AFTER_CORRECTION_FACTOR,
-  LIMITS,
-  MASTERY_EVIDENCE_MIN,
-  OBSERVATION_KINDS,
-  OBSERVATION_SIGN,
-  OBSERVATION_WEIGHTS,
-  READY,
-  WEIGHT_MAX,
-  WEIGHT_MIN,
-  clamp01,
-  clampWeight,
-  observationWeight,
-  percent,
-  reaches,
-} from '@/modules/tutor/engine/rules';
-import {
-  confidenceOf,
-  demonstratedEvidence,
-  earlierMistake,
-  followsCorrection,
-  isMeasured,
-  openMisconceptions,
-  remainingBudgets,
-  replyRecord,
-  startingEstimateCap,
-  type TutorState,
-} from '@/modules/tutor/engine/state';
+import { buildPlan, findPlanNode, type PlanNodeInput } from '@/modules/tutor/engine/plan';
+import { LIMITS } from '@/modules/tutor/engine/rules';
+import { moveAfter, topicChecklist, topicWorked } from '@/modules/tutor/engine/checklist';
+import { isMeasured, remainingBudgets, type TutorState } from '@/modules/tutor/engine/state';
 import { SITTING_GAP_MS, canReview, reviewSchedule } from '@/modules/tutor/engine/review';
 import { gateTutorTool } from '@/modules/tutor/engine/commands/gate';
 import {
   err,
   invalid,
-  resolveMisconception,
   resolveNode,
-  shorten,
   startTopic,
   text,
   type Emitter,
@@ -166,7 +132,13 @@ export function decideTutor(
 
     case 'propose_plan': {
       const built = buildPlan(
-        { goal: cmd.goal, subject: cmd.subject, nodes: cmd.nodes, metadata: cmd.metadata },
+        {
+          goal: cmd.goal,
+          subject: cmd.subject,
+          nodes: cmd.nodes,
+          goalSkill: cmd.goalSkill,
+          metadata: cmd.metadata,
+        },
         state.plan,
         ctx.at,
       );
@@ -181,8 +153,6 @@ export function decideTutor(
         );
       }
       const carriedOver: Record<string, CarrySource> = {};
-      const startingEstimates: Record<string, StartingEstimate> = {};
-      const cap = startingEstimateCap(state);
       // An earlier topic carries to one topic here: what was shown on it says
       // nothing yet about the topics built on it.
       const carried = new Set<string>();
@@ -192,14 +162,6 @@ export function decideTutor(
         const source = found && !carried.has(`${found.chatId}/${found.nodeId}`) ? found : undefined;
         if (source) carried.add(`${source.chatId}/${source.nodeId}`);
         if (id && source) carriedOver[id] = source;
-        const estimate = node.startingEstimate;
-        if (!id || source || !estimate || !Number.isFinite(estimate.value) || estimate.value <= 0) {
-          return;
-        }
-        startingEstimates[id] = {
-          value: Math.min(cap, clamp01(estimate.value)),
-          reason: text(estimate.reason),
-        };
       });
       const open = state.awaiting;
       if (open?.kind === 'intake' || open?.kind === 'diagnostic') {
@@ -211,7 +173,6 @@ export function decideTutor(
         plan: built.plan,
         ...(text(cmd.rationale) ? { rationale: text(cmd.rationale) } : {}),
         revision: !!state.plan,
-        ...(Object.keys(startingEstimates).length ? { startingEstimates } : {}),
         ...(Object.keys(carriedOver).length ? { carriedOver } : {}),
       });
       return null;
@@ -237,100 +198,11 @@ export function decideTutor(
           choices: item.choices.map((c) => text(c)),
           correct: item.correct,
           ...(text(item.explanation) ? { explanation: text(item.explanation) } : {}),
+          ...objectiveOf(state, nodeId, item.objective),
         })),
       });
       return null;
     }
-
-    case 'record_evidence': {
-      const found = resolveNode(state, cmd.nodeId, true);
-      if (found.error) return found.error;
-      const node = found.node;
-      if (!OBSERVATION_KINDS.includes(cmd.kind)) {
-        return invalid(
-          `Unknown kind "${cmd.kind}".`,
-          `Use one of: ${OBSERVATION_KINDS.join(', ')}.`,
-        );
-      }
-      const note = text(cmd.note);
-      if (!note) {
-        return invalid(
-          'Evidence needs a note saying what you observed.',
-          'Set note to one short sentence about what the learner did, and call record_evidence again.',
-        );
-      }
-      const reply = replyRecord(state, ctx.messageId);
-      if (reply?.evidence[node.id]) {
-        return err(
-          'already_recorded',
-          `You already recorded evidence on ${node.name} in this reply.`,
-          'One piece of evidence per topic per reply, summing up the exchange. Nothing more to record on it now.',
-        );
-      }
-      const weight = cmd.weight ?? OBSERVATION_WEIGHTS[cmd.kind];
-      if (!Number.isFinite(weight)) {
-        return invalid('weight must be a number.', 'Leave weight out to use the default.');
-      }
-      const sign = OBSERVATION_SIGN[cmd.kind];
-      if ((sign > 0 && weight < 0) || (sign < 0 && weight > 0)) {
-        const upward = OBSERVATION_KINDS.filter((k) => OBSERVATION_SIGN[k] > 0).join(', ');
-        // Its own code: the call contradicts itself, and one right answer is to record nothing.
-        return err(
-          'weight_against_kind',
-          `${cmd.kind} evidence must have a ${sign > 0 ? 'positive' : 'negative'} weight; got ${weight}.`,
-          sign > 0
-            ? `Change weight to a number from 0 to ${WEIGHT_MAX} (or leave it out for ${OBSERVATION_WEIGHTS[cmd.kind]}), or change kind to struggled if the answer was wrong. If they have not answered yet, there is nothing to record.`
-            : `Change weight to a number from ${WEIGHT_MIN} to 0 (or leave it out for ${OBSERVATION_WEIGHTS[cmd.kind]}), or change kind to one of ${upward} if the learner did well.`,
-        );
-      }
-      const observed = observationWeight(cmd.kind, weight, !!cmd.helped);
-      const scaled =
-        observed > 0 && followsCorrection(state, node.id)
-          ? observed * AFTER_CORRECTION_FACTOR
-          : observed;
-      // A reply that noted a misconception its answer showed gains nothing on the topic.
-      const gains = scaled > 0 && !reply?.misconceptions.includes(node.id);
-      out.push({
-        type: 'evidence_recorded',
-        nodeId: node.id,
-        source: cmd.source === 'learner_said' ? 'learner_said' : 'observation',
-        kind: cmd.kind,
-        weight: gains || scaled < 0 ? clampWeight(scaled) : 0,
-        note,
-        ...(cmd.helped ? { helped: true } : {}),
-      });
-      return null;
-    }
-
-    case 'note_misconception': {
-      const found = resolveNode(state, cmd.nodeId, true);
-      if (found.error) return found.error;
-      const description = text(cmd.description);
-      if (!description) return invalid('Describe the misconception.');
-      const existing = state.mastery[found.node.id]?.misconceptions ?? [];
-      const named = text(cmd.misconceptionId);
-      const same =
-        (named ? existing.find((m) => m.id === named) : undefined) ??
-        existing.find((m) => m.description.trim().toLowerCase() === description.toLowerCase());
-      const misconceptionId =
-        same?.id ?? uniqueId(slugify(description), new Set(existing.map((m) => m.id)));
-      // An earlier answer can have shown it only if the log holds that answer
-      // as a mistake; otherwise the answer this reply responds to showed it.
-      const earlier =
-        cmd.shownBy === 'earlier_answer' && earlierMistake(state, found.node.id, ctx.messageId);
-      out.push({
-        type: 'misconception_noted',
-        nodeId: found.node.id,
-        misconceptionId,
-        description: same?.description ?? description,
-        ...(earlier ? { shownBy: 'earlier_answer' as const } : {}),
-      });
-      if (!earlier) takeBackGain(state, found.node.id, same?.description ?? description, ctx, out);
-      return null;
-    }
-
-    case 'resolve_misconception':
-      return resolveMisconception(state, cmd, 'tutor', out);
 
     case 'complete_topic': {
       const found = resolveNode(state, cmd.nodeId, true);
@@ -351,34 +223,18 @@ export function decideTutor(
             'Keep teaching until the topic is mastered.',
           );
         }
-      } else {
-        const confidence = confidenceOf(state, node.id);
-        if (!reaches(confidence, READY)) {
-          return err(
-            'not_ready',
-            `${node.name} is at ${percent(confidence)}%; completing it as mastered needs ${percent(READY)}%.`,
-            ctx.flags.planEditable
-              ? 'Keep teaching, give a quiz, or record the evidence you have seen. If the learner asked to move on, use how "skipped".'
-              : 'Keep teaching, give a quiz, or record the evidence you have seen.',
-          );
-        }
-        const shown = demonstratedEvidence(state, node.id);
-        if (shown < MASTERY_EVIDENCE_MIN) {
-          const missing = MASTERY_EVIDENCE_MIN - shown;
-          return err(
-            'not_ready',
-            `${node.name} is at ${percent(confidence)}%, but only ${shown} of the ${MASTERY_EVIDENCE_MIN} pieces of evidence mastery needs show the learner getting it right in this session, since the topic was last opened; a starting estimate or a mistake does not count.`,
-            `Get ${missing} more: give_quiz, or record_evidence for something the learner did on their own. Then call complete_topic again.`,
-          );
-        }
-        const open = openMisconceptions(state, node.id);
-        if (open.length) {
-          return err(
-            'open_misconceptions',
-            `${node.name} still has open misconceptions: ${open.map((m) => `${m.id} (${m.description})`).join('; ')}.`,
-            'Address them, then resolve_misconception, before completing the topic.',
-          );
-        }
+      } else if (!closable(state, node.id, ctx.answering)) {
+        const { skills } = topicChecklist(state, node);
+        const open = skills.filter((line) => !line.settled && !line.left).map((line) => line.text);
+        return err(
+          'not_ready',
+          open.length
+            ? `Still to show on ${node.name}: ${open.join('; ')}.`
+            : `${node.name} still has a mix-up the learner showed and has not got past.`,
+          ctx.flags.planEditable
+            ? 'Ask what the state says comes next. If the learner asked to move on, use how "skipped".'
+            : 'Ask what the state says comes next.',
+        );
       }
       out.push({
         type: 'topic_completed',
@@ -401,6 +257,21 @@ export function decideTutor(
       }
       return startTopic(state, cmd.nodeId, 'tutor', out);
   }
+}
+
+/** Whether a topic can close as done, taking the answer the tutor is replying to as right: its mark comes after. */
+const closable = (state: TutorState, nodeId: string, answering = false) =>
+  topicWorked(state, nodeId) || (answering && moveAfter(state, 'right')?.kind === 'close');
+
+/** The objective a quiz item tests: the one named, or the topic's only one. */
+function objectiveOf(state: TutorState, nodeId: string, named: string | undefined) {
+  const objectives = state.plan?.nodes.find((n) => n.id === nodeId)?.objectives ?? [];
+  const wanted = text(named).toLowerCase();
+  const objective =
+    objectives.find((one) => one.toLowerCase() === wanted) ??
+    objectives[Number(wanted) - 1] ??
+    (objectives.length === 1 ? objectives[0] : undefined);
+  return objective ? { objective } : {};
 }
 
 /**
@@ -439,7 +310,7 @@ function quizTarget(
         error: err(
           'budget_exhausted',
           'No quizzes left for the topic in progress.',
-          'Check understanding in conversation and use record_evidence instead.',
+          'Check understanding in conversation instead.',
         ),
       };
     }
@@ -485,31 +356,4 @@ function carrySource(
     chat.plan.nodes.find((n) => n.name.trim().toLowerCase() === wanted);
   if (!node || !isMeasured(chat.mastery[node.id])) return undefined;
   return { chatId: ref.chatId, nodeId: node.id, topic: node.name };
-}
-
-/**
- * A misconception noted after the same reply recorded a gain on its topic:
- * the answer that showed it earns nothing, so the gain is taken back, exactly
- * (the log is append-only), and the evidence it came from stops counting
- * toward mastery (`demonstratedEvidence`).
- */
-function takeBackGain(
-  state: TutorState,
-  nodeId: string,
-  description: string,
-  ctx: CommandContext,
-  out: Emitter,
-): void {
-  const recorded = replyRecord(state, ctx.messageId)?.evidence[nodeId];
-  if (!recorded || recorded.after - recorded.before < 0.005) return;
-  const now = confidenceOf(state, nodeId);
-  out.push({
-    type: 'evidence_recorded',
-    nodeId,
-    source: 'observation',
-    kind: 'misconception',
-    setTo: clamp01(now - (recorded.after - recorded.before)),
-    note: `No gain from this answer: it showed a misconception (${shorten(description, 120)})`,
-    ref: { eventId: recorded.eventId },
-  });
 }
