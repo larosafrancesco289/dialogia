@@ -16,16 +16,22 @@ and it will run entirely against a model on your own machine if you want it to.
   no sync, and no server at all.
 - **Try it with no key.** The welcome page has a three-minute sample lesson, written in advance, with
   the tutor's real plan, quiz and estimates.
-- **Tutor mode.** An optional structured-learning mode. It generates a plan, tracks mastery, and
-  runs diagnostics that adapt as you go.
+- **Tutor mode.** An optional structured-learning mode. It generates a plan, tracks mastery, runs
+  diagnostics that adapt as you go, and brings a topic back when it is due for a refresher.
+- **Memory you can read.** The model notes what it learns about you, in plain words, in folders you
+  can open, edit and undo. The notes are kept in this browser, and any chat can be kept out.
+- **Bring your old chats.** Import the export ChatGPT or Claude gives you, as the `.zip` it came in.
 - **Real model control.** A curated picker with favorites, per-model capability flags, reasoning
   effort per turn, and optional Zero-Data-Retention (ZDR) enforcement.
-- **Rich input and output.** Images, audio, and PDFs go in. Markdown with syntax highlighting, KaTeX
-  and Mermaid comes out.
+- **Rich input and output.** Images, audio, PDFs, and text or source files go in. Markdown with
+  syntax highlighting, KaTeX and Mermaid comes out, and a reply can be read aloud.
 - **Grounded answers.** Provider-native web search with any model key, or tool-based search through
-  your own Tavily key.
-- **The numbers, when you want them.** Turn on the colophon in **Settings › Appearance** and each
-  reply carries its model, time to first token, token count, tokens/sec and cost.
+  OpenRouter or your own Tavily key.
+- **Seven languages.** English, Italian, French, Spanish, German, Brazilian Portuguese and Greek. The
+  app follows your browser until you choose one in **Settings › Appearance**.
+- **The numbers, when you want them.** Turn on **Show reply details** in **Settings › Appearance** and
+  each reply carries its model, time to first token, token count, tokens/sec and cost.
+  **Settings › Data** adds up the replies and what they cost.
 
 ![Chat](assets/chat.png)
 
@@ -114,27 +120,54 @@ the app and live in the browser that pasted them.
   as a file block instead.
 - Set reasoning effort in the composer for thinking models. Expand the Thinking panel per
   message.
-- Toggle web search in the composer. With a search-provider key stored, the same control becomes a
-  picker between provider-native and tool-based search.
+- Toggle web search in the composer. With an OpenRouter or Tavily key stored, the same control
+  becomes a picker between provider-native and tool-based search.
 - The slash commands are `/model <id|name>`, `/search on|off|toggle`,
   `/reasoning none|minimal|low|medium|high|xhigh|max` and `/help`. A model accepts only the
   levels it offers.
 - The sidebar's search looks at titles; Enter goes on to what was said in every chat, on a phone too.
-- On a phone the chat list, Tutor and Settings sit in a drawer behind the menu button, and the
+- On a phone the chat list, Learn, Memory and Settings sit in a drawer behind the menu button, and the
   model picker opens as a sheet from the bottom.
 
 <img src="assets/phone.png" alt="A chat at phone width" width="390">
 
+### Memory
+
+The model reads your memory with each message, and saves a note when it learns something worth
+keeping. Each change shows under the reply that made it, with **Undo** beside it. **Memory**, at the
+foot of the sidebar, holds all of it: edit a note, add your own, or forget one, which then waits 30
+days before it is gone for good. **Consolidate** asks a model to merge and tidy the notes, and can be
+undone too.
+
+Notes are stored in this browser, but what the model reads goes to whichever provider the chat uses.
+The bookmark in the composer keeps one chat out, and **Settings › Chat** turns memory off altogether.
+On your own server, saving notes needs the **Tools** capability; without it, memory is only read.
+
+![Memory](assets/memory.png)
+
+### Chats from ChatGPT or Claude
+
+Ask either one for a copy of your data. Then in **Settings › Data**, under **Chats from ChatGPT or
+Claude**, choose the `.zip` it sends you or the `conversations.json` inside. The file is read in your
+browser and the chats land in a folder of their own. Choosing the same file again brings nothing in
+twice. Pictures and files stay behind, with a note where each one was.
+
 ### Tutor mode
 
-Turn on **Tutor** in the header, then state a goal such as "I want to learn Python basics" or "teach
-me linear algebra fundamentals". The tutor generates a structured plan with prerequisites and
-objectives, tracks confidence per topic from what you actually demonstrate in conversation, and
-advances when you have shown mastery. Progress shows in the header and in the plan panel. You can
-edit the plan or move between topics yourself.
+Choose **Learn** beside **Chat** on a new chat, or in the header of one under way, then state a goal
+such as "I want to learn Python basics" or "teach me linear algebra fundamentals". The tutor generates
+a structured plan with prerequisites and objectives, and estimates how well you know each topic from
+what you actually demonstrate in conversation and in short quizzes. When you have shown a topic, it
+closes it and asks whether to go on or practise more.
 
-It works best on focused, skill-shaped goals and needs a reasonably capable model. Mastery is
-inferred from conversation rather than from formal assessment.
+Progress shows in the header and in the **Learning Hub**, where each estimate opens to show what moved
+it, and can be corrected if it seems wrong. You can edit the plan or move between topics yourself.
+Topics you studied a while ago come back as a short refresher.
+
+![Tutor mode](assets/tutor.png)
+
+It works best on focused, skill-shaped goals and needs a reasonably capable model that can use tools.
+Mastery is inferred from conversation and a few quick questions rather than from formal assessment.
 
 Tutor mode is a self-contained module under `src/modules/tutor`. A fork that does not want it can
 delete that directory and its entry in `src/lib/modules.ts`, and the rest of the app compiles and
