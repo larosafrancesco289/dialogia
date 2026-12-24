@@ -129,6 +129,7 @@ async function main() {
   let spent = 0;
   let next = 0;
   let cards = 0;
+  let refusals = 0;
   let stopped = '';
   const total = Number(o.limit);
   const cap = Number(o['max-cost']);
@@ -175,6 +176,7 @@ async function main() {
       spent += cost ?? 0;
       const quiz = record.events.find((e) => e.type === 'quiz_given');
       if (quiz) cards += 1;
+      if (record.assistant.finishReason === 'content_filter') refusals += 1;
       fs.appendFileSync(
         out,
         JSON.stringify({
@@ -188,6 +190,8 @@ async function main() {
           usage,
           rounds: record.requests.length,
           error: record.error,
+          finishReason: record.assistant.finishReason,
+          stopPolicy: record.assistant.stopPolicy,
           items: quiz?.type === 'quiz_given' ? quiz.items : null,
           calls: (record.assistant.toolCalls ?? []).map((c) => ({
             name: c.name,
@@ -227,6 +231,7 @@ async function main() {
       model: model.id,
       sessions: next,
       cards,
+      refusals,
       spent: +spent.toFixed(4),
       stopped,
     }),
