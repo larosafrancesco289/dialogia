@@ -6,8 +6,6 @@ type CuratedModel = {
   name: string;
   /** What it is good for, in the language shown (`models.curated.*`). */
   description: MessageKey;
-  /** The effort it runs at where nobody chose one (the tutor's tuned setting). */
-  effort?: ReasoningEffort;
 };
 
 // Most picks are model families ('~vendor/family-latest', OpenRouter's own
@@ -26,19 +24,24 @@ const GPT_LUNA: CuratedModel = {
   description: 'models.curated.gptLuna',
 };
 
-// Pinned, not a family: the tutor's prompt and its simulator checks are tuned
-// on this exact model, at this effort (at its default medium it narrated its
-// bookkeeping around tool calls). If it disappears, the tutor falls back to
-// GPT Luna.
-export const DEFAULT_TUTOR_MODEL: CuratedModel = {
+// The inexpensive tutor. Pinned, not a family: the tutor's prompt and its
+// simulator checks are tuned on this exact model, at this effort (at its
+// default medium it narrated its bookkeeping around tool calls).
+export const TUTOR_HAIKU = {
   id: 'anthropic/claude-haiku-5.5',
-  name: 'Claude Haiku 5.5',
-  description: 'models.curated.tutor',
   effort: 'high',
-};
+} as const satisfies { id: string; effort: ReasoningEffort };
+
+/**
+ * The tutor's default, by what the learner's keys serve: Claude Sonnet 5.6 on
+ * a Claude API key, else Claude Haiku 5.5. A name of its own, so that a saved
+ * default is told apart from a model the learner chose
+ * (`resolveDynamicModelId` reads it).
+ */
+export const DEFAULT_TUTOR_MODEL_ID = '~dialogia/tutor';
+export const TUTOR_ON_CLAUDE_KEY = 'anthropic-direct/claude-sonnet-5-6';
 
 export const DEFAULT_MODEL_ID = DEFAULT_CHAT_MODEL.id;
-export const DEFAULT_TUTOR_MODEL_ID = DEFAULT_TUTOR_MODEL.id;
 
 /**
  * What new chats start with, in order of preference: the first one the user's
@@ -51,9 +54,10 @@ export const DEFAULT_MODEL_PREFERENCE: readonly string[] = [
   '~anthropic/claude-opus-latest',
 ];
 
-/** The tutor's fallbacks when its pinned model is gone. */
+/** The tutor's default, and its fallbacks when that is gone. */
 export const TUTOR_MODEL_PREFERENCE: readonly string[] = [
   DEFAULT_TUTOR_MODEL_ID,
+  TUTOR_HAIKU.id,
   GPT_LUNA.id,
   ...DEFAULT_MODEL_PREFERENCE,
 ];

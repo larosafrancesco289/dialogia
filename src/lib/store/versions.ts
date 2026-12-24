@@ -1,1 +1,1 @@
-export const STORE_MIGRATION_VERSION = 9;
+export const STORE_MIGRATION_VERSION = 10;

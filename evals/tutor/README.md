@@ -2,8 +2,9 @@
 
 Simulated learners play the real tutor, one move at a time, and judges score the sessions.
 Nothing here needs real users. The tutor runs through the app's own pipeline on a real model
-(`bun run tutor:step`), which is the only part billed to an API key: a few cents a session on
-Claude Haiku 5.5. The learners and the judges are Claude Code subagents.
+(`bun run tutor:step`), which is the only part billed to an API key: about 47 cents a session on
+Claude Sonnet 5.6, the default with an Anthropic key, and 2 cents on Claude Haiku 5.5
+(`--tutor-model claude-haiku-5-5`), which the batches up to December 2026 used. The learners and the judges are Claude Code subagents.
 
 ## The pieces
 
@@ -26,8 +27,8 @@ A session folder ends up holding:
 ## Running a batch (from Claude Code)
 
 1. **Key.** Put `ANTHROPIC_API_KEY` (and `ANTHROPIC_WORKSPACE_ID` if the key is
-   workspace-scoped) in `.env.local`. `--provider openrouter` with `OPENROUTER_API_KEY` serves the
-   same Haiku 5.5 instead.
+   workspace-scoped) in `.env.local`. `--provider openrouter` with `OPENROUTER_API_KEY` serves
+   Haiku 5.5 unless `--tutor-model` says otherwise.
 2. **Learners.** For each persona, start one subagent (Sonnet is enough) with `LEARNER.md`, the
    persona file and its own run folder: `evals/tutor/runs/<batch>/<persona>`. They run in
    parallel, since each session has its own folder and its own process per move.

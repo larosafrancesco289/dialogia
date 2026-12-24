@@ -195,6 +195,9 @@ const messages: Translation<typeof en> = {
   'settings.searchModel': 'Cerca un altro modello',
   'settings.searchModelLabel': 'Cerca un modello per il tutor',
   'settings.modelHint': 'Ogni sessione di studio usa questo modello.',
+  'settings.lessonCost': 'Una lezione costa circa {cost} con {model}',
+  'settings.useModelAt': 'Usa {model}, circa {cost} a lezione',
+  'settings.useModel': 'Usa {model}',
   'settings.howItWorks':
     'Ogni sessione di studio prepara un piano dal tuo primo messaggio e tiene traccia di quello che sai man mano. Il tutor passa all’argomento successivo quando te la senti.',
 

@@ -4,7 +4,7 @@
 import type { LearningPlan, Message } from '@/lib/types';
 import type { StoreGetter, StoreSetter } from '@/lib/store/types';
 import type { Repository } from '@/lib/db/repository';
-import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
+import { resolveTutorModelId } from '@/lib/models';
 import { nextReadyNode } from '@/modules/tutor/engine';
 import { getMessagesForChat, setMessagesForChat } from '@/lib/messages/transcripts';
 import { createTutorWelcomeMessage } from '@/lib/messages/createMessage';
@@ -79,10 +79,10 @@ export async function prepareTutorWelcomeMessage({
     const before = firstUserIdx >= 0 ? firstUserIdx : list.length;
     // An older chat's first reply before any question was its greeting: flag it.
     const existingIdx = list.slice(0, before).findIndex((m) => m.role === 'assistant');
-    const modelId =
-      chat.settings.features.tutor?.defaultModelId ||
-      chat.settings.modelId ||
-      DEFAULT_TUTOR_MODEL_ID;
+    const modelId = resolveTutorModelId(
+      chat.settings.features.tutor?.defaultModelId || chat.settings.modelId,
+      s.models ?? [],
+    );
     if (existingIdx >= 0) {
       welcome = { ...list[existingIdx], content, model: modelId, tutorWelcome: true };
       return setMessagesForChat(

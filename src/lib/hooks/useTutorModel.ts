@@ -5,6 +5,7 @@ import {
   findModelById,
   formatModelLabel,
   isToolCallingSupported,
+  resolveDynamicModelId,
   resolveTutorModelId,
 } from '@/lib/models';
 import { selectCurrentChat } from '@/lib/store/selectors';
@@ -36,12 +37,16 @@ export function useTutorModel(): TutorModel {
   // The registry lives outside React: a server's capabilities changed in
   // Settings are read again with the endpoint list.
   const customEndpoints = useChatStore((s) => s.customEndpoints);
+  // The order a turn reads them in (`selectTutorDefaultModelId`).
   const chosen =
+    tutorDefaultModelId ||
     chat?.settings?.features.tutor?.defaultModelId ||
-    chat?.settings?.modelId ||
-    tutorDefaultModelId;
+    chat?.settings?.modelId;
   return useMemo(() => {
-    const id = chosen && models.length > 0 ? resolveTutorModelId(chosen, models) : chosen;
+    const id =
+      chosen && models.length > 0
+        ? resolveTutorModelId(chosen, models)
+        : chosen && resolveDynamicModelId(chosen, models);
     const meta = findModelById(models, id);
     return {
       id,

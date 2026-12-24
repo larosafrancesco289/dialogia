@@ -9,7 +9,7 @@ import { getChatCompletion, type PipelineClient } from '@/lib/agent/pipelineClie
 import { buildTransportAuth, type TransportAuth } from '@/lib/auth/transport';
 import { parseArgs, type ArgMap } from '@/lib/cli/args';
 import { loadEnvDefaults } from '@/lib/cli/env.node';
-import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
+import { TUTOR_HAIKU } from '@/data/curatedModels';
 import { getOpenRouterKeyFallback } from '@/lib/env/keys';
 import { fetchModels } from '@/lib/openrouter/models';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
@@ -34,7 +34,7 @@ with an LLM playing the student. Needs OPENROUTER_API_KEY (read from .env.local 
 
   --scenario <id>          Scenario to play (default linear_equations); --list shows them
   --turns <n>              Exchanges: student message + tutor turn (default: the scenario's)
-  --tutor-model <id>       Tutor model (default ${DEFAULT_TUTOR_MODEL_ID})
+  --tutor-model <id>       Tutor model (default ${TUTOR_HAIKU.id})
   --tutor-effort <level>   The tutor chat's reasoning effort (none … max; default: the app's own)
   --student-model <id>     Student model (default ${DEFAULT_STUDENT_MODEL_ID})
   --plan-editable=<bool>   Study condition flags (default true); false turns the control off
@@ -206,7 +206,7 @@ export async function runTutorSimulationCli(argv: string[], deps: CliDeps = {}):
   }
   const auth = buildTransportAuth({ endpoint: OPENROUTER_ENDPOINT, apiKey: key });
 
-  const tutorModel = str(args, 'tutor-model') ?? DEFAULT_TUTOR_MODEL_ID;
+  const tutorModel = str(args, 'tutor-model') ?? TUTOR_HAIKU.id;
   const tutorEffort = effort(args);
   const studentModel = str(args, 'student-model') ?? DEFAULT_STUDENT_MODEL_ID;
   const judgeModel = args.judge ? (str(args, 'judge') ?? studentModel) : undefined;

@@ -189,6 +189,9 @@ const en = {
   'settings.searchModel': 'Search for another model',
   'settings.searchModelLabel': 'Search for a tutor model',
   'settings.modelHint': 'Every learning session uses this model.',
+  'settings.lessonCost': 'A lesson costs about {cost} with {model}',
+  'settings.useModelAt': 'Use {model}, about {cost} a lesson',
+  'settings.useModel': 'Use {model}',
   'settings.howItWorks':
     'Each learning session drafts a plan from your first message and keeps track of what you know as you go. The tutor moves on to the next topic when you are ready.',
 

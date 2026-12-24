@@ -246,15 +246,26 @@ test('new chats start with Claude Haiku on either key, and GPT Luna where Haiku 
     'anthropic-direct/claude-haiku-5-5',
   );
   assert.equal(resolveDefaultModelId([or('openai/gpt-6-luna')]), 'openai/gpt-6-luna');
-  // The tutor is pinned to Claude Haiku 5.5, takes Haiku's newest on a Claude
-  // key, and falls back to GPT Luna where no Haiku is served.
-  assert.equal(
-    resolveTutorModelId(undefined, [or('openai/gpt-6-luna'), or('anthropic/claude-haiku-5.5')]),
-    'anthropic/claude-haiku-5.5',
-  );
-  assert.equal(
-    resolveTutorModelId(undefined, [direct('anthropic-direct/claude-haiku-5-5')]),
-    'anthropic-direct/claude-haiku-5-5',
-  );
-  assert.equal(resolveTutorModelId(undefined, [or('openai/gpt-6-luna')]), 'openai/gpt-6-luna');
+});
+
+test('the tutor starts with Claude Sonnet 5.6 on a Claude key and Haiku 5.5 elsewhere', () => {
+  const or = (id: string) => ({ ...orModel(id), endpointId: 'openrouter' });
+  const direct = (id: string) => ({ ...orModel(id), endpointId: 'anthropic' });
+  const router = [or('openai/gpt-6-luna'), or('anthropic/claude-haiku-5.5')];
+  const claude = [
+    direct('anthropic-direct/claude-sonnet-5-6'),
+    direct('anthropic-direct/claude-haiku-5-5'),
+  ];
+  for (const unchosen of [undefined, '~dialogia/tutor']) {
+    assert.equal(resolveTutorModelId(unchosen, router), 'anthropic/claude-haiku-5.5');
+    assert.equal(resolveTutorModelId(unchosen, claude), claude[0].id);
+    assert.equal(resolveTutorModelId(unchosen, [...router, ...claude]), claude[0].id);
+    assert.equal(resolveTutorModelId(unchosen, [claude[1]]), claude[1].id);
+    assert.equal(resolveTutorModelId(unchosen, [router[0]]), 'openai/gpt-6-luna');
+    // Nothing listed yet: the inexpensive one.
+    assert.equal(resolveTutorModelId(unchosen, []), 'anthropic/claude-haiku-5.5');
+  }
+  // Haiku, once chosen, stays Haiku whichever key serves it.
+  assert.equal(resolveTutorModelId('anthropic/claude-haiku-5.5', claude), claude[1].id);
+  assert.equal(resolveTutorModelId(claude[1].id, [...router, ...claude]), claude[1].id);
 });

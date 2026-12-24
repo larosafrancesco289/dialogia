@@ -17,6 +17,7 @@ import { executeModelTurn } from '@/lib/services/turns/executor';
 import { handleTurnApiError } from '@/lib/services/turns/errors';
 import { resolveSingleModelAuth } from '@/lib/services/auth';
 import { enforceZdrGate, isTutorRuntimeEnabled } from '@/lib/policy/runtime';
+import { resolveTutorModelId } from '@/lib/models';
 import { createAssistantMessage } from '@/lib/messages/createMessage';
 import { resetEphemeralUi } from '@/lib/ui/defaults';
 import { triggerAsyncTitleGeneration } from '@/lib/services/titleGenerator';
@@ -218,11 +219,13 @@ export async function regenerateTurn({
 
   if (tutorEnabled) {
     const ensured = applyModuleSettingsDefaults({ chat, ui: uiState });
-    overrideModelId =
+    overrideModelId = resolveTutorModelId(
       ensured.preferredModelId ||
-      uiState.tutor?.defaultModelId ||
-      chat.settings.features.tutor?.defaultModelId ||
-      overrideModelId;
+        uiState.tutor?.defaultModelId ||
+        chat.settings.features.tutor?.defaultModelId ||
+        overrideModelId,
+      get().modelIndex.all,
+    );
     if (ensured.changed) {
       const updatedChat: Chat = {
         ...chat,

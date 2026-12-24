@@ -4,10 +4,10 @@
 
 import {
   DEFAULT_MODEL_PREFERENCE,
-  DEFAULT_TUTOR_MODEL,
+  TUTOR_HAIKU,
   TUTOR_MODEL_PREFERENCE,
 } from '@/data/curatedModels';
-import { resolveFirstAvailableModelId } from '@/lib/models/dynamicDefaults';
+import { isDynamicModelId, resolveFirstAvailableModelId } from '@/lib/models/dynamicDefaults';
 import { isBuiltInEndpointId } from '@/lib/transport/endpoints';
 import type { ModelDescriptor, ReasoningEffort } from '@/lib/types';
 
@@ -17,11 +17,20 @@ export function resolveDefaultModelId(models: ModelDescriptor[]): string {
 }
 
 /**
- * The tutor's model: the one chosen for it, else its pinned default, else GPT
- * Luna's newest, else what new chats start with. Never a model that is gone.
+ * The tutor's model: the one chosen for it, else the same model from another
+ * provider, else the tutor's default, else GPT Luna's newest, else what new
+ * chats start with. Never a model that is gone.
  */
 export function resolveTutorModelId(chosen: string | undefined, models: ModelDescriptor[]): string {
-  const preference = chosen ? [chosen, ...TUTOR_MODEL_PREFERENCE] : TUTOR_MODEL_PREFERENCE;
+  const elsewhere =
+    chosen && !isDynamicModelId(chosen)
+      ? models.find(
+          (model) => !model.id.includes(':') && bareModelName(model.id) === bareModelName(chosen),
+        )?.id
+      : undefined;
+  const preference = [chosen, elsewhere, ...TUTOR_MODEL_PREFERENCE].filter(
+    (id): id is string => !!id,
+  );
   return resolveFirstAvailableModelId(preference, models, isBuiltInEndpointId);
 }
 
@@ -36,12 +45,10 @@ export const bareModelName = (id: string) =>
     .replace(/\./g, '-');
 
 /**
- * The effort a tutor turn runs at when the learner chose none: the one the
- * tutor's pinned model is tuned at, on any provider that serves it; otherwise
- * the model's own default.
+ * The effort a tutor turn runs at when the learner chose none: on Claude Haiku
+ * 5.5 the one the tutor is tuned at there, from any provider; otherwise the
+ * model's own default.
  */
 export function tutorDefaultEffort(modelId: string): ReasoningEffort | undefined {
-  return bareModelName(modelId) === bareModelName(DEFAULT_TUTOR_MODEL.id)
-    ? DEFAULT_TUTOR_MODEL.effort
-    : undefined;
+  return bareModelName(modelId) === bareModelName(TUTOR_HAIKU.id) ? TUTOR_HAIKU.effort : undefined;
 }
