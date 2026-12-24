@@ -74,15 +74,8 @@ export type TurnComposition = {
   system?: string;
   /** Stable portion of the system prompt (cacheable across turns). */
   systemStable?: string;
-  /** Dynamic portion of the system prompt (changes per turn, e.g. mastery scores). */
-  systemDynamic?: string;
   messages: ModelMessage[];
   tools?: ToolDefinition[];
-  /**
-   * The turn's tools read again, for the agent loop to offer between rounds.
-   * Set only when a module can refresh its tools.
-   */
-  refreshTools?: () => ToolDefinition[];
   plugins?: PluginConfig[];
   /** Tool-based search is on: the turn drafts, runs the search tools, then answers. */
   shouldPlan: boolean;
@@ -105,7 +98,6 @@ export type StreamFinalOptions = {
   toolDefinition?: ToolDefinition[];
   pipeline?: PipelineClient;
   systemStable?: string;
-  systemDynamic?: string;
 };
 
 export type RegenerateOptions = {

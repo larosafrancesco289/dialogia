@@ -132,7 +132,9 @@ function stateBlockEveryRequest(run: SimulationRun): CheckResult {
     for (const request of x.tutor.requests) {
       const block = request.stateBlock ?? '';
       if (!block.includes('Phase: ')) {
-        problems.push(`#${x.index} round ${request.round}: no state block in the system prompt`);
+        problems.push(
+          `#${x.index} round ${request.round}: no state block with the learner's message`,
+        );
       }
     }
   }

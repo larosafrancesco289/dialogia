@@ -138,13 +138,14 @@ test('a topic studied nine days ago is offered for a refresher on the Learn page
     await fetch(`${MOCK_URL.replace(/\/v1$/, '')}/__requests`)
   ).json()) as Array<{ messages?: Array<{ role: string; content: unknown }> }>;
   // The mock serves every test running in parallel: this session's turn is
-  // the last request whose instructions carry its plan.
-  const systemOf = (request: (typeof requests)[number]) =>
-    JSON.stringify(request.messages?.filter((m) => m.role === 'system'));
-  const turn = [...requests].reverse().find((r) => systemOf(r).includes('Equivalent fractions'));
-  const system = turn ? systemOf(turn) : '';
-  expect(system).toContain('Back after a break: the last exchange here was 9 days ago.');
-  expect(system).toContain('Due for a refresher, studied a while ago and not practised since');
+  // the last request whose notes, sent with the learner's latest message, carry its plan.
+  const notesOf = (request: (typeof requests)[number]) =>
+    /<tutor_state>.*<\/tutor_state>/.exec(
+      JSON.stringify(request.messages?.findLast((m) => m.role === 'user') ?? ''),
+    )?.[0] ?? '';
+  const notes = requests.map(notesOf).findLast((sent) => sent.includes('Equivalent fractions'));
+  expect(notes).toContain('Back after a break: the last exchange here was 9 days ago.');
+  expect(notes).toContain('Due for a refresher, studied a while ago and not practised since');
 
   // The Hub says the same: still due, since no refresher has been answered yet.
   const openHub = page.getByRole('button', { name: 'Open Learning Hub' });

@@ -139,6 +139,20 @@ test('buildChatBody strips cache_control when the endpoint does not do prompt ca
   assert.equal(JSON.stringify(body).includes('cache_control'), false);
 });
 
+test('buildChatBody sends an unmarked message of text blocks to a plain server as one string', () => {
+  const messages = [
+    {
+      role: 'user' as const,
+      content: [
+        { type: 'text' as const, text: 'A note from the app.' },
+        { type: 'text' as const, text: 'Hello' },
+      ],
+    },
+  ];
+  const local = buildChatBody({ ...base, messages, capabilities: { vision: true } });
+  assert.equal(local.messages[0].content, 'A note from the app.\n\nHello');
+});
+
 test('buildChatBody sends a reply its citations back only on the built-in transports', () => {
   const messages = [
     { role: 'user' as const, content: 'Which grew fastest?' },

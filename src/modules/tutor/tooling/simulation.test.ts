@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { learnerWords } from '@/modules/tutor/engine/testSupport';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -107,9 +108,9 @@ function reply(params: TransportStreamParams, text: string, toolCalls: ToolCall[
 function scriptedTutor(params: TransportStreamParams): void {
   const messages = params.messages;
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
-  const said = textOf(messages[lastUser]?.content);
+  const latest = textOf(messages[lastUser]?.content);
+  const said = learnerWords(latest);
   const round = messages.slice(lastUser + 1).filter((m) => m.role === 'assistant').length + 1;
-  const system = textOf(messages.find((m) => m.role === 'system')?.content);
 
   if (said.startsWith('Answered the opening')) {
     return reply(params, 'Here is a plan.', [call('propose_plan', PLAN)]);
@@ -136,7 +137,7 @@ function scriptedTutor(params: TransportStreamParams): void {
   }
   if (said.startsWith('Going on: '))
     return reply(params, 'Word problems: read the sentence first.');
-  if (system.includes('Phase: intake')) {
+  if (latest.includes('Phase: intake')) {
     return reply(params, 'A couple of questions first.', [
       call('ask_intake', {
         questions: [
@@ -156,11 +157,10 @@ function scriptedTutor(params: TransportStreamParams): void {
 function stallingTutor(params: TransportStreamParams): void {
   const messages = params.messages;
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
-  const said = textOf(messages[lastUser]?.content);
+  const latest = textOf(messages[lastUser]?.content);
+  const said = learnerWords(latest);
   const round = messages.slice(lastUser + 1).filter((m) => m.role === 'assistant').length + 1;
-  const teaching = textOf(messages.find((m) => m.role === 'system')?.content).includes(
-    'Current topic: ',
-  );
+  const teaching = latest.includes('Current topic: ');
   if (said.startsWith('Answered the quiz') || (teaching && said === 'Is it x = 4?')) {
     if (round > 1) return reply(params, 'Now try another one.');
     // As strong as the healthy tutor's: two right quiz answers alone no longer reach READY.
@@ -178,11 +178,10 @@ const ANSWERED =
 function repeatingTutor(params: TransportStreamParams): void {
   const messages = params.messages;
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
-  const said = textOf(messages[lastUser]?.content);
+  const latest = textOf(messages[lastUser]?.content);
+  const said = learnerWords(latest);
   const round = messages.slice(lastUser + 1).filter((m) => m.role === 'assistant').length + 1;
-  const teaching = textOf(messages.find((m) => m.role === 'system')?.content).includes(
-    'Current topic: ',
-  );
+  const teaching = latest.includes('Current topic: ');
   if (teaching && said === 'Is it x = 4?') {
     if (round > 1) return reply(params, ANSWERED.replace('which undoes', 'and that undoes'));
     return reply(params, ANSWERED, [
@@ -259,7 +258,7 @@ async function simulate({ script = scriptedTutor, exchanges = 6 } = {}): Promise
 
 const lastUserText = (params: TransportStreamParams) => {
   const users = params.messages.filter((m) => m.role === 'user');
-  return textOf(users[users.length - 1]?.content);
+  return learnerWords(textOf(users[users.length - 1]?.content));
 };
 
 test('a simulated session answers every card through learner commands, as the UI does', async () => {

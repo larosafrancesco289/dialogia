@@ -40,7 +40,8 @@ export const isLesson = (tools: Array<{ function?: { name?: string } }> = []) =>
 
 export function tutorRound(messages: Message[], textOf: (content: unknown) => string): TutorRound {
   const at = messages.map((message) => message.role).lastIndexOf('user');
-  const said = textOf(messages[at]?.content);
+  // The app's notes for the tutor come first in the message, in a tag of their own.
+  const said = textOf(messages[at]?.content).split('</tutor_state>').at(-1)!.trimStart();
   const round = messages.slice(at + 1).filter(({ role }) => role === 'assistant').length + 1;
 
   if (said.startsWith('Answered the opening')) {

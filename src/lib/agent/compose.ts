@@ -6,7 +6,13 @@ import { buildChatCompletionMessages } from '@/lib/agent/prompt-builder';
 import { composePlugins } from '@/lib/agent/request';
 import { getSearchToolDefinition } from '@/lib/search';
 import { isNativeSearchMode, NATIVE_SEARCH_MODE } from '@/lib/search/providers/types';
-import { type ComposeTurnArgs, type TurnComposition, type ToolDefinition } from '@/lib/agent/types';
+import type {
+  ComposeTurnArgs,
+  ModelContentBlock,
+  ModelMessage,
+  ToolDefinition,
+  TurnComposition,
+} from '@/lib/agent/types';
 import { combineSystem } from '@/lib/agent/system';
 import { loadModuleRuntimes } from '@/lib/modules';
 import type { Message } from '@/lib/types';
@@ -37,11 +43,10 @@ export async function composeTurn({
   const priorMessages = prior ?? [];
   const preparedAttachments = attachments ?? newUser?.attachments ?? [];
 
-  // Collect preambles split into stable (cacheable) and dynamic (per-turn) groups.
-  // Stable: tool preamble plus whatever the modules contribute.
-  // Dynamic: per-turn module context (e.g. mastery scores that change each turn).
+  // The system prompt holds only what stays the same from turn to turn; what a
+  // module says of this turn alone (the tutor's state) goes with the latest message.
   const stablePreambles: string[] = [];
-  const dynamicPreambles: string[] = [];
+  const turnNotes: string[] = [];
   if (settings.timestampsEnabled) {
     stablePreambles.push(buildTimestampNotice());
   }
@@ -70,9 +75,6 @@ export async function composeTurn({
     ...memoryTools,
   ];
   const moduleTools: ToolDefinition[] = [];
-  // Per module: its tools now, read again on each call when it can refresh them.
-  const moduleToolSources: Array<() => ToolDefinition[]> = [];
-  let refreshable = false;
   let modulesReplaceBaseSystem = false;
   let modulesRequestAgentLoop = false;
   let messagePatch: Partial<Message> | undefined;
@@ -86,12 +88,8 @@ export async function composeTurn({
     });
     if (!contribution) continue;
     if (contribution.tools?.length) moduleTools.push(...contribution.tools);
-    const { tools: composed = [], refreshTools } = contribution;
-    if (refreshTools) refreshable = true;
-    moduleToolSources.push(refreshTools ?? (() => composed));
     if (contribution.stablePreambles?.length) stablePreambles.push(...contribution.stablePreambles);
-    if (contribution.dynamicPreambles?.length)
-      dynamicPreambles.push(...contribution.dynamicPreambles);
+    if (contribution.turnNotes?.length) turnNotes.push(...contribution.turnNotes);
     if (contribution.replacesBaseSystem) modulesReplaceBaseSystem = true;
     if (contribution.loop === 'agent') modulesRequestAgentLoop = true;
     if (contribution.messagePatch) {
@@ -99,17 +97,11 @@ export async function composeTurn({
     }
   }
   const tools = [...searchTools, ...moduleTools];
-  const refreshTools = refreshable
-    ? () => [...searchTools, ...moduleToolSources.flatMap((source) => source())]
-    : undefined;
 
   const baseSystem =
     !modulesReplaceBaseSystem && typeof settings.system === 'string' ? settings.system : undefined;
-  const preambles = [...stablePreambles, ...dynamicPreambles];
-  const system = combineSystem(baseSystem, preambles);
-  const systemStable =
-    stablePreambles.length > 0 ? combineSystem(baseSystem, stablePreambles) : undefined;
-  const systemDynamic = dynamicPreambles.length > 0 ? dynamicPreambles.join('\n\n') : undefined;
+  const system = combineSystem(baseSystem, stablePreambles);
+  const systemStable = stablePreambles.length > 0 ? system : undefined;
 
   const chatForMessages = {
     ...chat,
@@ -126,7 +118,7 @@ export async function composeTurn({
   const newUserContent = newUser?.content;
   const userAttachments = preparedAttachments.length > 0 ? preparedAttachments : undefined;
   const modelList = Array.isArray(modelIndex?.all) ? modelIndex.all : [];
-  const messages = buildChatCompletionMessages({
+  const conversation = buildChatCompletionMessages({
     chat: chatForMessages,
     priorMessages,
     models: modelList,
@@ -136,19 +128,40 @@ export async function composeTurn({
     inputs: settings.caps,
     ...(memoryTools.length > 0 ? { replayMemoryWrites: memory! } : {}),
   });
+  const messages = withTurnNotes(conversation, turnNotes);
   const plugins = composePlugins({ messages, searchEnabled, searchProvider });
 
   return {
     system,
     systemStable,
-    systemDynamic,
     messages,
     tools: tools.length > 0 ? tools : undefined,
     plugins: Array.isArray(plugins) && plugins.length > 0 ? plugins : undefined,
     shouldPlan: toolSearch || memoryTools.length > 0,
     ...(modulesRequestAgentLoop ? { loop: 'agent' as const } : {}),
-    ...(refreshTools ? { refreshTools } : {}),
     settings,
     ...(messagePatch ? { messagePatch } : {}),
   };
+}
+
+/**
+ * The conversation with the modules' notes for this turn at the head of the
+ * latest user message, as a block of their own before the person's words. They
+ * are never stored, so the next turn sends that message without them, and
+ * everything before it stays word for word what the provider has already read.
+ */
+function withTurnNotes(messages: ModelMessage[], notes: string[]): ModelMessage[] {
+  if (notes.length === 0) return messages;
+  const note: ModelContentBlock = { type: 'text', text: notes.join('\n\n') };
+  const at = messages.map((message) => message.role).lastIndexOf('user');
+  if (at < 0) return [...messages, { role: 'user', content: [note] }];
+  const latest = messages[at];
+  const words: ModelContentBlock[] = Array.isArray(latest.content)
+    ? latest.content
+    : latest.content?.trim()
+      ? [{ type: 'text', text: latest.content }]
+      : [];
+  const sent = messages.slice();
+  sent[at] = { ...latest, content: [note, ...words] } as ModelMessage;
+  return sent;
 }

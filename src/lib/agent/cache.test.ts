@@ -15,41 +15,31 @@ const markers = (messages: ModelMessage[]) =>
       : [],
   );
 
-test('buildSystemMessage caches the stable part and leaves the dynamic part uncached', () => {
-  assert.deepEqual(buildSystemMessage({ systemStable: 'Rules.', systemDynamic: 'State: 1' }), {
-    role: 'system',
-    content: [
-      { type: 'text', text: 'Rules.', cache_control: EPHEMERAL },
-      { type: 'text', text: 'State: 1' },
-    ],
-  });
+test('buildSystemMessage caches the stable part', () => {
   assert.deepEqual(buildSystemMessage({ systemStable: 'Rules.' }), {
     role: 'system',
     content: [{ type: 'text', text: 'Rules.', cache_control: EPHEMERAL }],
   });
 });
 
-test('buildSystemMessage takes the dynamic part from the combined prompt when it extends the stable one', () => {
+test('buildSystemMessage leaves what the combined prompt adds to the stable part uncached', () => {
   // Search sources are appended after compose, so the combined prompt is the fresher one.
   const message = buildSystemMessage({
-    combinedSystem: 'Rules.\n\nState: 1\n\nSources: a',
+    combinedSystem: 'Rules.\n\nSources: a',
     systemStable: 'Rules.',
-    systemDynamic: 'State: 1',
   });
   assert.deepEqual(message?.content, [
     { type: 'text', text: 'Rules.', cache_control: EPHEMERAL },
-    { type: 'text', text: 'State: 1\n\nSources: a' },
+    { type: 'text', text: 'Sources: a' },
   ]);
 
   // A combined prompt that does not start with the stable part is ignored.
   const unrelated = buildSystemMessage({
     combinedSystem: 'Something else',
     systemStable: 'Rules.',
-    systemDynamic: 'State: 1',
   });
   assert.deepEqual(unrelated?.content, [
     { type: 'text', text: 'Rules.', cache_control: EPHEMERAL },
-    { type: 'text', text: 'State: 1' },
   ]);
 });
 
@@ -84,9 +74,12 @@ test('applyCacheBreakpoints marks the system prompt and the history before the l
 });
 
 test('applyCacheBreakpoints leaves a system prompt already split by buildSystemMessage alone', () => {
-  const system = buildSystemMessage({ systemStable: 'Rules.', systemDynamic: 'State: 1' })!;
+  const system = buildSystemMessage({
+    combinedSystem: 'Rules.\n\nSources: a',
+    systemStable: 'Rules.',
+  })!;
   const result = applyCacheBreakpoints([system, { role: 'user', content: 'Hi' }]);
-  // Marking the last block would cache the dynamic part and bust the cache every turn.
+  // Marking the last block would cache what changes and bust the cache.
   assert.deepEqual(result[0], system);
   assert.deepEqual(markers(result), [[0, 0]]);
 });

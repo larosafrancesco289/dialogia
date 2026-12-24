@@ -28,7 +28,7 @@ import type { StoreState } from '@/lib/store/types';
 import type { ModelMessage } from '@/lib/transport/contracts';
 import type { TransportStreamParams } from '@/lib/transport/types';
 import type { Chat, Message, ModelDescriptor } from '@/lib/types';
-import type { LearnerCommand, TutorEvent } from '@/modules/tutor/engine';
+import { readTutorStateNote, type LearnerCommand, type TutorEvent } from '@/modules/tutor/engine';
 import {
   EMPTY_TUTOR_SESSION,
   type TutorDispatchResult,
@@ -46,7 +46,7 @@ export type RequestRecord = {
   model: string;
   toolChoice?: TransportStreamParams['toolChoice'];
   tools: string[];
-  /** The state block the engine rendered into the system prompt, if it is there. */
+  /** The state block the engine sent with the learner's latest message, if it is there. */
   stateBlock?: string;
   /** Replayed tool calls from earlier turns that still carry an answer key. */
   answerKeyLeaks: number;
@@ -74,7 +74,6 @@ export type HeadlessTutorSessionOptions = {
   pipeline?: PipelineClient;
 };
 
-const STATE_BLOCK_START = 'Tutor state\n';
 const NOT_RUN_MARKER = 'This call was not run.';
 
 function textOf(content: ModelMessage['content'] | undefined): string {
@@ -105,15 +104,17 @@ function countAnswerKeys(messages: ModelMessage[]): number {
   return leaks;
 }
 
+const stateNoteIn = (message: ModelMessage) => readTutorStateNote(textOf(message.content));
+
 function recordRequest(params: TransportStreamParams, round: number): RequestRecord {
-  const system = textOf(params.messages.find((m) => m.role === 'system')?.content);
-  const at = system.indexOf(STATE_BLOCK_START);
+  const sent = params.messages.findLast((m) => m.role === 'user' && !!stateNoteIn(m));
+  const stateBlock = sent && stateNoteIn(sent);
   return {
     round,
     model: params.model,
     ...(params.toolChoice ? { toolChoice: params.toolChoice } : {}),
     tools: (params.tools ?? []).map((tool) => tool.function.name),
-    ...(at >= 0 ? { stateBlock: system.slice(at).trim() } : {}),
+    ...(stateBlock ? { stateBlock } : {}),
     answerKeyLeaks: countAnswerKeys(params.messages),
     messageCount: params.messages.length,
   };

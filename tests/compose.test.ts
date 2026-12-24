@@ -127,8 +127,17 @@ test('composeTurn merges tutor and search context with plugins and tools', async
     assert.ok(result.systemStable?.includes(TUTOR_SYSTEM_PROMPT));
     assert.ok(!result.system?.includes('Always respond enthusiastically.'));
     // The chat's legacy plan was imported, and the state block reads from it.
-    assert.ok(result.systemDynamic?.startsWith('Tutor state'));
-    assert.ok(result.systemDynamic?.includes('Current topic: Linear Equations [linear-equations]'));
+    // It goes with the latest message, ahead of the words and files, never in the system prompt.
+    assert.equal(result.system, result.systemStable);
+    assert.ok(!result.system?.includes('Current topic: '));
+    const sent = result.messages.at(-1)?.content;
+    assert.ok(Array.isArray(sent));
+    const [note, words, file] = sent;
+    assert.ok(note.type === 'text' && note.text.startsWith('<tutor_state>\nTutor state'));
+    assert.ok(note.text.includes('Current topic: Linear Equations [linear-equations]'));
+    assert.deepEqual(words, { type: 'text', text: 'Here are my notes.' });
+    assert.equal(file.type, 'file');
+    assert.equal(result.messages.at(-2)?.content, 'Can we revisit slope-intercept form?');
     assert.equal(
       result.messagePatch?.tutorSeq,
       store.getState().tutorSessions[chat.id].state.lastSeq,
@@ -138,7 +147,7 @@ test('composeTurn merges tutor and search context with plugins and tools', async
     const toolNames = (result.tools || []).map((tool) => tool.function.name);
     assert.ok(toolNames.includes('web_search'), 'expected web_search tool');
     assert.ok(toolNames.includes('give_quiz'), 'expected the teaching tools');
-    assert.ok(!toolNames.includes('ask_intake'), 'no intake once a plan exists');
+    assert.ok(toolNames.includes('ask_intake'), 'every tutor tool, whatever the phase');
   } finally {
     await deleteKey('tavily');
   }
@@ -163,9 +172,10 @@ test('before its plan, a tutor chat’s state block lists the learner’s other 
     newUser: { content: 'Can we do systems of equations next?' },
     store: { get: store.getState, set: store.setState },
   });
-  assert.ok(result.systemDynamic?.includes('- [chat-algebra] Master algebra fundamentals'));
-  assert.ok(result.systemDynamic?.includes('  - Linear Equations: in progress'));
-  assert.ok(!result.systemDynamic?.includes('[chat-new]'));
+  const sent = JSON.stringify(result.messages.at(-1)?.content);
+  assert.ok(sent.includes('- [chat-algebra] Master algebra fundamentals'));
+  assert.ok(sent.includes('  - Linear Equations: in progress'));
+  assert.ok(!sent.includes('[chat-new]'));
 });
 
 test('composeTurn uses tool-based search when the provider has a key', async () => {

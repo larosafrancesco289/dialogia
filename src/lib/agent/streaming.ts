@@ -24,7 +24,6 @@ export async function streamFinal(opts: StreamFinalOptions): Promise<void> {
     plugins,
     toolDefinition,
     systemStable,
-    systemDynamic,
   } = opts;
   const { auth, set, get, modelIndex, persistMessage } = turn;
 
@@ -51,7 +50,6 @@ export async function streamFinal(opts: StreamFinalOptions): Promise<void> {
     const rebuiltSystem = buildSystemMessage({
       combinedSystem,
       systemStable,
-      systemDynamic,
     });
     if (!rebuiltSystem) return messages;
     return [rebuiltSystem, ...messages.filter((msg) => msg.role !== 'system')];

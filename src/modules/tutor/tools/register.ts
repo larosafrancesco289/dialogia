@@ -149,16 +149,15 @@ const TOOL_ORDER: Partial<Record<TutorToolName, number>> = {
  * already written stands, and the refusal reaches the tutor with the round on
  * its next turn. Reopening the turn for them only gets the reply written twice.
  */
-const QUIET_REFUSALS = new Set<TutorError['code']>(['needs_evidence']);
+const QUIET_REFUSALS = new Set<TutorError['code']>(['needs_evidence', 'wrong_phase']);
 
 let registered = false;
 
 /**
  * Cards (a tool that ends the turn) are `content`: at most one per round, and
- * run after the round's state tools. The tools offered follow the phase, and
- * the agent loop reads them again after every round (`refreshTools` in the
- * tutor's compose), so "start the topic, then quiz it" works in one turn: the
- * quiz is offered in the round after the topic starts. State tools are
+ * run after the round's state tools. Every tool is offered all lesson and the
+ * engine's gate decides on the state each call meets, so "start the topic,
+ * then quiz it" works in one turn. State tools are
  * `action`: any number per round, in the order the model called them. Every
  * round is replayed on later turns.
  */
