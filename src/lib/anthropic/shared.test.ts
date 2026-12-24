@@ -68,6 +68,20 @@ test('Claude Haiku 5.5 runs at medium effort by default and has a price', () => 
   assert.equal(getAnthropicPricing('anthropic-direct/claude-sonnet-5-6')?.completion, 0.00001);
 });
 
+test('the current Opus and Fable, and the Opus generations before them, have a price', () => {
+  const perMillion = (model: string) => {
+    const price = getAnthropicPricing(model);
+    assert.ok(price, model);
+    return [price.prompt, price.completion, price.inputCacheRead, price.inputCacheWrite].map(
+      (rate) => Number((rate * 1_000_000).toFixed(4)),
+    );
+  };
+  assert.deepEqual(perMillion('anthropic-direct/claude-opus-5-6'), [4, 20, 0.2, 5]);
+  assert.deepEqual(perMillion('claude-fable-5-2'), [8, 40, 0.2, 10]);
+  assert.deepEqual(perMillion('claude-opus-4-8'), [5, 25, 0.5, 6.25]);
+  assert.deepEqual(perMillion('claude-opus-4-7'), [5, 25, 0.5, 6.25]);
+});
+
 test('resolveAnthropicDirectModelId applies each of its rules', () => {
   const cases: Array<[string, string | undefined]> = [
     ['claude-sonnet-4-5', 'claude-sonnet-4-5-20250929'], // alias map hit
