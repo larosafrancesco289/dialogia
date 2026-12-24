@@ -24,7 +24,6 @@ function setup() {
   const store = createTestStore();
   store.setState({ chats: [chat] });
   const logged: Array<{ name: string; ok: boolean }> = [];
-  const inputs: unknown[] = [];
 
   const call = async (name: string, args: unknown, messageId = 'reply-1') => {
     const handler = getToolHandler(name);
@@ -47,13 +46,10 @@ function setup() {
       get: store.getState,
       persistMessage: async () => {},
       logger: {
-        start: ({ name: logged_name, input }: { name: string; input: unknown }) => {
-          inputs.push(input);
-          return {
-            success: () => logged.push({ name: logged_name, ok: true }),
-            error: () => logged.push({ name: logged_name, ok: false }),
-          };
-        },
+        start: ({ name: logged_name }: { name: string }) => ({
+          success: () => logged.push({ name: logged_name, ok: true }),
+          error: () => logged.push({ name: logged_name, ok: false }),
+        }),
       },
     } as unknown as ToolExecutionContext;
     return handler({
@@ -62,14 +58,14 @@ function setup() {
         type: 'function',
         function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args) },
       },
-      parsedArgs: typeof args === 'string' ? {} : (args as Record<string, unknown>),
+      parsedArgs: {},
       context,
       aggregatedResults: [],
     });
   };
 
   const session = () => store.getState().tutorSessions[chatId];
-  return { chatId, store, call, session, logged, inputs };
+  return { chatId, store, call, session, logged };
 }
 
 const planArgs = {
@@ -189,27 +185,6 @@ test('a quiz replays without its answer keys', async () => {
   // The key stays in the log, where the engine grades with it.
   const quiz = Object.values(t.session().state.quizzes)[0];
   assert.equal(quiz.items[0].correct, 0);
-});
-
-test('the working behind a key reaches neither the replay, the log, the result nor the lesson', async () => {
-  const t = await teaching();
-  const item = {
-    question: 'lim x->0 of x?',
-    working: 'SECRET: x goes to 0',
-    choices: ['0', '1'],
-    check: [
-      { why: 'SECRET match', right: true },
-      { why: 'SECRET miss', right: false },
-    ],
-    correct: 0,
-  };
-  const given = await t.call('give_quiz', { items: [item] });
-  assert.equal(given.result?.ok, true);
-  assert.equal(given.result?.adjusted, undefined);
-  const refused = await t.call('give_quiz', { items: [{ ...item, correct: 1 }] });
-  assert.equal(refused.result?.error, 'invalid_arguments');
-  assert.equal(t.inputs.length, 3);
-  assert.doesNotMatch(JSON.stringify([given, refused, t.inputs, t.session()]), /SECRET/);
 });
 
 test('two state tools in one round both land, in order', async () => {

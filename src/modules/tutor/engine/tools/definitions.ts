@@ -66,37 +66,29 @@ const signed = (weight: number) => (weight > 0 ? `+${weight}` : String(weight));
 const topicId = z.string().describe('Topic id exactly as shown in [brackets] in the tutor state.');
 
 /**
- * A model writes these fields in this order, so the order is the reasoning: the
- * answer is worked out before any choice exists, and each choice is checked
- * before the key is set. `working` and `check` go no further than parsing.
+ * A model writes these fields in this order, so the order matters: the answer is
+ * reached before any choice exists, and the choices exist before one is marked.
  */
 const choiceItem = z.object({
   question: z.string().min(1),
-  working: z
+  explanation: z
     .string()
     .describe(
-      'Work the question out yourself, every step and every count, and end with the answer. Private: the learner never sees it.',
+      'Shown to the learner after they answer: how the answer is reached, in one or two sentences, and the answer itself. The choices follow from it.',
     ),
   choices: z.array(z.string().min(1)).min(LIMITS.choices.min).max(LIMITS.choices.max),
-  check: z
-    .array(
-      z.object({
-        why: z.string().describe('In a few words: why this choice is right or wrong.'),
-        right: z.boolean(),
-      }),
-    )
-    .describe(
-      'One entry per choice, in order, each held against your working. Mark every choice that is right, even one you meant to be wrong: with none or several marked, the card comes back for you to fix. Private.',
-    ),
   correct: z
-    .number()
-    .int()
-    .min(0)
-    .max(LIMITS.choices.max - 1)
+    .array(
+      z
+        .number()
+        .int()
+        .min(0)
+        .max(LIMITS.choices.max - 1),
+    )
+    .min(1)
     .describe(
-      '0-based index of the one choice the check marks right. The engine grades with it; it is never shown back to you.',
+      '0-based indexes of every choice that is right, two that come to the same thing included. A card needs exactly one, so with more it comes back to you to fix. The engine grades with it; it is never shown back to you.',
     ),
-  explanation: z.string().optional().describe('Shown to the learner after they answer.'),
 });
 
 export const ARGS = {

@@ -3,7 +3,6 @@
 
 import type { z } from 'zod';
 import type { TutorError, TutorToolCommand, TutorToolName } from '@/modules/tutor/engine/commands';
-import { answerKeyProblem, withoutWorking } from '@/modules/tutor/engine/tools/answerKeys';
 import { ARGS, TUTOR_TOOL_NAMES } from '@/modules/tutor/engine/tools/definitions';
 import { loosen, relax, retire } from '@/modules/tutor/engine/tools/leniency';
 
@@ -15,6 +14,23 @@ export type ParsedToolCall =
       adjusted?: string[];
     }
   | { ok: false; error: TutorError };
+
+type ParsedItem = z.infer<(typeof ARGS)['give_quiz']>['items'][number];
+
+/** Which items mark more than one choice right, or undefined when none does. */
+function ambiguousItems(items: readonly ParsedItem[]): string | undefined {
+  const problems = items.flatMap(({ correct }, i) => {
+    const marked = [...new Set(correct)];
+    return marked.length > 1 ? [`items.${i}: choices ${marked.join(' and ')} are all right`] : [];
+  });
+  return problems.length ? problems.join('; ') : undefined;
+}
+
+const asItem = <T extends ParsedItem>({ correct, explanation, ...item }: T) => ({
+  ...item,
+  correct: correct[0],
+  ...(explanation ? { explanation } : {}),
+});
 
 function isToolName(name: string): name is TutorToolName {
   return (TUTOR_TOOL_NAMES as readonly string[]).includes(name);
@@ -63,18 +79,16 @@ export function parseTutorToolCall(name: string, rawArgs: unknown): ParsedToolCa
       },
     };
   }
-  if ('items' in parsed.data) {
-    const problem = answerKeyProblem(parsed.data.items);
-    if (problem) {
-      return {
-        ok: false,
-        error: {
-          code: 'invalid_arguments',
-          message: problem,
-          hint: `Work those items out again, rewrite their choices so that exactly one is right, and call ${name} again with every item. The learner has seen none of it.`,
-        },
-      };
-    }
+  const ambiguous = 'items' in parsed.data ? ambiguousItems(parsed.data.items) : undefined;
+  if (ambiguous) {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_arguments',
+        message: ambiguous,
+        hint: `Change their choices so that exactly one is right, and call ${name} again with every item.`,
+      },
+    };
   }
   const command = toCommand(name, parsed.data);
   return adjusted.length ? { ok: true, command, adjusted } : { ok: true, command };
@@ -90,10 +104,7 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         by: 'tutor',
         type: name,
         topic: args.topic,
-        items: args.items.map(({ topicId: nodeId, ...item }) => ({
-          ...withoutWorking(item),
-          nodeId,
-        })),
+        items: args.items.map(({ topicId: nodeId, ...item }) => ({ ...asItem(item), nodeId })),
       };
     }
     case 'propose_plan': {
@@ -113,7 +124,7 @@ function toCommand(name: TutorToolName, data: unknown): TutorToolCommand {
         by: 'tutor',
         type: name,
         ...args,
-        items: items.map(withoutWorking),
+        items: items.map(asItem),
         ...(nodeId ? { nodeId } : {}),
       };
     }
