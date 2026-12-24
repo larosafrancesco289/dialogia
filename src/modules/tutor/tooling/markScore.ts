@@ -1,11 +1,11 @@
 // Module: tutor tooling markScore
-// Responsibility: the marker's marks compared with a person's, and which mistakes matter most.
+// Responsibility: the marker's marks compared with those given beforehand, and which mistakes matter most.
 
 import type { Mark, MarkerInput, MarkResult } from '@/modules/tutor/agent/marker';
 
 export type MarkerCase = MarkerInput & {
   id: string;
-  /** What a person marked: every result they would accept, and null where help is arguable. */
+  /** What a careful reading says: every result it would accept, and null where help is arguable. */
   truth: { results: MarkResult[]; helped: boolean | null };
 };
 

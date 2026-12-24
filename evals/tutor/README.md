@@ -123,6 +123,15 @@ marker (`agent/marker.ts`) over `marker/cases.jsonl`: 100 answers from simulated
 lists every result that reading would accept, and `helped` is null where it is arguable. The report counts
 apart the mistakes that matter most: ticks a learner did not earn.
 
+First run, Haiku 5.5, 24 December 2026, $0.08 for both efforts:
+
+| Effort | Agrees with a result the reading accepts | With its first choice | Ticks not earned | Own answers missed | Median wait |
+| ------ | ---------------------------------------- | --------------------- | ---------------- | ------------------ | ----------- |
+| low    | 98 of 100                                | 92                    | 1                | 0                  | 3.3 s       |
+| high   | 98 of 100                                | 94                    | 0                | 1                  | 4.3 s       |
+
+The two efforts cost about the same, so `high` is the default.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves

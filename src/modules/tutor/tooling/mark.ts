@@ -1,5 +1,5 @@
 #!/usr/bin/env tsx
-// `bun run tutor:mark`: the answer marker over answers from saved lessons that a person marked first.
+// `bun run tutor:mark`: the answer marker over answers from saved lessons that were marked beforehand.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -19,13 +19,13 @@ import {
 const CASES = path.join('evals', 'tutor', 'marker', 'cases.jsonl');
 const AT_ONCE = 4;
 
-const USAGE = `Usage: bun run tutor:mark -- --run <folder> --budget <usd> [--efforts low,high]
+const USAGE = `Usage: bun run tutor:mark -- --run <folder> --budget <usd> [--efforts high]
          [--model claude-haiku-5-5] [--provider anthropic|openrouter] [--cases <file>] [--limit <n>]
          [--env-file <path>]
 
-Marks the answers in ${CASES} with the tutor's answer marker, once at each effort, and
-compares each mark with the one a person gave. Writes marks-<effort>.jsonl and report.txt into the
-folder. No answer is started once --budget is spent.`;
+Marks the answers in ${CASES} with the tutor's answer marker, once at each effort
+(several as low,high), and compares each mark with the one given beforehand. Writes
+marks-<effort>.jsonl and report.txt into the folder. No answer is started once --budget is spent.`;
 
 async function main(argv: string[]): Promise<number> {
   const args = parseArgs(argv);
@@ -41,7 +41,7 @@ async function main(argv: string[]): Promise<number> {
   if (!SIM_PROVIDERS.includes(provider)) {
     throw new Error(`--provider is one of ${SIM_PROVIDERS.join(', ')}.`);
   }
-  const efforts = text('efforts', 'low').split(',') as ReasoningEffort[];
+  const efforts = text('efforts', 'high').split(',') as ReasoningEffort[];
   const unknown = efforts.find((effort) => !Object.values(ReasoningEffortEnum).includes(effort));
   if (unknown) throw new Error(`"${unknown}" is not an effort.`);
   const cases = (await fs.readFile(text('cases', CASES), 'utf8'))
