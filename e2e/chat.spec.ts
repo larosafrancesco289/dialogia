@@ -182,3 +182,24 @@ test('Read aloud speaks cleaned reply chunks and toggles to Stop reading', async
   await main.getByRole('button', { name: 'Stop reading' }).click();
   await expect(main.getByRole('button', { name: 'Read aloud' })).toBeVisible();
 });
+
+test('a reply’s first maths does not hold the page back for its styles', async ({ page }) => {
+  await connectMock(page);
+  // In Safari what joins the page behind a stylesheet still on its way is left out of the layout,
+  // then forced in as the list is measured: a "ResizeObserver loop" error, which fails the test.
+  await page.route(/\.css$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  const sheets = () => page.locator('link[rel="stylesheet"]').count();
+  const before = await sheets();
+  await page.locator('.model-picker-trigger').first().click();
+  await page.getByRole('option', { name: /mock-long/ }).click();
+  await send(page, 'Write me something long');
+
+  const maths = page.getByRole('main').locator('.katex').first();
+  await expect(maths).toBeVisible({ timeout: 20_000 });
+  // KaTeX's own styles are there with it: they are what hides the copy for screen readers.
+  await expect(maths.locator('.katex-mathml')).toHaveCSS('position', 'absolute');
+  expect(await sheets(), 'no stylesheet was fetched for it').toBe(before);
+});
