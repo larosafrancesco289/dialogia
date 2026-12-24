@@ -29,6 +29,7 @@
     "tutor:play": "tsx --import fake-indexeddb/auto src/modules/tutor/tooling/play.ts",
     "tutor:evals": "tsx src/modules/tutor/tooling/evals.ts",
     "tutor:recall": "tsx src/modules/tutor/tooling/recall.ts",
+    "tutor:mark": "tsx src/modules/tutor/tooling/mark.ts",
     "smoke:providers": "tsx src/lib/cli/providerSmoke.ts"
   },
   "dependencies": {

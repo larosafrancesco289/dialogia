@@ -19,7 +19,8 @@ import {
 } from '@/modules/tutor/tooling/knowledge';
 import type { LearnerLLM } from '@/modules/tutor/tooling/learner';
 import { playMove } from '@/modules/tutor/tooling/moves';
-import { parseJsonObject, seededRandom } from '@/modules/tutor/tooling/student';
+import { parseJsonObject } from '@/modules/tutor/lib/modelJson';
+import { seededRandom } from '@/modules/tutor/tooling/student';
 import type { StepRun } from '@/modules/tutor/tooling/stepwise';
 
 export const MODELLED_LEARNER = 2;

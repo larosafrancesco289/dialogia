@@ -115,6 +115,23 @@ university subjects (MMLU-Redux) and exams in six of the app's languages (INCLUD
 into the run's folder and not committed. A script scores what it can match; GPT Luna, which is not
 under test, reads the rest.
 
+## Marking answers
+
+`bun run tutor:mark -- --run evals/tutor/runs/<name> --budget 0.25 --efforts low,high` runs the answer
+marker (`agent/marker.ts`) over `marker/cases.jsonl`: 100 answers from simulated lessons of 24 December
+2026, each marked by a Claude model reading it before the marker saw any of them. `truth.results`
+lists every result that reading would accept, and `helped` is null where it is arguable. The report counts
+apart the mistakes that matter most: ticks a learner did not earn.
+
+First run, Haiku 5.5, 24 December 2026, $0.08 for both efforts:
+
+| Effort | Agrees with a result the reading accepts | With its first choice | Ticks not earned | Own answers missed | Median wait |
+| ------ | ---------------------------------------- | --------------------- | ---------------- | ------------------ | ----------- |
+| low    | 98 of 100                                | 92                    | 1                | 0                  | 3.3 s       |
+| high   | 98 of 100                                | 94                    | 0                | 1                  | 4.3 s       |
+
+The two efforts cost about the same, so `high` is the default.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves
