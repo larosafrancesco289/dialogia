@@ -34,7 +34,7 @@ test('on a Claude key the tutor is Sonnet, says what a lesson costs, and Haiku i
 }) => {
   await connectClaude(page);
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
-  await expect(page.getByText('A lesson costs about $0.47 with Claude Sonnet 5.6')).toBeVisible();
+  await expect(page.getByText('A lesson costs about $0.30 with Claude Sonnet 5.6')).toBeVisible();
 
   await page.getByRole('button', { name: /^Tutor model: Claude Sonnet 5.6/ }).click();
   const settings = page.getByRole('dialog', { name: 'Settings' });
@@ -46,7 +46,7 @@ test('on a Claude key the tutor is Sonnet, says what a lesson costs, and Haiku i
   ).toBeVisible();
   // And back again, the same way.
   await expect(
-    settings.getByRole('button', { name: 'Use Claude Sonnet 5.6, about $0.47 a lesson' }),
+    settings.getByRole('button', { name: 'Use Claude Sonnet 5.6, about $0.30 a lesson' }),
   ).toBeVisible();
 
   // The choice outlives the default.
@@ -69,7 +69,7 @@ test('an update that moved lessons to Sonnet says so, and one press goes back fo
   });
   await page.reload();
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
-  const notice = page.getByText('Lessons now use Claude Sonnet 5.6, about $0.47 each.');
+  const notice = page.getByText('Lessons now use Claude Sonnet 5.6, about $0.30 each.');
   await expect(notice).toBeVisible();
   await page.getByRole('button', { name: 'Go back to Claude Haiku 5.5' }).click();
   await expect(notice).toBeHidden();

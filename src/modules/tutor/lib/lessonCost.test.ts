@@ -16,11 +16,14 @@ const perMillion = (prompt: number, completion: number, read?: number, write?: n
     ...(write == null ? {} : { inputCacheWrite: write / 1e6 }),
   });
 
-test('the estimate lands on what the test lessons cost', () => {
-  const sonnet = estimateLessonCost(perMillion(2, 10, 0.1, 2.5));
-  const haiku = estimateLessonCost(perMillion(0.1, 0.5, 0.01, 0.125));
-  assert.ok(sonnet && Math.abs(sonnet - 0.467) < 0.01, `${sonnet}`);
-  assert.ok(haiku && Math.abs(haiku - 0.023) < 0.005, `${haiku}`);
+test('the estimate is near what the test lessons cost, and no more exact than they were', () => {
+  // Sonnet's two cost $0.380 and $0.248, Haiku's one $0.026.
+  assert.equal(estimateLessonCost(perMillion(2, 10, 0.1, 2.5)), 0.3);
+  assert.equal(estimateLessonCost(perMillion(0.1, 0.5, 0.01, 0.125)), 0.02);
+});
+
+test('without a cache price, all that is read costs the full price', () => {
+  assert.equal(estimateLessonCost(perMillion(2, 10)), 1.5);
 });
 
 test('no estimate where the price is unknown, free or set per request', () => {
