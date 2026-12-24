@@ -28,6 +28,8 @@ import {
   diagnosed,
   openMisconceptions,
   remainingBudgets,
+  readyToComplete,
+  rightInARow,
   rightSinceNoted,
   startingEstimateCap,
   type DiagnosticRecord,
@@ -109,6 +111,20 @@ function diagnosticSummary(diagnostic: DiagnosticRecord): string | undefined {
     missed.length ? `. Missed: ${missed.join('; ')}` : ''
   }.`;
 }
+
+/**
+ * The questions of a diagnostic the learner skipped. The tutor wrote them to
+ * find out what the learner believes and still doesn't know, so they are kept
+ * for the topics they belong to instead of going with the card.
+ */
+function skippedQuestions(state: TutorState): string[] {
+  return Object.values(state.diagnostics)
+    .filter((diagnostic) => diagnostic.dismissed && !diagnostic.answers)
+    .flatMap((diagnostic) => diagnostic.items.map((item) => `- ${quote(item.question, 160)}`));
+}
+
+/** How many right answers in a row make another of the same kind tell the tutor nothing new. */
+const SAME_KIND_ENOUGH = 2;
 
 /** How many questions the tutor is reminded of per topic: the most recent. */
 const ASKED_SHOWN = 6;
@@ -282,7 +298,7 @@ function awaitingLine(state: TutorState): string | undefined {
     case 'intake':
       return "Waiting on: the learner to answer your intake questions. If they would rather skip them, or answered in chat, don't wait: propose_plan from what you know, which closes the card.";
     case 'diagnostic':
-      return "Waiting on: the learner to finish your diagnostic. No other card until they do. If they would rather skip it, don't wait: ask one quick thing in chat, then propose_plan from their answer, which closes the card.";
+      return "Waiting on: the learner to finish your diagnostic. No other card until they do. If they would rather skip it, don't wait: ask one of its questions in chat, the one a common wrong belief is likeliest to get wrong rather than a routine calculation, then propose_plan from their answer, which closes the card.";
     case 'quiz': {
       const quiz = state.quizzes[open.id];
       const done = quiz ? Object.keys(quiz.answers).length : 0;
@@ -361,6 +377,16 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
         ...shown,
       );
     }
+    const inARow = rightInARow(state, current.id);
+    if (
+      inARow >= SAME_KIND_ENOUGH &&
+      !openMisconceptions(state, current.id).length &&
+      !readyToComplete(state, current.id)
+    ) {
+      lines.push(
+        `Their last ${inARow} answers here were right, on their own. Another of the same kind shows nothing new: ask about an objective they have not shown yet, or a case where a common wrong belief about this topic gives a different answer from the right idea.`,
+      );
+    }
     const later = laterTopicLines(state);
     if (later.length) {
       lines.push(
@@ -435,6 +461,13 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
       'A wrong belief those picks share is a misconception: if you have not noted it yet, note it now on the topic it belongs to, even one that comes later in the plan.',
     );
   }
+  const skipped = plan && state.phase !== 'complete' ? skippedQuestions(state) : [];
+  if (skipped.length) {
+    lines.push(
+      'Questions from the diagnostic they skipped, so you still do not know what they believe here. When the work reaches the topic one belongs to, ask it in chat, once, before you explain. Start with the one a common wrong belief is likeliest to get wrong, not a routine calculation, and leave out any you have already asked:',
+      ...skipped,
+    );
+  }
   const heardBack =
     Object.values(state.intakes).some((i) => !!i.responses) ||
     Object.values(state.diagnostics).some((d) => !!d.answers);
@@ -447,7 +480,7 @@ export function renderStateBlock(state: TutorState, options: RenderOptions): str
     budgetsAllowDiagnostic(state)
   ) {
     lines.push(
-      'No diagnostic yet. Unless they are new to the subject, see them try before you plan: give_diagnostic on the weak spot they named or the skill they claim, so the plan rests on what they do.',
+      'No diagnostic yet. Unless they are new to the subject, see them try before you plan: give_diagnostic on the weak spot they named or the skill they claim, and on the other ideas their goal needs, so the plan rests on what they do.',
     );
   }
   if (!plan && !state.proposal && heardBack) {

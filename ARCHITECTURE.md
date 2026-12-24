@@ -542,6 +542,11 @@ plan: at most `PRACTISING` on the learner's word, and up to just below `READY` o
 tested them. A plan proposal closes an unanswered intake, so a learner who skips the questions is
 not kept waiting on the card.
 
+A wrong belief nobody asks about stays, so the state block keeps the tutor asking about new ones. It
+lists the questions of a skipped diagnostic through teaching, to be asked in chat when their topic
+comes, and once the learner's last answers on a topic were right on their own (`rightInARow`) it
+asks for something they have not shown yet instead of more of the same.
+
 Tutor chats build on one another. A plan has an optional `subject`, and until a chat has a plan its
 state block lists the learner's other tutor chats (the five most recently studied, from the same
 records memory's Learning folder shows), so the tutor can reuse a subject and set `carriedFrom` on a
