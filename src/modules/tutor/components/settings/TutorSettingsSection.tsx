@@ -32,7 +32,7 @@ export function TutorSettingsSection({
   const commitTutorDefaultModel = useCallback(
     (value: string) => {
       setTutorDefaultModel(value);
-      setUI({ tutor: { defaultModelId: value } });
+      setUI({ tutor: { defaultModelId: value, movedFrom: undefined } });
     },
     [setUI],
   );

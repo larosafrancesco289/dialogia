@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { shallow } from 'zustand/shallow';
 import { AttachmentPreviewList } from '@/components/AttachmentPreviewList';
+import { ModuleSlot } from '@/components/ModuleSlot';
 import { LearnToolsNotice } from '@/components/chat/LearnToolsNotice';
 import { ComposerActions } from '@/components/composer/ComposerActions';
 import { ComposerInput } from '@/components/composer/ComposerInput';
@@ -157,7 +158,12 @@ export function Composer({
 
   return (
     <ComposerLayout variant={variant} onDrop={files.onDrop}>
-      {options.tutorEnabled && <LearnToolsNotice />}
+      {options.tutorEnabled && (
+        <>
+          <LearnToolsNotice />
+          <ModuleSlot slot="composerNotice" />
+        </>
+      )}
       <AttachmentPreviewList
         attachments={attachments}
         onRemove={(id) =>

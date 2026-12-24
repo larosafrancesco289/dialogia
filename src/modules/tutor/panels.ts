@@ -31,6 +31,9 @@ export const tutorPanels: ModulePanels = {
   welcomeTry: lazyComponent(() =>
     import('@/modules/tutor/components/sample/SampleInvite').then((m) => m.SampleInvite),
   ),
+  composerNotice: lazyComponent(() =>
+    import('@/modules/tutor/components/TutorMovedNotice').then((m) => m.TutorMovedNotice),
+  ),
   scriptedReplies: lazyComponent(() =>
     import('@/modules/tutor/components/sample/SampleReplies').then((m) => m.SampleReplies),
   ),

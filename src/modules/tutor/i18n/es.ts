@@ -204,6 +204,12 @@ const messages: Translation<typeof en> = {
   'settings.howItWorks':
     'Cada sesión de estudio prepara un plan a partir de tu primer mensaje y va siguiendo lo que sabes. El tutor pasa al siguiente tema cuando tú quieras.',
 
+  // The update that moved lessons to a dearer model
+  'moved.notice':
+    'Las lecciones usan ahora {model} y cuestan unos {cost} cada una. Con {before} costaban unos {costBefore}.',
+  'moved.back': 'Volver a {before}',
+  'moved.keep': 'Seguir con {model}',
+
   // The tutor's greeting at the top of a learning session
   'welcome.first':
     'Cuéntame qué quieres aprender, y por qué. Esbozaré un plan para los dos, tú puedes cambiarlo, y mientras trabajamos llevaremos la cuenta de lo que sabes. Si tienes apuntes o lecturas, añádelos y trabajaré también con ellos.',

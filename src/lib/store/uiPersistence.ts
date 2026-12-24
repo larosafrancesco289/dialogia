@@ -23,6 +23,7 @@ export function buildPersistedUiState(ui: UIState): PersistedUiState {
     debug: { mode: ui.debug.mode },
     tutor: {
       defaultModelId: ui.tutor?.defaultModelId,
+      movedFrom: ui.tutor?.movedFrom,
       forceMode: ui.tutor?.forceMode,
       autoScroll: ui.tutor?.autoScroll,
     },

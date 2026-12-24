@@ -3,22 +3,28 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { applyCacheBreakpoints } from '@/lib/agent/cache';
 import { getChatCompletion } from '@/lib/agent/pipelineClient';
 import type { Usage } from '@/lib/api/normalizers';
 import { parseArgs } from '@/lib/cli/args';
 import { computeCost } from '@/lib/cost';
 import { playLearner } from '@/modules/tutor/tooling/learner';
-import { connectProvider } from '@/modules/tutor/tooling/providers';
+import {
+  connectProvider,
+  SIM_PROVIDERS,
+  type SimProvider,
+} from '@/modules/tutor/tooling/providers';
 import { StepRun } from '@/modules/tutor/tooling/stepwise';
 
 const DEFAULT_LEARNER_MODEL = 'claude-sonnet-5-6';
 const EVALS = path.join('evals', 'tutor');
 
-const USAGE = `Usage: bun run tutor:play -- --run <folder> [--learner-model <id>] [--env-file <path>]
+const USAGE = `Usage: bun run tutor:play -- --run <folder> [--learner-model <id>]
+         [--learner-provider anthropic|openrouter] [--env-file <path>]
 
-Plays a session made with \`tutor:step new --persona <id>\` to its end. The learner is a model on
-the same provider and key as the tutor (default ${DEFAULT_LEARNER_MODEL}, at low effort), given
-LEARNER.md and the persona's file. Exits 1 when a
+Plays a session made with \`tutor:step new --persona <id>\` to its end. The learner is a model
+(default ${DEFAULT_LEARNER_MODEL}, at low effort) on the tutor's provider and key, or on
+--learner-provider's, given LEARNER.md and the persona's file. Exits 1 when a
 tutor turn failed, was blank or seems to have lost its reply. Writes learner/truth.jsonl,
 transcript.json and report.txt.`;
 
@@ -38,7 +44,11 @@ async function main(argv: string[]): Promise<number> {
   const persona = await fs.readFile(path.join(EVALS, 'personas', `${run.meta.persona}.md`), 'utf8');
   const maxMoves = Number(/\*\*moves:\*\*\s*(\d+)/.exec(persona)?.[1] ?? 16);
 
-  const connection = await connectProvider(run.meta.provider, deps);
+  const provider = (args['learner-provider'] ?? run.meta.provider) as SimProvider;
+  if (!SIM_PROVIDERS.includes(provider)) {
+    throw new Error(`--learner-provider is one of ${SIM_PROVIDERS.join(', ')}.`);
+  }
+  const connection = await connectProvider(provider, deps);
   const wanted =
     typeof args['learner-model'] === 'string' ? args['learner-model'] : DEFAULT_LEARNER_MODEL;
   const [model] = await connection.describe([wanted]);
@@ -57,7 +67,8 @@ async function main(argv: string[]): Promise<number> {
         const response = await complete({
           auth: connection.auth,
           model: model.id,
-          messages,
+          // Every move sends the whole session again; unmarked, OpenRouter bills it in full.
+          messages: applyCacheBreakpoints(messages),
           reasoningEffort: 'low',
           maxTokens: 8000,
         });

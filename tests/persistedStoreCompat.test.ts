@@ -81,6 +81,8 @@ test('a saved tutor model that was an old default becomes the default, and nothi
   const luna = mergePersistedState(freshState(), migrate(saved('openai/gpt-6-luna'), 8) as never);
   assert.equal(luna.ui.tutor?.defaultModelId, '~dialogia/tutor');
   assert.equal(luna.ui.tutor?.forceMode, true);
+  // Learn says what changed and offers the way back.
+  assert.equal(luna.ui.tutor?.movedFrom, 'anthropic/claude-haiku-5.5');
   assert.equal(luna.selectedChatId, 'chat-42');
 
   assert.equal(
@@ -98,6 +100,7 @@ test('a saved tutor model that was an old default becomes the default, and nothi
   ]) {
     const kept = mergePersistedState(freshState(), migrate(saved(chosen), 8) as never);
     assert.equal(kept.ui.tutor?.defaultModelId, chosen);
+    assert.equal(kept.ui.tutor?.movedFrom, undefined);
   }
   // Haiku chosen since then is a choice, and a state already past v9 is left alone.
   for (const [chosen, version] of [
@@ -152,6 +155,7 @@ test('partialize emits the same key set the pre-refactor build wrote', () => {
     'autoScroll',
     'defaultModelId',
     'forceMode',
+    'movedFrom',
   ]);
 });
 

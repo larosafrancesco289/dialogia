@@ -23,6 +23,8 @@ export type StandalonePanelSlot =
   | 'welcomeBelow'
   // On the first page, above the box that asks for a key: something to try without one.
   | 'welcomeTry'
+  // Above the message box, while the module's mode is on: something to know before sending.
+  | 'composerNotice'
   // In a chat a module plays from a script, in the composer's place: what can be said.
   | 'scriptedReplies';
 

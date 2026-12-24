@@ -195,6 +195,12 @@ const en = {
   'settings.howItWorks':
     'Each learning session drafts a plan from your first message and keeps track of what you know as you go. The tutor moves on to the next topic when you are ready.',
 
+  // The update that moved lessons to a dearer model
+  'moved.notice':
+    'Lessons now use {model}, about {cost} each. With {before} they cost about {costBefore}.',
+  'moved.back': 'Go back to {before}',
+  'moved.keep': 'Keep {model}',
+
   // The tutor's greeting at the top of a learning session
   'welcome.first':
     "Tell me what you want to learn, and why. I'll sketch a plan for us, you can reshape it, and as we work we'll keep track of what you know. If you have notes or readings, add them and I'll work from those too.",

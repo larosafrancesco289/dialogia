@@ -325,7 +325,9 @@ take the new model, chats under way keep theirs. New chats start with the first 
 `DEFAULT_MODEL_PREFERENCE` that the user's providers serve (Claude Haiku, on OpenRouter or a Claude
 API key, then GPT Luna). The tutor's default is a name of its own, `~dialogia/tutor`, which
 `resolveDynamicModelId` reads as Claude Sonnet 5.6 on a Claude API key and Claude Haiku 5.5 elsewhere,
-so a saved default is never mistaken for a model the learner chose. Haiku runs at high effort, which
+so a saved default is never mistaken for a model the learner chose. States saved before it had that
+name cannot tell the two apart, so Learn says once that lessons moved to a dearer model, with a press
+back (`tutor.movedFrom`). Haiku runs at high effort, which
 its prompt was tuned at, unless the learner chose one; other models run at their own default. A chosen
 model that is gone gives way to the same model from another provider, then to
 `TUTOR_MODEL_PREFERENCE`. The Learn page and Settings say roughly what a lesson costs
