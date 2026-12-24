@@ -170,11 +170,25 @@ const KNOWN_ANTHROPIC_PRICING: Record<
     longPrompt?: { above: number; multiplier: number };
   }
 > = {
+  'claude-fable-5-2': {
+    prompt: 0.000008,
+    completion: 0.00004,
+    inputCacheRead: 0.0000002,
+    inputCacheWrite: 0.00001,
+    currency: 'usd',
+  },
   'claude-fable-5-1': {
     prompt: 0.00001,
     completion: 0.00005,
     inputCacheRead: 0.00000025,
     inputCacheWrite: 0.0000125,
+    currency: 'usd',
+  },
+  'claude-opus-5-6': {
+    prompt: 0.000004,
+    completion: 0.00002,
+    inputCacheRead: 0.0000002,
+    inputCacheWrite: 0.000005,
     currency: 'usd',
   },
   'claude-opus-5-5': {
@@ -226,6 +240,20 @@ const KNOWN_ANTHROPIC_PRICING: Record<
     completion: 0.00005,
     inputCacheRead: 0.000001,
     inputCacheWrite: 0.0000125,
+    currency: 'usd',
+  },
+  'claude-opus-4-8': {
+    prompt: 0.000005,
+    completion: 0.000025,
+    inputCacheRead: 0.0000005,
+    inputCacheWrite: 0.00000625,
+    currency: 'usd',
+  },
+  'claude-opus-4-7': {
+    prompt: 0.000005,
+    completion: 0.000025,
+    inputCacheRead: 0.0000005,
+    inputCacheWrite: 0.00000625,
     currency: 'usd',
   },
   'claude-opus-4-6': {
