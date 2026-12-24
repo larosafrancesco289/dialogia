@@ -13,6 +13,7 @@ import {
 import {
   confidenceOf,
   diagnosed,
+  openMisconceptions,
   remainingBudgets,
   replyRecord,
   type TutorState,
@@ -214,11 +215,19 @@ export function tutorToolResult(
     case 'complete_topic': {
       const nodeId = event?.type === 'topic_completed' ? event.nodeId : '';
       const next = after.phase === 'interlude' ? nextReadyNode(after.plan)?.id : undefined;
+      const leftOpen = openMisconceptions(after, nodeId).map((m) => m.id);
       return {
         ok: true,
         phase: after.phase,
         completed: topicSummary(after, nodeId),
         ...(next ? { nextInPlan: next } : {}),
+        ...(leftOpen.length
+          ? {
+              leftOpen,
+              leftOpenNote:
+                'These misconceptions stay open: do not say the learner has got past them. Test each in the next topic wherever its work touches them.',
+            }
+          : {}),
         note:
           after.phase === 'complete'
             ? 'Every topic in the plan is done.'
