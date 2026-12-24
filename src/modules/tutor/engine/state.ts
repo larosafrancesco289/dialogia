@@ -245,6 +245,28 @@ export function rightSinceNoted(
 }
 
 /**
+ * How many of the learner's latest answers on a topic, since it was last
+ * reopened, were right on their own: a mistake, a partly right answer or one
+ * the tutor led them to ends the run.
+ */
+export function rightInARow(state: TutorState, nodeId: string): number {
+  const since = state.counts.evidenceAtReopen[nodeId] ?? 0;
+  const answers = (state.mastery[nodeId]?.evidence ?? [])
+    .slice(since)
+    .filter(
+      (entry) =>
+        !!entry.eventId &&
+        (entry.source === 'quiz' ||
+          entry.source === 'diagnostic' ||
+          entry.source === 'observation'),
+    );
+  const lastOther = answers.findLastIndex(
+    (entry) => entry.weight <= 0 || entry.kind === 'partial' || entry.helped,
+  );
+  return answers.length - 1 - lastOther;
+}
+
+/**
  * Whether the learner has shown, on their own, that a noted misconception is
  * gone: at least MISCONCEPTION_CLEAR_MIN right answers the tutor's message had
  * not just handed them.

@@ -529,3 +529,62 @@ test('a misconception the learner cleared on their word alone asks for one quest
   );
   assert.doesNotMatch(render(h), /cleared on their word/);
 });
+
+test('two right answers in a row on a topic ask for something not shown yet, not more of the same', () => {
+  const right = (h: ReturnType<typeof harness>, messageId: string, helped = false) =>
+    h.tutor(
+      { type: 'record_evidence', source: 'observation', kind: 'applied', note: 'Right', helped },
+      messageId,
+    );
+  const moveOn = /^Their last \d+ answers here were right, on their own\./m;
+
+  const h = teaching();
+  right(h, 'm1');
+  assert.doesNotMatch(render(h), moveOn, 'one is not a run');
+  right(h, 'm2');
+  assert.match(render(h), /^Their last 2 answers here were right, on their own\./m);
+  h.tutor(
+    { type: 'record_evidence', source: 'observation', kind: 'struggled', note: 'Wrong' },
+    'm3',
+  );
+  assert.doesNotMatch(render(h), moveOn, 'a mistake ends the run');
+  right(h, 'm4');
+  right(h, 'm5', true);
+  assert.doesNotMatch(render(h), moveOn, 'an answer they were led to ends it too');
+
+  const open = teaching();
+  open.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'm0');
+  right(open, 'm1');
+  right(open, 'm2');
+  assert.doesNotMatch(render(open), moveOn, 'an open misconception comes first');
+
+  const ready = teaching();
+  master(ready);
+  assert.doesNotMatch(render(ready), moveOn, 'a topic that is ready is closed instead');
+});
+
+test('the questions of a skipped diagnostic stay with the tutor through teaching, without answers', () => {
+  const h = harness();
+  h.tutor({ type: 'give_diagnostic', topic: 'Limits', items: QUIZ_ITEMS });
+  assert.doesNotMatch(render(h), /diagnostic they skipped/, 'not while the card is open');
+  h.tutor({ type: 'propose_plan', ...CALCULUS });
+  h.learner({ type: 'approve_plan', proposalId: h.state.proposal!.proposalId });
+  assert.match(
+    render(h),
+    /^Questions from the diagnostic they skipped.*:\n- "lim x->0 of x\?"\n- "lim x->1 of 2x\?"\n- "lim x->2 of x\^2\?"$/m,
+  );
+
+  const answered = harness();
+  answered.tutor({ type: 'give_diagnostic', topic: 'Limits', items: QUIZ_ITEMS });
+  answered.learner({
+    type: 'answer_diagnostic',
+    diagnosticId: answered.state.awaiting!.id,
+    answers: { q1: 0, q2: 0, q3: 1 },
+  });
+  answered.tutor({ type: 'propose_plan', ...CALCULUS });
+  answered.learner({
+    type: 'approve_plan',
+    proposalId: answered.state.proposal!.proposalId,
+  });
+  assert.doesNotMatch(render(answered), /diagnostic they skipped/);
+});
