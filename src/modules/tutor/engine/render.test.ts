@@ -49,8 +49,8 @@ test('while teaching: goal, current topic with objectives, bands, misconceptions
       '- Limits [limits]: in progress; building 48%',
       '- Derivatives [derivatives]: not started; building 30%; needs limits',
       '- Chain rule [chain-rule]: not started; building 30%; needs derivatives',
-      'Open misconceptions:',
-      '- plugs-in-too-early on limits: Plugs in too early',
+      'Open misconceptions on this topic. Unless they ask to move on, make your next question test one: a new case where the belief gives a different answer from the right idea, with no hint. Where both give the same answer, a right one shows nothing:',
+      '- plugs-in-too-early on limits: Plugs in too early [1 of 2 right on their own since]',
       'Waiting on: the learner to finish your quiz (1 of 3 answered). No other card until they do.',
       'Budget: 2 quizzes left on this topic, 2 diagnostics left.',
       'Learner controls: may change the plan; sees the learner model and may correct it.',
@@ -463,4 +463,69 @@ test('while teaching, missed diagnostic picks come with a reminder to note the b
   g.tutor({ type: 'propose_plan', ...CALCULUS });
   g.learner({ type: 'approve_plan', proposalId: g.state.proposal!.proposalId });
   assert.match(render(g), /^A wrong belief those picks share is a misconception/m);
+});
+
+test('an open misconception says what it still needs, by what they did on their own', () => {
+  const h = teaching();
+  const line = () => render(h).match(/^- plugs-in-too-early on limits.*$/m)?.[0] ?? '';
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'r1');
+  assert.match(line(), /\[0 of 2 right on their own since\]$/);
+
+  const right = {
+    type: 'record_evidence',
+    source: 'observation',
+    kind: 'applied',
+    note: 'Factored first',
+  } as const;
+  h.tutor({ ...right, helped: true }, 'r2');
+  assert.match(
+    line(),
+    /0 of 2 right on their own since; 1 right only after you told them the move/,
+  );
+
+  h.tutor(right, 'r3');
+  assert.match(line(), /\[1 of 2 right on their own since\]$/);
+
+  h.tutor(right, 'r4');
+  assert.match(line(), /2 right on their own since: .*call resolve_misconception now/);
+  h.tutor({ type: 'resolve_misconception', misconceptionId: 'plugs-in-too-early' }, 'r5');
+  assert.doesNotMatch(render(h), /Open misconceptions/);
+});
+
+test('a misconception seen again starts its count over and asks for the belief to be seen failing', () => {
+  const h = teaching();
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'r1');
+  assert.doesNotMatch(render(h), /outlasted being told/);
+  h.tutor(
+    { type: 'record_evidence', source: 'observation', kind: 'applied', note: 'Factored first' },
+    'r2',
+  );
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'r3');
+  const block = render(h);
+  assert.match(block, /\(seen 2x\): Plugs in too early \[0 of 2 right on their own since\]/);
+  assert.match(block, /^One seen more than once has outlasted being told/m);
+});
+
+test('a misconception on another topic waits for that topic, and one left open by a closed topic says so', () => {
+  const h = teaching();
+  h.tutor({ type: 'note_misconception', nodeId: 'derivatives', description: 'Slope is height' });
+  const waiting = render(h);
+  assert.match(waiting, /^Open misconceptions on other topics/m);
+  assert.doesNotMatch(waiting, /Open misconceptions on this topic/);
+
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' });
+  h.tutor({ type: 'complete_topic', how: 'skipped' });
+  assert.match(render(h), /plugs-in-too-early on limits.*its topic closed with this open\]$/m);
+});
+
+test('a misconception the learner cleared on their word alone asks for one question that shows it', () => {
+  const h = teaching();
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' }, 'r1');
+  h.learner({ type: 'resolve_misconception', misconceptionId: 'plugs-in-too-early' });
+  assert.match(render(h), /plugs-in-too-early: Plugs in too early \[cleared on their word/);
+  h.tutor(
+    { type: 'record_evidence', source: 'observation', kind: 'applied', note: 'Factored first' },
+    'r2',
+  );
+  assert.doesNotMatch(render(h), /cleared on their word/);
 });

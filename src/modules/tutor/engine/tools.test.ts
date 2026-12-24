@@ -546,3 +546,18 @@ test('a misconception said to show in an earlier answer says what the engine mad
   assert.equal(founded.shownBy, 'earlier_answer');
   assert.equal(founded.shownByNote, undefined);
 });
+
+test('closing a topic with a misconception open names it, so it is not called learned', () => {
+  const close = (h: Harness) => {
+    const before = h.state;
+    const events = h.tutor({ type: 'complete_topic', how: 'skipped' });
+    return tutorToolResult('complete_topic', before, h.state, events);
+  };
+  assert.equal(close(teaching()).leftOpen, undefined);
+
+  const h = teaching();
+  h.tutor({ type: 'note_misconception', description: 'Plugs in too early' });
+  const done = close(h);
+  assert.deepEqual(done.leftOpen, ['plugs-in-too-early']);
+  assert.match(String(done.leftOpenNote), /stay open/);
+});
