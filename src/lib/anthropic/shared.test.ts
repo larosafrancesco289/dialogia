@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  anthropicHidesTextBeforeCalls,
   anthropicThinkingOff,
   anthropicWebSearchMode,
   documentedAnthropicDefaultEffort,
@@ -139,4 +140,13 @@ test('the Models API’s flags decide over the id, and the id answers where they
   assert.equal(anthropicWebSearchMode('claude-sonnet-4-5'), 'direct');
   assert.equal(anthropicWebSearchMode('claude-fable-5-1'), 'filtered');
   assert.equal(anthropicWebSearchMode('claude-3-7-sonnet-latest'), 'basic');
+});
+
+test('longer text before a tool call is hidden from Opus and Sonnet 5.5 and the Mythos class on', () => {
+  for (const id of ['claude-sonnet-5-6', 'anthropic/claude-opus-5.5', 'claude-fable-5-2']) {
+    assert.equal(anthropicHidesTextBeforeCalls(id), true, id);
+  }
+  for (const id of ['claude-haiku-5-5', 'claude-sonnet-5', 'claude-opus-5', 'openai/gpt-6-luna']) {
+    assert.equal(anthropicHidesTextBeforeCalls(id), false, id);
+  }
 });

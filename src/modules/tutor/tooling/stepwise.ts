@@ -32,7 +32,12 @@ import {
 } from '@/modules/tutor/engine';
 import { t } from '@/modules/tutor/i18n';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
-import { checkRun, DEFAULT_CHECK_OPTIONS, type CheckResult } from '@/modules/tutor/tooling/check';
+import {
+  checkRun,
+  DEFAULT_CHECK_OPTIONS,
+  leftBlank,
+  type CheckResult,
+} from '@/modules/tutor/tooling/check';
 import { connectProvider, type SimProvider } from '@/modules/tutor/tooling/providers';
 import { renderReport } from '@/modules/tutor/tooling/report';
 import { HeadlessTutorSession, type LearnerAction } from '@/modules/tutor/tooling/session';
@@ -45,17 +50,17 @@ import {
   type StudentTurn,
 } from '@/modules/tutor/tooling/simulation';
 import { effectsByMessage, seamOpen } from '@/modules/tutor/ui/messageViews';
-import { TUTOR_SYSTEM_PROMPT } from '@/modules/tutor/agent/systemPrompt';
+import { tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { TUTOR_TOOLS } from '@/modules/tutor/engine/tools/definitions';
 
 /**
- * The tutor's instructions as this build has them: its system prompt and every
+ * The tutor's instructions as this build has them for a model: its system prompt and every
  * tool's definition. Runs are compared only within one hash, so a prompt edit
  * starts a new series.
  */
-export function tutorPromptHash(): string {
+export function tutorPromptHash(modelId: string): string {
   return createHash('sha256')
-    .update(TUTOR_SYSTEM_PROMPT)
+    .update(tutorSystemPrompt(modelId))
     .update(JSON.stringify(TUTOR_TOOLS))
     .digest('hex')
     .slice(0, 12);
@@ -254,6 +259,11 @@ export class StepRun {
   /** Whether the learner has made a move yet. */
   get started(): boolean {
     return this.saved.exchanges.length > 0;
+  }
+
+  /** Tutor turns that failed, or left the learner with nothing to read. */
+  get failedTurns(): number {
+    return this.saved.exchanges.filter((x) => x.tutor.error || leftBlank(x)).length;
   }
 
   get state(): TutorState {
@@ -766,7 +776,7 @@ export class StepRun {
           ...run,
           checks,
           cost: this.meta.cost,
-          promptHash: tutorPromptHash(),
+          promptHash: tutorPromptHash(this.meta.tutorModel),
           ...(this.saved.waits?.length ? { waits: this.saved.waits } : {}),
         },
         null,

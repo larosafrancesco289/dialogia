@@ -55,7 +55,8 @@ model on the same key as the learner (Claude Sonnet 5.6 unless `--learner-model`
 instead of a subagent. It gets the same `LEARNER.md` and persona file, its dice are rolled for it,
 and it keeps the same `learner/truth.jsonl`. What it costs is kept apart (`learnerCost` in
 `session.json`) and counts towards a spending stop. Don't mix the two kinds of learner in one
-comparison.
+comparison. It stops after two tutor turns that failed or were blank, and exits 1 when any turn failed,
+was blank or seems to have lost its reply.
 
 ## Comparing two models
 

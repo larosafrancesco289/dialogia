@@ -18,7 +18,9 @@ const USAGE = `Usage: bun run tutor:play -- --run <folder> [--learner-model <id>
 
 Plays a session made with \`tutor:step new --persona <id>\` to its end. The learner is a model on
 the same provider and key as the tutor (default ${DEFAULT_LEARNER_MODEL}, at low effort), given
-LEARNER.md and the persona's file. Writes learner/truth.jsonl, transcript.json and report.txt.`;
+LEARNER.md and the persona's file. Exits 1 when a
+tutor turn failed, was blank or seems to have lost its reply. Writes learner/truth.jsonl,
+transcript.json and report.txt.`;
 
 async function main(argv: string[]): Promise<number> {
   const args = parseArgs(argv);
@@ -43,6 +45,7 @@ async function main(argv: string[]): Promise<number> {
   if (!model.pricing) throw new Error(`No price is known for the learner's model, ${model.id}.`);
   const complete = getChatCompletion();
 
+  let unanswered = false;
   try {
     const ended = await playLearner({
       run,
@@ -69,11 +72,15 @@ async function main(argv: string[]): Promise<number> {
     console.log(`Ended: ${ended}.`);
   } finally {
     // Whatever was played is written up, a session that hit a spending stop included.
-    await run.finish();
+    const { checks } = await run.finish();
+    unanswered = checks.some((c) => c.id === 'every_turn_answered' && !c.ok);
+    for (const check of checks.filter((c) => !c.ok)) {
+      console.log(`✗ ${check.id}: ${check.problems.join('; ')}`);
+    }
     const { cost, learnerCost = 0 } = run.meta;
     console.log(`Tutor $${cost.toFixed(4)}, learner $${learnerCost.toFixed(4)}.`);
   }
-  return 0;
+  return run.failedTurns > 0 || unanswered ? 1 : 0;
 }
 
 main(process.argv.slice(2)).then(

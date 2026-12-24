@@ -15,6 +15,8 @@ export type LearnerLLM = (messages: ModelMessage[]) => Promise<{ text: string; c
 const DICE = 8;
 /** Answers in a row that led to no move before the session is ended. */
 const MAX_FAILURES = 3;
+/** Tutor turns that failed or came out blank before the session is ended. */
+const MAX_FAILED_TURNS = 2;
 
 const HOW_TO_ANSWER = `# How you play here
 
@@ -94,6 +96,9 @@ export async function playLearner(options: PlayOptions): Promise<string> {
       await fs.appendFile(truthFile, `${JSON.stringify({ move: moves, ...answer.truth })}\n`);
       if (answer.move === 'finish') return 'the learner finished';
       if (left <= 0) return 'out of moves';
+      if (run.failedTurns >= MAX_FAILED_TURNS) {
+        return `stopped after ${run.failedTurns} tutor turns that failed or were blank`;
+      }
       moves += 1;
       failures = 0;
       log(`${moves}. ${spoken.slice(0, 100)}`);

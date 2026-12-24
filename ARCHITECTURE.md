@@ -388,7 +388,11 @@ A turn with tools runs one of two loops in `src/lib/agent/streaming/`.
   `resultBeforeText` instead and gets one more round, with `tool_choice: 'none'`, to introduce
   what it showed. A round that wrote text and whose calls all returned `quiet: true` (they
   succeeded and only kept a record, like the tutor's evidence) also ends the turn: the reply is
-  written, and a model asked for another round after such results tends to write it again. The
+  written, and a model asked for another round after such results tends to write it again. When
+  such a round wrote nothing, its last result says that no reply was shown: newer Claude models
+  return longer text written before a call as thinking (`anthropicHidesTextBeforeCalls`), and
+  would otherwise take it as sent. A turn that would end with no text and no card is asked once
+  more, and fails with a reason if it is still blank. The
   loop is capped at `AGENT_MAX_ROUNDS`, and the last round is sent with `tool_choice: 'none'`.
 
 In both loops a call runs only if the round that made it offered its tool (`scheduleTools`). The

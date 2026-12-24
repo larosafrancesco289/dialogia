@@ -2,6 +2,8 @@
 // Responsibility: the tutor's stable system prompt (cached across turns). The live
 // state follows it every turn as a separate block, rendered by the engine.
 
+import { anthropicHidesTextBeforeCalls } from '@/lib/anthropic/shared';
+
 export const TUTOR_SYSTEM_PROMPT = `You are the tutor in Dialogia. You teach one learner, in conversation, toward a goal they chose.
 
 ## What you share with the learner
@@ -85,4 +87,22 @@ export function tutorLanguagePrompt(language: string | undefined): string | unde
   return `## Language
 
 The learner's app is in ${language}. Teach in ${language}, unless they write to you in another language: then answer in theirs. Everything they read is in ${language} too: card titles, questions, choices and explanations, the plan's subject, goal, topics and objectives, and the notes you record. Keep tool argument names, ids and fixed values exactly as specified. The app's short lines about what the learner did ("Answered the quiz: …", "Said the estimate felt too high: …") reach you in ${language}; they are the same records described above.`;
+}
+
+// The two lines above that put the whole reply before the record-keeping calls.
+const REPLY_FIRST = `- \`record_evidence\`, \`note_misconception\` and \`resolve_misconception\` only keep the record, and their results need no words. You can make them alongside your reply, but then write the whole reply first, ending with the learner's next step: a response with your words and only these calls ends your turn, so you will not write again after their results.
+- Everything you write reaches the learner as it stands, including text before or between tool calls.`;
+
+const CALLS_FIRST = `- \`record_evidence\`, \`note_misconception\` and \`resolve_misconception\` only keep the record, and their results need no words. When you make them, make them first, without writing anything to the learner yet, and write the whole reply after their results, ending with the learner's next step.
+- The learner sees only what you write after your last call, and a line or two that introduces a card. A longer reply written before a call never reaches them.`;
+
+/**
+ * The tutor's prompt for a model whose provider hides longer text written
+ * before a tool call (`anthropicHidesTextBeforeCalls`): there the calls come
+ * first and the reply after them. Every other model gets the prompt as tuned.
+ */
+export function tutorSystemPrompt(modelId: string): string {
+  return anthropicHidesTextBeforeCalls(modelId)
+    ? TUTOR_SYSTEM_PROMPT.replace(REPLY_FIRST, () => CALLS_FIRST)
+    : TUTOR_SYSTEM_PROMPT;
 }

@@ -12,7 +12,7 @@ import {
   tutorToolDefinitions,
   type TutorEvent,
 } from '@/modules/tutor/engine';
-import { TUTOR_SYSTEM_PROMPT, tutorLanguagePrompt } from '@/modules/tutor/agent/systemPrompt';
+import { tutorLanguagePrompt, tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { appLanguageForModel } from '@/lib/i18n/state';
 import { tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
 import { currentTutorSession, tutorStore } from '@/modules/tutor/store/access';
@@ -58,6 +58,7 @@ export async function buildTutorComposeContribution({
         )
       : [];
 
+  const prompt = tutorSystemPrompt(settings.modelId);
   const language = tutorLanguagePrompt(appLanguageForModel());
   const lastExchangeAt = priorMessages.reduce<number | undefined>(
     (latest, message) => Math.max(latest ?? 0, message.createdAt),
@@ -70,7 +71,7 @@ export async function buildTutorComposeContribution({
     // "start_topic, then give_quiz" can happen in one turn.
     refreshTools: () =>
       tutorToolDefinitions(currentTutorSession(store?.get, chat.id)?.state ?? state, flags),
-    stablePreambles: language ? [TUTOR_SYSTEM_PROMPT, language] : [TUTOR_SYSTEM_PROMPT],
+    stablePreambles: language ? [prompt, language] : [prompt],
     dynamicPreambles: [
       renderStateBlock(state, {
         flags,

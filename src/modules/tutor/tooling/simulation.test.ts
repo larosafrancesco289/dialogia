@@ -14,11 +14,15 @@ import type { ModelMessage, ToolCall } from '@/lib/transport/contracts';
 import type { TransportStreamParams } from '@/lib/transport/types';
 import type { ModelDescriptor } from '@/lib/types';
 import { DEFAULT_TUTOR_FLAGS, type TutorEvent, type TutorEventOf } from '@/modules/tutor/engine';
-import { checkRun } from '@/modules/tutor/tooling/check';
+import { checkRun, everyTurnAnswered, leftBlank } from '@/modules/tutor/tooling/check';
 import { runTutorSimulationCli } from '@/modules/tutor/tooling/cli';
 import type { Scenario } from '@/modules/tutor/tooling/scenarios';
 import { HeadlessTutorSession } from '@/modules/tutor/tooling/session';
-import { runSimulation, type SimulationRun } from '@/modules/tutor/tooling/simulation';
+import {
+  runSimulation,
+  type ExchangeRecord,
+  type SimulationRun,
+} from '@/modules/tutor/tooling/simulation';
 import { SimulatedStudent, type StudentLLM } from '@/modules/tutor/tooling/student';
 import { makeChat } from '../../../../tests/helpers/makeChat';
 
@@ -570,7 +574,7 @@ test('the CLI writes the transcript and report, and --check sets the exit code',
   assert.equal(written.exchanges.length, 5);
   assert.ok(Array.isArray(written.events) && written.state.plan);
   assert.ok(written.checks.every((c: { ok: boolean }) => c.ok));
-  assert.ok(lines.join('\n').includes('Checks: 12 of 12 passed'));
+  assert.ok(lines.join('\n').includes('Checks: 13 of 13 passed'));
 
   // A tutor that only chats never gets a plan approved.
   const chatty = await runTutorSimulationCli(
@@ -599,4 +603,40 @@ test('the CLI writes the transcript and report, and --check sets the exit code',
     /Unknown --tutor-effort "loud"/,
   );
   await fs.rm(out, { recursive: true, force: true });
+});
+
+test('a turn the learner saw as blank, or as the tail of a lost reply, fails its check', () => {
+  const exchange = (index: number, text: string, tool: string): ExchangeRecord => ({
+    index,
+    student: { kind: 'typed', text: 'x = 4', actions: [] },
+    tutor: {
+      messageId: `m${index}`,
+      text,
+      toolCalls: [{ round: 1, name: tool, ok: true, args: {}, result: {} }],
+      droppedCalls: [],
+      requests: ['', text].map((said, i) => ({
+        round: i + 1,
+        model: 'm',
+        tools: [],
+        stateBlock: 'Phase: teaching',
+        answerKeyLeaks: 0,
+        messageCount: 2,
+        text: said,
+      })),
+      durationMs: 1,
+      events: [],
+    } as unknown as ExchangeRecord['tutor'],
+    after: {} as ExchangeRecord['after'],
+    quietEdits: [],
+  });
+  const lost = exchange(2, 'Take your time with A and B.', 'record_evidence');
+  assert.equal(leftBlank(exchange(1, '', 'record_evidence')), true);
+  assert.equal(leftBlank(exchange(1, '', 'give_quiz')), false);
+  assert.equal(leftBlank(lost), false);
+  const whole = exchange(3, 'word '.repeat(40), 'record_evidence');
+  const problems = everyTurnAnswered([exchange(1, '', 'record_evidence'), lost, whole]).problems;
+  assert.deepEqual(
+    problems.map((p) => p.slice(0, 2)),
+    ['#1', '#2'],
+  );
 });

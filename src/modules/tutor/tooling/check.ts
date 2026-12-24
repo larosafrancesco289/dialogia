@@ -86,6 +86,43 @@ function turnsCompleted(run: SimulationRun): CheckResult {
   return result('turns_completed', problems, 'Every tutor turn ran to its end.');
 }
 
+const CARD_TOOLS = new Set(['ask_intake', 'give_diagnostic', 'give_quiz', 'propose_plan']);
+const RECORD_TOOLS = new Set(['record_evidence', 'note_misconception', 'resolve_misconception']);
+
+/** The learner was left with no words and no card. */
+export function leftBlank(x: ExchangeRecord): boolean {
+  return !x.tutor.text.trim() && !x.tutor.toolCalls.some((c) => c.ok && CARD_TOOLS.has(c.name));
+}
+
+/** Fewer words than this after silent record-keeping reads as the tail of a lost reply. */
+const LOST_REPLY_WORDS = 30;
+
+/**
+ * Every turn left the learner a reply. One that only kept records, wrote
+ * nothing beside them and then a line or two is suspect: the reply itself may
+ * have gone out as thinking, and the line refer to words nobody saw.
+ */
+export function everyTurnAnswered(exchanges: ExchangeRecord[]): CheckResult {
+  const problems: string[] = [];
+  for (const x of exchanges) {
+    if (x.tutor.error) continue;
+    if (leftBlank(x)) {
+      problems.push(`#${x.index}: the learner saw nothing`);
+      continue;
+    }
+    const { requests, toolCalls, text } = x.tutor;
+    const silentRecords =
+      requests.length > 1 &&
+      requests[0].text?.trim() === '' &&
+      toolCalls.length > 0 &&
+      toolCalls.every((c) => RECORD_TOOLS.has(c.name));
+    if (silentRecords && text.trim().split(/\s+/).length < LOST_REPLY_WORDS) {
+      problems.push(`#${x.index}: only "${text.trim()}" reached the learner; was there more?`);
+    }
+  }
+  return result('every_turn_answered', problems, 'Every tutor turn left the learner a reply.');
+}
+
 function stateBlockEveryRequest(run: SimulationRun): CheckResult {
   const problems: string[] = [];
   for (const x of run.exchanges) {
@@ -482,6 +519,7 @@ export function checkRun(
 ): CheckResult[] {
   return [
     turnsCompleted(run),
+    everyTurnAnswered(run.exchanges),
     stateBlockEveryRequest(run),
     toolErrorsRecovered(run),
     cardsAnswerable(run),

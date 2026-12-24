@@ -1150,7 +1150,7 @@ test('memory switched off keeps a tutor chat from the others, and the others fro
     const contribution = await buildTutorComposeContribution({
       chat: state.chats.find((c) => c.id === id)!,
       ui: state.ui,
-      settings: { tutorEnabled: true } as ResolvedTurnSettings,
+      settings: { tutorEnabled: true, modelId: 'provider/tutor' } as ResolvedTurnSettings,
       priorMessages: [],
       store: { get: store.getState, set: store.setState },
     });

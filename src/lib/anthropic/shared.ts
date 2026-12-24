@@ -438,6 +438,19 @@ export function anthropicBindsThinkingToPrefix(model: string): boolean {
 }
 
 /**
+ * Whether more than a sentence or two written before a tool call comes back as
+ * a progress update, a thinking block holding only a summary, instead of as
+ * text: on the Mythos class, Opus and Sonnet from 5.5. What these models mean
+ * a person to read in full has to follow the calls.
+ */
+export function anthropicHidesTextBeforeCalls(model: string): boolean {
+  const gen = generationOf(model);
+  if (!gen || gen.version < 5) return false;
+  if (gen.name === 'fable' || gen.name === 'mythos') return true;
+  return (gen.name === 'opus' || gen.name === 'sonnet') && gen.version >= 5.5;
+}
+
+/**
  * How a request offers the model web search:
  * - `filtered`: the current tool as it comes, which lets the model filter the
  *   results in code before they reach its context ("dynamic filtering"), on
