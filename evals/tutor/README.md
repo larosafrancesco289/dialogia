@@ -48,6 +48,15 @@ the same folder and amount. Turns already running still finish, so each session 
 moment can go one turn past it. It counts what the app's price table says, leaves out turns that
 failed, and refuses to run a model that has no price there.
 
+## Learners on the API key
+
+`bun run tutor:play -- --run <folder>` plays a session made with `tutor:step new` to its end, with a
+model on the same key as the learner (Claude Sonnet 5.6 unless `--learner-model` says otherwise)
+instead of a subagent. It gets the same `LEARNER.md` and persona file, its dice are rolled for it,
+and it keeps the same `learner/truth.jsonl`. What it costs is kept apart (`learnerCost` in
+`session.json`) and counts towards a spending stop. Don't mix the two kinds of learner in one
+comparison.
+
 ## Comparing two models
 
 `new --tutor-model claude-sonnet-5-6` picks the model; its effort is the one the app would use when

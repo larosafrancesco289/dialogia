@@ -1,0 +1,87 @@
+#!/usr/bin/env tsx
+// `bun run tutor:play`: a saved tutor chat played to its end by a model on the API key.
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { getChatCompletion } from '@/lib/agent/pipelineClient';
+import type { Usage } from '@/lib/api/normalizers';
+import { parseArgs } from '@/lib/cli/args';
+import { computeCost } from '@/lib/cost';
+import { playLearner } from '@/modules/tutor/tooling/learner';
+import { connectProvider } from '@/modules/tutor/tooling/providers';
+import { StepRun } from '@/modules/tutor/tooling/stepwise';
+
+const DEFAULT_LEARNER_MODEL = 'claude-sonnet-5-6';
+const EVALS = path.join('evals', 'tutor');
+
+const USAGE = `Usage: bun run tutor:play -- --run <folder> [--learner-model <id>] [--env-file <path>]
+
+Plays a session made with \`tutor:step new --persona <id>\` to its end. The learner is a model on
+the same provider and key as the tutor (default ${DEFAULT_LEARNER_MODEL}, at low effort), given
+LEARNER.md and the persona's file. Writes learner/truth.jsonl, transcript.json and report.txt.`;
+
+async function main(argv: string[]): Promise<number> {
+  const args = parseArgs(argv);
+  if (args.help || typeof args.run !== 'string') {
+    console.log(USAGE);
+    return args.help ? 0 : 1;
+  }
+  const envFile = typeof args['env-file'] === 'string' ? args['env-file'] : undefined;
+  const deps = envFile ? { envFile } : {};
+  const run = await StepRun.open(args.run, deps);
+  if (!run.meta.persona) throw new Error('This session has no persona to play.');
+  if (run.started) throw new Error('This session has already started.');
+
+  const guide = await fs.readFile(path.join(EVALS, 'LEARNER.md'), 'utf8');
+  const persona = await fs.readFile(path.join(EVALS, 'personas', `${run.meta.persona}.md`), 'utf8');
+  const maxMoves = Number(/\*\*moves:\*\*\s*(\d+)/.exec(persona)?.[1] ?? 16);
+
+  const connection = await connectProvider(run.meta.provider, deps);
+  const wanted =
+    typeof args['learner-model'] === 'string' ? args['learner-model'] : DEFAULT_LEARNER_MODEL;
+  const [model] = await connection.describe([wanted]);
+  if (!model.pricing) throw new Error(`No price is known for the learner's model, ${model.id}.`);
+  const complete = getChatCompletion();
+
+  try {
+    const ended = await playLearner({
+      run,
+      guide,
+      persona,
+      maxMoves,
+      log: (line) => console.log(line),
+      llm: async (messages) => {
+        const response = await complete({
+          auth: connection.auth,
+          model: model.id,
+          messages,
+          reasoningEffort: 'low',
+          maxTokens: 8000,
+        });
+        const content = response.choices?.[0]?.message?.content;
+        const text = Array.isArray(content)
+          ? content.map((b) => ('text' in b ? String(b.text ?? '') : '')).join('')
+          : (content ?? '');
+        const usage = response.usage as Usage | undefined;
+        return { text, cost: computeCost({ model, usage }).total ?? 0 };
+      },
+    });
+    console.log(`Ended: ${ended}.`);
+  } finally {
+    // Whatever was played is written up, a session that hit a spending stop included.
+    await run.finish();
+    const { cost, learnerCost = 0 } = run.meta;
+    console.log(`Tutor $${cost.toFixed(4)}, learner $${learnerCost.toFixed(4)}.`);
+  }
+  return 0;
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  },
+);

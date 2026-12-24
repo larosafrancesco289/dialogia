@@ -3,6 +3,7 @@
 
 import { parseArgs } from '@/lib/cli/args';
 import { DEFAULT_TUTOR_MODEL_ID } from '@/lib/constants';
+import { playMove } from '@/modules/tutor/tooling/moves';
 import { SIM_PROVIDERS, type SimProvider } from '@/modules/tutor/tooling/providers';
 import { StepRun, type SpendingStop } from '@/modules/tutor/tooling/stepwise';
 
@@ -105,60 +106,19 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const run = await StepRun.open(dir, deps);
-  switch (move) {
-    case 'say':
-      console.log(await run.say(rest.join(' ')));
-      return 0;
-    case 'answer':
-      console.log(await run.answer(rest.flatMap((part) => part.split(/[\s,]+/)).filter(Boolean)));
-      return 0;
-    case 'intake':
-      console.log(await run.intake(rest));
-      return 0;
-    case 'approve':
-      console.log(await run.approve());
-      return 0;
-    case 'decline':
-      console.log(await run.decline(rest.join(' ')));
-      return 0;
-    case 'go-on':
-      console.log(await run.goOn());
-      return 0;
-    case 'more-practice':
-      console.log(await run.morePractice());
-      return 0;
-    case 'known':
-    case 'reopen':
-    case 'too-high':
-    case 'too-low':
-    case 'cleared':
-      console.log(await run.hub(move, rest[0] ?? '', rest[1]));
-      return 0;
-    case 'review':
-      console.log(await run.review());
-      return 0;
-    case 'wait':
-      console.log(await run.wait(Number(rest[0])));
-      return 0;
-    case 'view':
-      console.log(run.screen());
-      return 0;
-    case 'finish': {
-      const { checks } = await run.finish();
-      const failed = checks.filter((c) => !c.ok);
-      for (const check of checks) {
-        console.log(
-          `${check.ok ? (check.skipped ? '–' : '✓') : '✗'} ${check.id}: ${check.summary}`,
-        );
-      }
-      console.log(
-        `\nTutor spend $${run.meta.cost.toFixed(4)}. Wrote ${dir}/transcript.json and ${dir}/report.txt.`,
-      );
-      return failed.length ? 1 : 0;
-    }
-    default:
-      throw new Error(`Unknown move "${move}". Run with --help for the list.`);
+  if (move !== 'finish') {
+    console.log(await playMove(run, move, rest));
+    return 0;
   }
+  const { checks } = await run.finish();
+  const failed = checks.filter((c) => !c.ok);
+  for (const check of checks) {
+    console.log(`${check.ok ? (check.skipped ? '–' : '✓') : '✗'} ${check.id}: ${check.summary}`);
+  }
+  console.log(
+    `\nTutor spend $${run.meta.cost.toFixed(4)}. Wrote ${dir}/transcript.json and ${dir}/report.txt.`,
+  );
+  return failed.length ? 1 : 0;
 }
 
 main(process.argv.slice(2)).then(

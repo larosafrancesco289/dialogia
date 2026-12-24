@@ -74,6 +74,8 @@ export type StepMeta = {
   createdAt: string;
   /** Tutor spend so far, from the provider's usage and the app's price table. */
   cost: number;
+  /** What a learner played by `tutor:play` cost; kept apart from the tutor's spend. */
+  learnerCost?: number;
   /** Where this run stops asking the tutor: see `SpendingStop`. */
   budget?: SpendingStop;
 };
@@ -112,13 +114,14 @@ export type NewRunOptions = {
 const LETTERS = 'ABCDEFGHIJ';
 const letter = (i: number) => LETTERS[i] ?? String(i + 1);
 
-/** What every session saved under `root` has cost the tutor so far. */
+/** What every session saved under `root` has cost so far, a played learner included. */
 async function spentUnder(root: string): Promise<number> {
   const files = await fs.readdir(root, { recursive: true });
   let total = 0;
   for (const file of files.filter((name) => path.basename(name) === SESSION_FILE)) {
     const saved = await fs.readFile(path.join(root, file), 'utf8');
-    total += (JSON.parse(saved) as SavedSession).meta.cost;
+    const { meta } = JSON.parse(saved) as SavedSession;
+    total += meta.cost + (meta.learnerCost ?? 0);
   }
   return total;
 }
@@ -248,6 +251,11 @@ export class StepRun {
     return this.saved.meta;
   }
 
+  /** Whether the learner has made a move yet. */
+  get started(): boolean {
+    return this.saved.exchanges.length > 0;
+  }
+
   get state(): TutorState {
     return this.session.tutor().state;
   }
@@ -264,8 +272,14 @@ export class StepRun {
     await fs.rename(`${file}.tmp`, file);
   }
 
+  /** Adds what the learner's own model cost, so that a spending stop counts it. */
+  async addLearnerCost(usd: number): Promise<void> {
+    this.meta.learnerCost = (this.meta.learnerCost ?? 0) + usd;
+    await this.save();
+  }
+
   /** Refuses a turn once the budget is spent, or when the spend cannot be known. */
-  private async withinBudget(): Promise<void> {
+  async withinBudget(): Promise<void> {
     const budget = this.meta.budget;
     if (!budget) return;
     if (!this.model.pricing) {
