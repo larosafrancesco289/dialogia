@@ -4,6 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { learnerWords } from '@/modules/tutor/engine/testSupport';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,20 +51,16 @@ const PLAN = {
 };
 
 /** Intake, a plan, a quiz, then plain teaching: each move's first round, and quiet after it. */
-/** The system prompt of the latest request, state block included. */
-let lastSystem = '';
+/** The learner's message as the latest request sent it, state note included. */
+let lastSent = '';
 
 function tutor(params: TransportStreamParams): void {
   const messages = params.messages;
-  lastSystem = messages
-    .filter((m) => m.role === 'system')
-    .map((m) => textOf(m.content))
-    .join('\n');
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
-  const said = textOf(messages[lastUser]?.content);
+  lastSent = textOf(messages[lastUser]?.content);
+  const said = learnerWords(lastSent);
   const round = messages.slice(lastUser + 1).filter((m) => m.role === 'assistant').length + 1;
   if (round > 1) return reply(params, '');
-  const system = textOf(messages.find((m) => m.role === 'system')?.content);
   if (said.startsWith('Answered the opening')) {
     return reply(params, 'Here is a plan.', [call('propose_plan', PLAN)]);
   }
@@ -83,7 +80,7 @@ function tutor(params: TransportStreamParams): void {
     ]);
   }
   if (said.startsWith('Answered the quiz')) return reply(params, 'Good. Now try 1/3 = ?/9.');
-  if (system.includes('Phase: intake')) {
+  if (lastSent.includes('Phase: intake')) {
     return reply(params, 'First, a question.', [
       call('ask_intake', {
         questions: [
@@ -154,10 +151,9 @@ test('a stepped chat survives being reopened between every move, and shows what 
   assert.equal(after.events[0].at, before.events[0].at - 9 * 24 * 60 * 60 * 1000);
   assert.deepEqual(after.waits, [{ afterExchange: 5, days: 9 }]);
   screen = await move(dir, (run) => run.say('Hello again'));
-  const system = lastSystem;
-  assert.match(system, /Back after a break: the last exchange here was 9 days ago\./);
+  assert.match(lastSent, /Back after a break: the last exchange here was 9 days ago\./);
   assert.match(
-    system,
+    lastSent,
     /- Equivalent fractions \[equivalent\]: in progress; .*last studied 9 days ago/,
   );
 

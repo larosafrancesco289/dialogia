@@ -1154,7 +1154,7 @@ test('memory switched off keeps a tutor chat from the others, and the others fro
       priorMessages: [],
       store: { get: store.getState, set: store.setState },
     });
-    return contribution!.dynamicPreambles!.join('\n');
+    return contribution!.turnNotes!.join('\n');
   };
   const carried = async ({ id, store }: ReturnType<typeof setUp>) => {
     const nodes = CALCULUS.nodes.map((node, i) =>

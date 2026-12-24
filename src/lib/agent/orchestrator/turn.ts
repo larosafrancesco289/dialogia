@@ -112,11 +112,9 @@ export const runTurn = async ({
       settings: composition.settings,
       plugins: composition.plugins,
       toolDefinition: composition.tools,
-      ...(composition.refreshTools ? { refreshTools: composition.refreshTools } : {}),
       userContent,
       combinedSystem: composition.system,
       systemStable: composition.systemStable,
-      systemDynamic: composition.systemDynamic,
       pipeline,
       loop: composition.loop,
       onPlanResult: hooks?.onPlanResult,
@@ -143,7 +141,6 @@ export const runTurn = async ({
     plugins: composition.plugins,
     toolDefinition: composition.tools,
     systemStable: composition.systemStable,
-    systemDynamic: composition.systemDynamic,
   });
 
   return { composition };

@@ -1,21 +1,21 @@
 // Module: tutor agent compose
 // Responsibility: the tutor's part of a turn's request: the stable prompt, the state
-// block rendered from the event log, the tools the engine would accept now, and the agent loop.
+// block rendered from the event log, the tutor's tools, and the agent loop.
 
 import type { ModuleComposeArgs, ModuleComposeContribution } from '@/lib/modules';
 import { memoryOnInChat } from '@/lib/memory/notebook';
 import type { Message } from '@/lib/types';
 import {
   learnerChangesSince,
-  renderStateBlock,
   resolveTutorFlags,
-  tutorToolDefinitions,
+  TUTOR_TOOL_DEFINITIONS,
+  tutorStateNote,
   type TutorEvent,
 } from '@/modules/tutor/engine';
 import { tutorLanguagePrompt, tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { appLanguageForModel } from '@/lib/i18n/state';
 import { tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
-import { currentTutorSession, tutorStore } from '@/modules/tutor/store/access';
+import { tutorStore } from '@/modules/tutor/store/access';
 import { EMPTY_TUTOR_SESSION } from '@/modules/tutor/store/tutorSlice';
 
 /**
@@ -66,14 +66,13 @@ export async function buildTutorComposeContribution({
   );
 
   return {
-    tools: tutorToolDefinitions(state, flags),
-    // The tools the engine would accept after this turn's calls so far, so
-    // "start_topic, then give_quiz" can happen in one turn.
-    refreshTools: () =>
-      tutorToolDefinitions(currentTutorSession(store?.get, chat.id)?.state ?? state, flags),
+    // Every tool, all lesson: providers reuse a request only up to its first
+    // change, and tools come first. The state says which are open now, and the
+    // engine refuses the rest with a hint.
+    tools: TUTOR_TOOL_DEFINITIONS,
     stablePreambles: language ? [prompt, language] : [prompt],
-    dynamicPreambles: [
-      renderStateBlock(state, {
+    turnNotes: [
+      tutorStateNote(state, {
         flags,
         now: Date.now(),
         ...(lastExchangeAt != null ? { lastExchangeAt } : {}),

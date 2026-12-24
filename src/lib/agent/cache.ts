@@ -47,34 +47,23 @@ function markLastTextBlock(blocks: ModelContentBlock[]): ModelContentBlock[] {
 }
 
 /**
- * Build a system message with multipart content blocks when a stable/dynamic split
- * is available. The stable portion gets `cache_control: { type: 'ephemeral' }` so it
- * is cached across turns, while the dynamic portion (e.g. mastery scores) is uncached.
- *
- * When `combinedSystem` is provided alongside `systemStable`, the dynamic portion is
- * derived by stripping the stable prefix from the combined string. This handles cases
- * where the dynamic portion has been augmented (e.g. with search sources).
+ * Build the system message. The stable portion gets `cache_control: { type: 'ephemeral' }`
+ * so it is cached across turns. Whatever `combinedSystem` adds after it (search sources,
+ * say) follows as a block of its own, uncached.
  */
 export function buildSystemMessage(opts: {
   combinedSystem?: string;
   systemStable?: string;
-  systemDynamic?: string;
 }): ModelMessage | undefined {
-  const { combinedSystem, systemStable, systemDynamic } = opts;
+  const { combinedSystem, systemStable } = opts;
 
   if (systemStable) {
     const blocks: ModelContentBlock[] = [
       { type: 'text', text: systemStable, cache_control: EPHEMERAL },
     ];
-    // Derive dynamic portion: prefer extracting from combinedSystem (may include sources),
-    // fall back to the compose-time systemDynamic.
-    let dynamicText = systemDynamic;
-    if (combinedSystem && combinedSystem.startsWith(systemStable)) {
-      const remainder = combinedSystem.slice(systemStable.length).replace(/^\n\n/, '');
-      if (remainder) dynamicText = remainder;
-    }
-    if (dynamicText) {
-      blocks.push({ type: 'text', text: dynamicText });
+    if (combinedSystem?.startsWith(systemStable)) {
+      const added = combinedSystem.slice(systemStable.length).replace(/^\n\n/, '');
+      if (added) blocks.push({ type: 'text', text: added });
     }
     return { role: 'system', content: blocks };
   }

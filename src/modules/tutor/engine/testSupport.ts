@@ -128,6 +128,9 @@ export const QUIZ_ITEMS = [
   { question: 'lim x->2 of x^2?', choices: ['2', '4'], correct: 1 },
 ];
 
+/** What the learner wrote in a message's text: everything after the tutor's state note. */
+export const learnerWords = (text: string) => text.split('</tutor_state>').pop()!.trimStart();
+
 /**
  * A full-length quiz: five right answers take a topic from the prior past READY
  * (30% -> 83%), where three no longer do.

@@ -136,7 +136,6 @@ async function runAgentTurn(
     viaRunTurn?: boolean;
     /** Tool names offered on the first round; every test tool by default. */
     tools?: string[];
-    refreshTools?: () => ToolDefinition[];
     modelId?: string;
   } = {},
 ) {
@@ -212,7 +211,6 @@ async function runAgentTurn(
       TOOL_KEPT,
     ]
   ).map(definition);
-  const { refreshTools } = options;
   const run = options.viaRunTurn
     ? runTurn({
         chat,
@@ -232,7 +230,6 @@ async function runAgentTurn(
           tools,
           shouldPlan: false,
           loop: 'agent',
-          ...(refreshTools ? { refreshTools } : {}),
           settings,
         }),
         streamFinal: async () => assert.fail('the agent loop never runs the plain stream'),
@@ -252,7 +249,6 @@ async function runAgentTurn(
         combinedSystem: 'You are an agent.',
         pipeline,
         loop: 'agent',
-        ...(refreshTools ? { refreshTools } : {}),
       });
 
   return {
@@ -621,70 +617,25 @@ test('a composition asking for the agent loop routes the turn into it', async ()
 const offeredNames = (params: TransportStreamParams) =>
   (params.tools ?? []).map((tool) => tool.function.name);
 
-test('a turn whose tools can be refreshed offers them as they stand after each round', async () => {
-  for (const viaRunTurn of [false, true]) {
-    // What the tools allow changes when round one's call runs (a topic starts, say).
-    let offered = [TOOL_NOTE];
-    let refreshed = 0;
-    const turn = await runAgentTurn(
-      (round, callbacks) => {
-        if (round === 1) return reply(callbacks, 'Starting.', [call(TOOL_NOTE)]);
-        return reply(callbacks, 'Now a check.', [call(TOOL_CARD)]);
-      },
-      {
-        viaRunTurn,
-        tools: [TOOL_NOTE],
-        refreshTools: () => {
-          refreshed += 1;
-          offered = [TOOL_NOTE, TOOL_CARD];
-          return offered.map(definition);
-        },
-      },
-    );
-    await turn.run;
-    assert.deepEqual(offeredNames(turn.requests[0]), [TOOL_NOTE]);
-    assert.deepEqual(offeredNames(turn.requests[1]), [TOOL_NOTE, TOOL_CARD]);
-    assert.equal(refreshed, 1, 'read once, between the rounds; the card ended the turn');
-  }
-});
-
-test("without a refresh, or with an empty one, the first round's tools stay offered", async () => {
-  for (const refreshTools of [undefined, () => []]) {
-    const turn = await runAgentTurn(
-      (round, callbacks) => {
-        if (round === 1) return reply(callbacks, 'One.', [call(TOOL_NOTE)]);
-        return reply(callbacks, 'Two.');
-      },
-      { tools: [TOOL_NOTE, TOOL_LOOKUP], ...(refreshTools ? { refreshTools } : {}) },
-    );
-    await turn.run;
-    assert.deepEqual(offeredNames(turn.requests[1]), [TOOL_NOTE, TOOL_LOOKUP]);
-  }
-});
-
-test('a call runs only if its tool was offered in the round that made it', async () => {
+test('a call runs only if its tool was offered', async () => {
   const turn = await runAgentTurn(
     (round, callbacks) => {
-      if (round === 1) {
-        return reply(callbacks, 'Noting.', [
-          call('memory_save', { folder: 'About you', note: 'Likes tea' }),
-          call(TOOL_CARD, {}, 'early-card'),
-          call(TOOL_NOTE),
-        ]);
-      }
-      return reply(callbacks, 'Now a check.', [call(TOOL_CARD)]);
+      if (round > 1) return reply(callbacks, 'Carrying on.');
+      return reply(callbacks, 'Noting.', [
+        call('memory_save', { folder: 'About you', note: 'Likes tea' }),
+        call(TOOL_CARD),
+        call(TOOL_NOTE),
+      ]);
     },
-    { tools: [TOOL_NOTE], refreshTools: () => [TOOL_NOTE, TOOL_CARD].map(definition) },
+    { tools: [TOOL_NOTE] },
   );
   await turn.run;
 
   const results = toolMessages(turn.requests[1].messages).map((m) => JSON.parse(m.content));
   assert.equal(results.length, 3, 'every call is answered');
   const notRun = results.filter((result) => result.error === 'This call was not run.');
-  assert.equal(notRun.length, 2, 'the memory save and the card not yet offered');
+  assert.equal(notRun.length, 2, 'the memory save and the card, which were not offered');
   assert.equal(turn.message()?.memoryWrites, undefined);
-  // Offered after the refresh, the card runs in round two and ends the turn.
-  assert.equal(turn.requests.length, 2);
 });
 
 test('a round cut off at its token limit runs none of its calls and ends the turn', async () => {
@@ -724,38 +675,18 @@ const replayedDetails = (params: TransportStreamParams) => {
     : undefined;
 };
 
-test('thinking is left out of a round whose tools changed, on a model that binds it', async () => {
-  const run = (modelId: string | undefined, changed: boolean) =>
-    runAgentTurn(
-      (round, callbacks) =>
-        round === 1 ? thoughtReply(callbacks, TOOL_NOTE) : reply(callbacks, 'Done.'),
-      {
-        ...(modelId ? { modelId } : {}),
-        tools: [TOOL_NOTE],
-        refreshTools: () => (changed ? [TOOL_NOTE, TOOL_CARD] : [TOOL_NOTE]).map(definition),
-      },
-    );
-
-  const binding = await run('anthropic/claude-haiku-5.5', true);
-  await binding.run;
-  assert.deepEqual(
-    replayedDetails(binding.requests[1])?.content.map((block) => block.type),
-    ['text', 'tool_use'],
-    'the thinking goes, the rest of the reply stays as it was',
+test('every round offers the same tools, so the thinking goes back whole', async () => {
+  const turn = await runAgentTurn(
+    (round, callbacks) =>
+      round === 1 ? thoughtReply(callbacks, TOOL_NOTE) : reply(callbacks, 'Done.'),
+    { modelId: 'anthropic/claude-haiku-5.5', tools: [TOOL_NOTE] },
   );
-
-  // Tools as they were, or a model that does not bind its thinking: sent back whole.
-  for (const [modelId, changed] of [
-    ['anthropic/claude-haiku-5.5', false],
-    [undefined, true],
-  ] as const) {
-    const turn = await run(modelId, changed);
-    await turn.run;
-    assert.deepEqual(
-      replayedDetails(turn.requests[1])?.content.map((block) => block.type),
-      ['thinking', 'text', 'tool_use'],
-    );
-  }
+  await turn.run;
+  assert.deepEqual(turn.requests[1].tools, turn.requests[0].tools);
+  assert.deepEqual(
+    replayedDetails(turn.requests[1])?.content.map((block) => block.type),
+    ['thinking', 'text', 'tool_use'],
+  );
 });
 
 /** Anthropic's answer when it is overloaded, reported to onError and thrown, as its transport does. */
