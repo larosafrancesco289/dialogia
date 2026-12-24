@@ -24,6 +24,9 @@ import type { StreamCallbacks, TransportStreamParams } from '@/lib/transport/typ
 import type { ModelMessage, ToolCall } from '@/lib/agent/types';
 import type { Message, ModelDescriptor } from '@/lib/types';
 import { toolCallInFlight } from '@/lib/ui/streaming';
+import { buildAnthropicBody } from '@/lib/anthropic/request';
+import { buildChatBody } from '@/lib/openrouter/request';
+import { TUTOR_TOOL_NAMES } from '@/modules/tutor/engine';
 import { TUTOR_SYSTEM_PROMPT } from '@/modules/tutor/agent/systemPrompt';
 import { createTestStore } from './helpers/createTestStoreState';
 import { makeChat } from './helpers/makeChat';
@@ -73,8 +76,56 @@ function textOf(content: ModelMessage['content']): string {
 const systemOf = (params: TransportStreamParams) =>
   textOf(params.messages.find((m) => m.role === 'system')?.content ?? '');
 
+/** The latest message as sent: the state note, then the learner's words. */
+const latestOf = (params: TransportStreamParams) =>
+  textOf(params.messages.findLast((m) => m.role === 'user')?.content ?? '');
+
 const toolNames = (params: TransportStreamParams) =>
   (params.tools ?? []).map((tool) => tool.function.name);
+
+/** The tools the state note says are open. */
+const openTools = (params: TransportStreamParams) =>
+  latestOf(params)
+    .match(/Tools open as this turn starts: ([^.]*)\./)![1]
+    .split(', ');
+
+type Wire = { tools?: unknown; system?: unknown; messages: Array<{ content?: unknown }> };
+
+/** The markers say where to keep a copy, and move with the conversation; they are not part of it. */
+const unmarked = (body: unknown): Wire =>
+  JSON.parse(JSON.stringify(body, (key, value) => (key === 'cache_control' ? undefined : value)));
+
+const asBlocks = (body: Wire): Wire => ({
+  ...body,
+  messages: body.messages.map((m) => ({
+    ...m,
+    content: typeof m.content === 'string' ? [{ type: 'text', text: m.content }] : m.content,
+  })),
+});
+
+/** The request as each kind of provider gets it. */
+const WIRE_BODIES: Record<string, (params: TransportStreamParams) => Wire> = {
+  anthropic: (params) =>
+    asBlocks(
+      unmarked(
+        buildAnthropicBody({
+          ...params,
+          model: 'anthropic-direct/claude-sonnet-5-6',
+          stream: true,
+        }),
+      ),
+    ),
+  openrouter: (params) => asBlocks(unmarked(buildChatBody({ ...params, stream: true }))),
+  local: (params) =>
+    unmarked(
+      buildChatBody({
+        ...params,
+        stream: true,
+        allowProviderExtensions: false,
+        capabilities: { tools: true },
+      }),
+    ),
+};
 
 /** The assistant tool calls a request carries, with the result each one got back. */
 function toolExchanges(params: TransportStreamParams) {
@@ -234,10 +285,9 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   const intakeSystem = systemOf(intakeRequest);
   assert.ok(intakeSystem.startsWith(TUTOR_SYSTEM_PROMPT), 'the tutor prompt replaces the base');
   assert.ok(!intakeSystem.includes('You are a helpful assistant.'));
-  assert.ok(intakeSystem.includes('Phase: intake'));
-  assert.ok(toolNames(intakeRequest).includes('propose_plan'));
-  assert.ok(toolNames(intakeRequest).includes('ask_intake'));
-  assert.ok(!toolNames(intakeRequest).includes('give_quiz'), 'no quiz without a plan');
+  assert.ok(latestOf(intakeRequest).includes('Phase: intake'));
+  assert.deepEqual(toolNames(intakeRequest), TUTOR_TOOL_NAMES);
+  assert.deepEqual(openTools(intakeRequest), ['ask_intake', 'give_diagnostic', 'propose_plan']);
 
   const planMessage = first.message();
   assert.equal(planMessage.content, 'Here is a plan to get you there.');
@@ -295,13 +345,13 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   const [teachRequest, closingRequest] = second.requests;
 
   // What the tutor read: the state block, and the learner's approval as authoritative.
-  const teachSystem = systemOf(teachRequest);
-  assert.ok(teachSystem.includes('Phase: teaching'));
-  assert.ok(teachSystem.includes('Current topic: Limits [limits]'));
-  assert.ok(teachSystem.includes("Since the learner's last message"));
-  assert.ok(teachSystem.includes('- Approved your plan proposal.'));
-  assert.ok(toolNames(teachRequest).includes('give_quiz'));
-  assert.ok(!toolNames(teachRequest).includes('ask_intake'));
+  const teachNote = latestOf(teachRequest);
+  assert.ok(teachNote.includes('Phase: teaching'));
+  assert.ok(teachNote.includes('Current topic: Limits [limits]'));
+  assert.ok(teachNote.includes("Since the learner's last message"));
+  assert.ok(teachNote.includes('- Approved your plan proposal.'));
+  assert.ok(openTools(teachRequest).includes('give_quiz'));
+  assert.ok(!openTools(teachRequest).includes('ask_intake'));
 
   // Turn 1's round came back as a real tool call and result, not as text.
   assert.deepEqual(
@@ -342,14 +392,14 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
     reply(cb, 'Derivatives, whenever you are ready.'),
   );
   const [breakRequest] = third.requests;
-  const breakSystem = systemOf(breakRequest);
-  assert.ok(breakSystem.includes('Phase: interlude'));
-  assert.ok(breakSystem.includes('Next in the plan: Derivatives [derivatives]'));
-  assert.ok(!breakSystem.includes("Since the learner's last message"), 'nothing changed since');
-  assert.ok(toolNames(breakRequest).includes('start_topic'));
+  const breakNote = latestOf(breakRequest);
+  assert.ok(breakNote.includes('Phase: interlude'));
+  assert.ok(breakNote.includes('Next in the plan: Derivatives [derivatives]'));
+  assert.ok(!breakNote.includes("Since the learner's last message"), 'nothing changed since');
+  assert.ok(openTools(breakRequest).includes('start_topic'));
   // Only as a refresher on the finished topic: no topic is in progress.
-  assert.ok(toolNames(breakRequest).includes('give_quiz'));
-  assert.ok(!toolNames(breakRequest).includes('complete_topic'));
+  assert.ok(openTools(breakRequest).includes('give_quiz'));
+  assert.ok(!openTools(breakRequest).includes('complete_topic'));
   assert.deepEqual(
     toolExchanges(breakRequest).map((x) => x.name),
     ['propose_plan', 'record_evidence', 'record_evidence', 'complete_topic'],
@@ -357,8 +407,8 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   // Replayed history never carries an answer key or a failed call's secrets.
   assert.ok(!JSON.stringify(breakRequest.messages).includes('"correct"'));
 
-  // ---- Turn 4, one turn: start the next topic, then quiz it. The tools that need a topic in
-  // progress are offered once it starts (the quiz itself was already there, as a refresher).
+  // ---- Turn 4, one turn: start the next topic, then quiz it. The gate
+  // reads the state each call meets, so the quiz goes on the topic just started.
   const fourth = await s.turn('Go on.', (round, cb) => {
     if (round === 1) {
       reply(cb, 'On to derivatives.', [call('start_topic', { nodeId: 'derivatives' }, 'c4')]);
@@ -373,11 +423,27 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
     ]);
   });
   assert.equal(fourth.requests.length, 2);
-  assert.ok(!toolNames(fourth.requests[0]).includes('complete_topic'));
-  assert.ok(
-    toolNames(fourth.requests[1]).includes('complete_topic'),
-    'offered after start_topic ran',
-  );
+  // Everything a provider can keep from one request to the next stays word for word the same:
+  // tools, system prompt, and the conversation up to the learner's latest message.
+  const all = [intakeRequest, teachRequest, breakRequest, fourth.requests[0]];
+  for (const [name, body] of Object.entries(WIRE_BODIES)) {
+    all.slice(1).forEach((request, i) => {
+      const [before, after] = [body(all[i]), body(request)];
+      assert.deepEqual(after.tools, before.tools, `${name}: tools`);
+      assert.deepEqual(after.system, before.system, `${name}: system`);
+      const kept = before.messages.slice(0, -1);
+      assert.deepEqual(after.messages.slice(0, kept.length), kept, `${name}: history`);
+      const notes = JSON.stringify(after).split('Tutor state').length - 1;
+      assert.equal(notes, 1, `${name}: one state note, the current one`);
+    });
+    const [round1, round2] = fourth.requests.map(body);
+    assert.deepEqual(round2.tools, round1.tools);
+    assert.deepEqual(round2.messages.slice(0, round1.messages.length), round1.messages, name);
+  }
+  // A plain server gets the latest message as one string.
+  const { messages: plain } = WIRE_BODIES.local(breakRequest);
+  assert.match(String(plain.at(-1)?.content), /<\/tutor_state>\n\nWhat comes next\?$/);
+
   assert.equal(s.tutor().state.currentNodeId, 'derivatives');
   assert.equal(s.tutor().state.awaiting?.kind, 'quiz');
 });
@@ -401,7 +467,10 @@ test('regenerating a tutor reply reruns the whole turn, so its card comes back a
   assert.ok(toolNames(request).includes('propose_plan'), 'the tools are offered again');
   const system = systemOf(request);
   assert.ok(system.startsWith(TUTOR_SYSTEM_PROMPT), 'a fresh composition, not the old snapshot');
-  assert.ok(system.includes('Phase: intake'), 'composed after the old proposal was retracted');
+  assert.ok(
+    latestOf(request).includes('Phase: intake'),
+    'composed after the old proposal was retracted',
+  );
   assert.equal(
     request.messages.filter((m) => m.role === 'assistant').length,
     0,

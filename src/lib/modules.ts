@@ -57,14 +57,14 @@ export type ModuleComposeArgs = {
 
 export type ModuleComposeContribution = {
   tools?: ToolDefinition[];
-  /**
-   * The module's tools as they stand now. An agent-loop turn calls it after
-   * each round's tool calls have run and offers the result in place of
-   * `tools`, so what the model may call follows what those calls changed.
-   */
-  refreshTools?: () => ToolDefinition[];
   stablePreambles?: string[];
-  dynamicPreambles?: string[];
+  /**
+   * What the model should know as of this turn. It goes with the person's
+   * latest message, ahead of their words and marked as the app's by the module,
+   * and is not replayed: anything that changes between turns and sits before
+   * the conversation makes providers read all of it at full price again.
+   */
+  turnNotes?: string[];
   /**
    * Run the turn as a visible agent loop: every round streams into the reply,
    * tool results go back to the model, and a handler can end the turn. See

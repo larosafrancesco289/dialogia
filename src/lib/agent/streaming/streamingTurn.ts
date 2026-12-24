@@ -291,7 +291,6 @@ function messagesWithSystem(session: TurnSession, finalSystem: string): ModelMes
   const system = buildSystemMessage({
     combinedSystem: finalSystem,
     systemStable: session.opts.systemStable,
-    systemDynamic: session.opts.systemDynamic,
   });
   // buildSystemMessage always returns a message when combinedSystem is set.
   return [system!, ...session.convo.filter((m) => m.role !== 'system')];

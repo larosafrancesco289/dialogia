@@ -31,8 +31,7 @@ test('streamFinal rebuilds multipart system prompt when stable split is provided
   });
 
   const systemStable = 'Stable tutor preamble';
-  const systemDynamic = 'Dynamic learner model';
-  const combinedSystem = `${systemStable}\n\n${systemDynamic}\n\nSources:\n- https://example.com`;
+  const combinedSystem = `${systemStable}\n\nSources:\n- https://example.com`;
 
   const messages: ModelMessage[] = [
     { role: 'system', content: combinedSystem },
@@ -75,7 +74,6 @@ test('streamFinal rebuilds multipart system prompt when stable split is provided
       system: chat.settings.system,
     },
     systemStable,
-    systemDynamic,
     pipeline,
   });
 
@@ -90,10 +88,7 @@ test('streamFinal rebuilds multipart system prompt when stable split is provided
   assert.equal(systemMessage.content[0]?.text, systemStable);
   assert.deepEqual(systemMessage.content[0]?.cache_control, { type: 'ephemeral' });
   assert.equal(systemMessage.content[1]?.type, 'text');
-  assert.equal(
-    systemMessage.content[1]?.text,
-    `${systemDynamic}\n\nSources:\n- https://example.com`,
-  );
+  assert.equal(systemMessage.content[1]?.text, 'Sources:\n- https://example.com');
 
   const planningPrefix = capturedMessages.find((msg) => msg.role === 'assistant');
   assert.ok(planningPrefix, 'expected assistant prefix message');

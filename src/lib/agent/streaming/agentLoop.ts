@@ -10,11 +10,9 @@
 // calls only kept records (the reply is written), or at the round cap, whose
 // last round is sent with tool_choice 'none'. A turn never ends blank: with no
 // word and no card for the person, the model is asked once more, and a turn
-// still blank after that fails out loud. Between rounds the tools are read
-// again when a module can refresh them, so a call that changed what is
-// possible (starting a topic) opens the tools that follow from it; on a model
-// that binds its thinking to the tools, the turn's earlier thinking is then
-// left out (`forgetStaleThinking`). There is no draft clearing here.
+// still blank after that fails out loud. Every round sends the same system
+// prompt and tools, so each reuses what the provider kept of the one before.
+// There is no draft clearing here.
 
 import { cleanStreamedText, type MessageStreamCallbacks } from '@/lib/agent/streamHandlers';
 import { API_ERROR_CODES, ApiError } from '@/lib/api/errors';
@@ -40,10 +38,8 @@ import {
   createUiCallbacks,
   emitPlanResult,
   finalSystemFor,
-  forgetStaleThinking,
   markStreamErrors,
   preLogToolCalls,
-  refreshSessionTools,
   settleFailedTurn,
   scheduleTools,
   type StreamingTurnResult,
@@ -113,8 +109,6 @@ export async function runAgentLoop(session: TurnSession): Promise<StreamingTurnR
       replay.record(text, outcomes);
       storeToolRounds(session, replay.rounds());
       if (ending === 'now' || (ending === 'after_text' && !introducing)) break;
-      // What the calls changed may change what the model can call next.
-      refreshSessionTools(session);
     }
 
     // A refusal says why on its own, and must not be asked to try again.
@@ -148,7 +142,6 @@ async function streamRound(
     onToolCallDelta: lastRound ? undefined : (deltas) => preLogToolCalls(session, deltas),
   });
   const streamError = markStreamErrors(callbacks);
-  forgetStaleThinking(session, session.convo, session.tools);
   try {
     await executeStreamCall(session.call, {
       messages: applyCacheBreakpoints(session.convo),

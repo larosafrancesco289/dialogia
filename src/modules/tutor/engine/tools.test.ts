@@ -10,8 +10,8 @@ import {
   decide,
   parseTutorToolCall,
   step,
-  tutorToolDefinitions,
   tutorToolError,
+  tutorStateNote,
   tutorToolResult,
   withAdjustments,
   type TutorToolCommand,
@@ -179,10 +179,8 @@ test('an offered tool is never refused by its gate, and a withheld one always is
         assert.ok(!result.ok && GATE_CODES.has(result.error.code), label);
       }
     }
-    assert.deepEqual(
-      tutorToolDefinitions(h.state, h.flags).map((d) => d.function.name),
-      offered,
-    );
+    const note = tutorStateNote(h.state, { flags: h.flags });
+    assert.ok(note.includes(`Tools open as this turn starts: ${offered.join(', ')}.`));
   }
 });
 
@@ -299,10 +297,7 @@ test('parsed tool calls run through step end to end', () => {
     ],
   });
   assert.deepEqual(state.proposal?.plan.nodes[1].prerequisites, ['limits']);
-  assert.deepEqual(
-    tutorToolDefinitions(state, h.flags).map((d) => d.function.name),
-    ['give_diagnostic', 'propose_plan'],
-  );
+  assert.deepEqual(availableTutorTools(state, h.flags), ['give_diagnostic', 'propose_plan']);
 });
 
 test('results carry what the model needs and never an answer key', () => {

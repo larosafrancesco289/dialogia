@@ -52,8 +52,6 @@ export type StreamingTurnOptions = StreamFinalOptions & {
   combinedSystem?: string;
   /** 'agent' streams every round visibly into one reply; see `agentLoop.ts`. */
   loop?: TurnLoopMode;
-  /** The turn's tools read again between agent-loop rounds (`TurnComposition.refreshTools`). */
-  refreshTools?: () => ToolDefinition[];
   onPlanResult?: (plan: PlanTurnResult) => void;
 };
 
@@ -96,7 +94,6 @@ export async function openSession(opts: StreamingTurnOptions): Promise<TurnSessi
   const planningSystem = buildSystemMessage({
     combinedSystem,
     systemStable: opts.systemStable,
-    systemDynamic: opts.systemDynamic,
   });
 
   return {
@@ -143,29 +140,13 @@ function usableTools(
 }
 
 /**
- * Offers the turn's tools as they stand after a round's calls ran, when the
- * turn can read them again; otherwise leaves them as they are. A request that
- * carries tool calls must still define tools, so an empty list changes nothing.
- */
-export function refreshSessionTools(session: TurnSession): void {
-  const next = session.opts.refreshTools?.();
-  if (!next || !session.tools) return;
-  const offered = next.filter((def) => {
-    const name = def.function?.name;
-    return !!name && session.gate.isAllowed(name);
-  });
-  if (offered.length) session.tools = offered;
-}
-
-/**
  * Takes the turn's thinking out of the conversation when this round's system
  * prompt or tools differ from the last round's. On models that bind a thinking
  * block to everything sent before it, sending one back after such a change
  * fails the request; leaving every earlier block out is allowed, and costs
- * only that reasoning. A tool set that follows the turn's progress (the
- * tutor's) and sources added to the system prompt after a search both change
- * mid-turn. Call it before building the round's request; once dropped, the
- * thinking stays out.
+ * only that reasoning. Sources added to the system prompt after a search
+ * change it mid-turn. Call it before building the round's request; once
+ * dropped, the thinking stays out.
  */
 export function forgetStaleThinking(
   session: TurnSession,

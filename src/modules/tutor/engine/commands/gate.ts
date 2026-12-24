@@ -29,7 +29,7 @@ const CARD_TOOLS = new Set<TutorToolName>([
 
 /**
  * Whether a tutor tool may be called in this state at all, before its
- * arguments are looked at. `availableTutorTools` offers exactly the tools
+ * arguments are looked at. `availableTutorTools` lists exactly the tools
  * this allows.
  */
 export function gateTutorTool(

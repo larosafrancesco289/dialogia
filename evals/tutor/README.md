@@ -105,6 +105,16 @@ from the same commit, at the same time, with the same learner and judge models. 
 yourself, so that learners start with `view` and don't learn which model they have, and give judges
 a copy of the session folder with the model's name and cost removed.
 
+## What a model knows
+
+`bun run tutor:recall -- --run evals/tutor/runs/<name> --budget 1` puts the same factual questions to
+several models outside a lesson, at the effort the tutor would use, and counts wrong answers apart
+from "I don't know": a falsehood stated plainly is the harm. The questions come from public sets with
+checked answers: rare names, dates and figures (SimpleQA Verified), common ones (TriviaQA), school and
+university subjects (MMLU-Redux) and exams in six of the app's languages (INCLUDE). They are fetched
+into the run's folder and not committed. A script scores what it can match; GPT Luna, which is not
+under test, reads the rest.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves

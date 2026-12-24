@@ -597,9 +597,11 @@ choices, and the choices before the key. `correct` lists every choice that is ri
 Every tutor turn runs the
 agent loop, reads a state block rendered from the log, and records on its reply
 (`Message.tutorSeq`) the log position it saw, so the next turn can tell the tutor what the learner
-changed since. The tools offered follow the state, and the agent loop reads them again after each
-round (`ModuleComposeContribution.refreshTools`), so a topic started in one round can be quizzed in
-the next round of the same turn.
+changed since. The block goes with the learner's latest message, in a tag of its own ahead of their
+words (`ModuleComposeContribution.turnNotes`), and is not replayed. Every tutor tool is offered all
+lesson; the block says which are open, and the engine refuses the rest with a hint. Providers reuse a
+request only up to its first change, so a state block or a tool list that changed ahead of the
+conversation made each turn pay for all of it again.
 
 Spaced review is derived from the log, never stored (`engine/review.ts`). A topic's own answers
 (quiz, diagnostic and observed; not a placement, a correction or pre-log history) group into
