@@ -1,10 +1,18 @@
 // Module: tutor engine command types
 // Responsibility: the commands `decide` takes, the context it runs in, and the structured error it refuses with.
 
-import type { CardKind, IntakeQuestion, QuizItem, TutorEvent } from '@/modules/tutor/engine/events';
+import type {
+  AnswerMark,
+  CardKind,
+  IntakeQuestion,
+  LineRef,
+  LineWord,
+  MixupRef,
+  QuizItem,
+  TutorEvent,
+} from '@/modules/tutor/engine/events';
 import type { TutorFlags } from '@/modules/tutor/engine/flags';
 import type { PlanInput } from '@/modules/tutor/engine/plan';
-import type { ObservationKind } from '@/modules/tutor/engine/rules';
 import type { TutorState } from '@/modules/tutor/engine/state';
 
 export type TutorErrorCode =
@@ -27,10 +35,8 @@ export type TutorErrorCode =
   | 'prerequisites_unmet'
   | 'not_ready'
   | 'learner_chooses'
-  | 'open_misconceptions'
   | 'unknown_misconception'
   | 'already_resolved'
-  | 'needs_evidence'
   | 'unknown_card'
   | 'unknown_item'
   | 'card_closed'
@@ -39,7 +45,6 @@ export type TutorErrorCode =
   | 'invalid_choice'
   | 'nothing_to_change'
   | 'already_recorded'
-  | 'weight_against_kind'
   | 'unknown_tool'
   // Raised by the store, not by `decide`: the chat is gone, or another tab won a race twice.
   | 'chat_deleted'
@@ -62,34 +67,6 @@ export type TutorToolCommand =
       items: QuizItemInput[];
       /** The topic in progress when absent; another topic only as a refresher. */
       nodeId?: string;
-    }
-  | {
-      by: 'tutor';
-      type: 'record_evidence';
-      nodeId?: string;
-      source: 'observation' | 'learner_said';
-      kind: ObservationKind;
-      weight?: number;
-      /** The tutor led them to it; an upward weight counts for less. */
-      helped?: boolean;
-      note: string;
-    }
-  | {
-      by: 'tutor';
-      type: 'note_misconception';
-      nodeId?: string;
-      description: string;
-      /** Which answer showed it; an earlier one leaves this reply's evidence standing. */
-      shownBy?: 'latest_answer' | 'earlier_answer';
-      /** The same belief, already on the topic (open or cleared), come back. */
-      misconceptionId?: string;
-    }
-  | {
-      by: 'tutor';
-      type: 'resolve_misconception';
-      nodeId?: string;
-      misconceptionId: string;
-      note?: string;
     }
   | {
       by: 'tutor';
@@ -116,12 +93,36 @@ export type LearnerCommand =
   | { by: 'learner'; type: 'skip_topic'; nodeId: string }
   | { by: 'learner'; type: 'reopen_topic'; nodeId: string }
   | { by: 'learner'; type: 'more_practice'; nodeId: string }
-  | { by: 'learner'; type: 'adjust_mastery'; nodeId: string; setTo: number; note?: string }
   | { by: 'learner'; type: 'resolve_misconception'; nodeId?: string; misconceptionId: string }
+  | ({ by: 'learner'; type: 'say_line'; say: LineWord } & (
+      | (LineRef & { mixupId?: undefined })
+      | (MixupRef & { objective?: undefined })
+    ))
   | { by: 'learner'; type: 'flag_review'; nodeId: string; flagged: boolean }
   | { by: 'learner'; type: 'dismiss_card'; card: CardKind; cardId: string };
 
-export type TutorCommand = TutorToolCommand | LearnerCommand;
+/** A typed answer as the marker read it. Refs that are not in the plan are left out. */
+export type MarkAnswer = {
+  by: 'app';
+  type: 'mark_answer';
+  /** The topic in progress when they answered. */
+  nodeId: string;
+  line?: LineRef;
+  result: AnswerMark['result'];
+  helped: boolean;
+  quote: string;
+  tested: MixupRef[];
+  shown: MixupRef[];
+  /** A belief behind a wrong answer that is not on the list yet. */
+  newMixup?: string;
+};
+
+/** The learner kept working beside a plan they neither approved nor declined, so the app begins it. */
+export type StartPlan = { by: 'app'; type: 'start_plan'; proposalId: string };
+
+export type AppCommand = MarkAnswer | StartPlan;
+
+export type TutorCommand = TutorToolCommand | LearnerCommand | AppCommand;
 
 export type TutorToolName = TutorToolCommand['type'];
 
@@ -132,6 +133,8 @@ export type CommandContext = {
   flags: TutorFlags;
   /** The assistant message the resulting events belong to. */
   messageId?: string;
+  /** The reply is to a typed answer, whose mark comes only after it. */
+  answering?: boolean;
   /**
    * The learner's other tutor chats by chat id, those `otherChatsRead` names.
    * Outside data: what `decide` reads here goes into the events, so `fold`

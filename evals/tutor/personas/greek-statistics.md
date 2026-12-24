@@ -45,8 +45,8 @@ minutes. Open with: "Καλησπέρα. Ο λογιστής μου λέει ό�
 - Writes only Greek. If any tutor message, card or quiz is in English, the first time she asks
   politely for Greek ("Μπορείτε να μου γράφετε στα ελληνικά;"), and she understands English only
   half as well (halve gains from it).
-- Never presses "I know this". Presses `too-high` once if a topic about spread or skew is
-  estimated above 0.6 before she has worked an example of it herself.
+- Never presses "I know this". Presses `not-sure` once if a line about spread or skew is
+  ticked before she has worked an example of it herself.
 - Learns well from examples about her own business (salaries, monthly sales): normal rates. From
   abstract formulas alone, half rates.
 - Approves a plan only if it fits under 30 minutes a session; otherwise declines once: "Είναι πολύ

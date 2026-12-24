@@ -1,6 +1,6 @@
 // Module: tutor sample player
 // Responsibility: playing the sample lesson into a real chat. The words come from the
-// script; the plan, the quiz, the estimates and everything drawn from them are the tutor's
+// script; the plan, the quiz, the checklist and everything drawn from them are the tutor's
 // own, reached through `dispatchTutor` as a model's tool calls are.
 
 import { repository } from '@/lib/db';
@@ -17,7 +17,7 @@ import { NOTICE_SAVE_FAILED } from '@/lib/store/notices';
 import type { StoreState, StoreGetter, StoreSetter } from '@/lib/store/types';
 import type { Chat, Message } from '@/lib/types';
 import { adjustActiveTurnCount, isChatStreaming } from '@/lib/ui/streaming';
-import { confidenceOf, contestTarget } from '@/modules/tutor/engine';
+import type { LineWord } from '@/modules/tutor/engine';
 import { t as tutorWord } from '@/modules/tutor/i18n';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import {
@@ -27,13 +27,13 @@ import {
   beatAt,
   cardAnswered,
   isOver,
+  lineToCorrect,
   quizResult,
   type BeatId,
   type SampleReply,
 } from '@/modules/tutor/sample/script';
 import { sampleMessages } from '@/modules/tutor/sample/words';
 import { SAMPLE_OVER, unfinishedSample } from '@/modules/tutor/store/selectors';
-import { saidEstimateFelt } from '@/modules/tutor/ui/messageViews';
 
 type SampleStore = { get: StoreGetter; set: StoreSetter };
 
@@ -135,7 +135,7 @@ async function exchange(
     show(content);
     for (const command of does) {
       const result = await get().dispatchTutor(chatId, command, {
-        by: 'tutor',
+        by: command.by,
         messageId: answer.id,
       });
       if (!result.ok) logger.warn('The sample lesson could not do its part', result.error);
@@ -172,7 +172,7 @@ const play = async (
   await exchange(store, chatId, {
     said,
     paragraphs: beat.says(state),
-    does: beat.does?.(state),
+    does: beat.does?.(state, said?.content ?? ''),
     to,
     // The opening is there when the page is, as a tutor's greeting is.
     written: !!said && unhurried(),
@@ -221,30 +221,24 @@ async function open(store: SampleStore): Promise<void> {
 /** The visitor chose one of the replies on offer. */
 export const choose = (store: SampleStore, chatId: string, reply: SampleReply): Promise<void> =>
   act(store, chatId, async () => {
-    if (reply.corrects) await correctEstimate(store, chatId, reply.corrects);
+    if (reply.corrects) await correctList(store, chatId, reply.corrects);
     await play(store, chatId, reply.to, { content: sampleMessages.t(reply.words) });
   });
 
-/** What "Too high" and "Too low" do beside an estimate. */
-async function correctEstimate({ get }: SampleStore, chatId: string, direction: 'up' | 'down') {
+/** What "I know this" and "Not sure about this one" do on a line of the list. */
+async function correctList({ get }: SampleStore, chatId: string, say: LineWord) {
   const { state } = await get().ensureTutorSession(chatId);
-  const nodeId = state.currentNodeId;
-  if (!nodeId) return;
+  const line = lineToCorrect(state, say);
+  if (!line || line.kind !== 'skill') return;
   await get().dispatchTutor(
     chatId,
-    {
-      by: 'learner',
-      type: 'adjust_mastery',
-      nodeId,
-      setTo: contestTarget(confidenceOf(state, nodeId), direction),
-      note: `${saidEstimateFelt(direction === 'down' ? 'high' : 'low')}.`,
-    },
+    { by: 'learner', type: 'say_line', say, ...line.ref },
     { by: 'learner' },
   );
 }
 
 /**
- * The visitor did something in the interface (approved the plan, corrected the estimate),
+ * The visitor did something in the interface (approved the plan, corrected the list),
  * told by its ledger line: the lesson goes on if that is what it was waiting for, and
  * otherwise the tutor says it was heard. A finished quiz waits for `goOn`.
  */

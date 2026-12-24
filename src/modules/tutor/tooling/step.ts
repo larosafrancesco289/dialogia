@@ -28,8 +28,8 @@ Moves (each prints what the learner sees next):
   go-on | more-practice        Choose at a chapter break
   known <topic#>               "I know this" in the Learning Hub
   reopen <topic#>              Reopen a finished topic
-  too-high <topic#>            "Too high" on an estimate
-  too-low <topic#>             "Too low" on an estimate
+  known-line <topic#> <line#>  "I know this" on a line of a topic's checklist
+  not-sure <topic#> <line#>    "Not sure about this one" on a line the checklist ticked
   cleared <topic#> <idea#>     "I've got this now" on an open idea (misconception)
   review                       "Review now" in the Learning Hub, when topics are due
   wait <days>                  Come back that many days later (the saved chat moves into the past)

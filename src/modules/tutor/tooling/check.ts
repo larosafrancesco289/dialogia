@@ -3,16 +3,13 @@
 // event log alone. `--check` fails the run when any of these fails.
 
 import {
-  MASTERY_EVIDENCE_MIN,
-  READY,
   apply,
-  confidenceOf,
-  demonstratedEvidence,
   emptyTutorState,
   fold,
   openMisconceptions,
-  percent,
-  readyToComplete,
+  shownCount,
+  topicChecklist,
+  topicWorked,
   type TutorEvent,
   type TutorState,
 } from '@/modules/tutor/engine';
@@ -49,12 +46,10 @@ const ADVISORY_ERRORS = new Set([
   'budget_exhausted',
   'not_editable',
   'not_ready',
-  'open_misconceptions',
   'already_current',
   'nothing_to_change',
   'already_recorded',
-  'weight_against_kind',
-  'needs_evidence',
+  'learner_chooses',
 ]);
 
 const CARD_EVENT = {
@@ -87,19 +82,19 @@ function turnsCompleted(run: SimulationRun): CheckResult {
 }
 
 const CARD_TOOLS = new Set(['ask_intake', 'give_diagnostic', 'give_quiz', 'propose_plan']);
-const RECORD_TOOLS = new Set(['record_evidence', 'note_misconception', 'resolve_misconception']);
+const SILENT_TOOLS = new Set(['complete_topic', 'start_topic']);
 
 /** The learner was left with no words and no card. */
 export function leftBlank(x: ExchangeRecord): boolean {
   return !x.tutor.text.trim() && !x.tutor.toolCalls.some((c) => c.ok && CARD_TOOLS.has(c.name));
 }
 
-/** Fewer words than this after silent record-keeping reads as the tail of a lost reply. */
+/** Fewer words than this after a round of silent tool calls reads as the tail of a lost reply. */
 const LOST_REPLY_WORDS = 30;
 
 /**
- * Every turn left the learner a reply. One that only kept records, wrote
- * nothing beside them and then a line or two is suspect: the reply itself may
+ * Every turn left the learner a reply. One that only moved between topics,
+ * wrote nothing beside it and then a line or two is suspect: the reply itself may
  * have gone out as thinking, and the line refer to words nobody saw.
  */
 export function everyTurnAnswered(exchanges: ExchangeRecord[]): CheckResult {
@@ -111,12 +106,12 @@ export function everyTurnAnswered(exchanges: ExchangeRecord[]): CheckResult {
       continue;
     }
     const { requests, toolCalls, text } = x.tutor;
-    const silentRecords =
+    const silent =
       requests.length > 1 &&
       requests[0].text?.trim() === '' &&
       toolCalls.length > 0 &&
-      toolCalls.every((c) => RECORD_TOOLS.has(c.name));
-    if (silentRecords && text.trim().split(/\s+/).length < LOST_REPLY_WORDS) {
+      toolCalls.every((c) => SILENT_TOOLS.has(c.name));
+    if (silent && text.trim().split(/\s+/).length < LOST_REPLY_WORDS) {
       problems.push(`#${x.index}: only "${text.trim()}" reached the learner; was there more?`);
     }
   }
@@ -171,7 +166,7 @@ function learnerCommandsOk(run: SimulationRun): CheckResult {
   const problems: string[] = [];
   for (const x of run.exchanges) {
     for (const a of [...x.student.actions, ...x.quietEdits]) {
-      if (!a.ok && a.action.type !== 'adjust_mastery' && a.action.type !== 'mark_known') {
+      if (!a.ok && a.action.type !== 'say_line' && a.action.type !== 'mark_known') {
         problems.push(
           `#${x.index}: ${a.action.type} was refused (${a.error?.code}: ${a.error?.message})`,
         );
@@ -287,40 +282,6 @@ function masteryInRange(run: SimulationRun): CheckResult {
 }
 
 /**
- * A reply that noted a misconception its answer showed gained nothing on the
- * topic: the answer that showed the misconception is not progress, whatever
- * else it got right. One an earlier answer showed leaves the reply's gain
- * standing. Measured on the estimate, from the reply's own evidence.
- */
-function noGainWithMisconception(run: SimulationRun): CheckResult {
-  const problems: string[] = [];
-  const moved = new Map<string, number>();
-  const noted = new Set<string>();
-  let state = emptyTutorState();
-  for (const event of [...run.events].sort((a, b) => a.seq - b.seq)) {
-    const before = state;
-    state = apply(state, event);
-    if (event.by !== 'tutor' || !event.messageId) continue;
-    const key = `${event.messageId} on ${'nodeId' in event ? event.nodeId : ''}`;
-    if (event.type === 'misconception_noted' && event.shownBy !== 'earlier_answer') noted.add(key);
-    if (event.type !== 'evidence_recorded') continue;
-    const delta =
-      (state.mastery[event.nodeId]?.confidence ?? 0) -
-      (before.mastery[event.nodeId]?.confidence ?? 0);
-    moved.set(key, (moved.get(key) ?? 0) + delta);
-  }
-  for (const key of noted) {
-    const gain = moved.get(key) ?? 0;
-    if (gain > 0.005) problems.push(`reply ${key}: +${Math.round(gain * 100)} points`);
-  }
-  return result(
-    'no_gain_with_misconception',
-    problems,
-    'No reply gained on a topic it noted a misconception on.',
-  );
-}
-
-/**
  * The exchange an event belongs to (1-based): the turn that produced it, or,
  * for a learner's action between turns, the turn the learner was answering.
  */
@@ -351,21 +312,24 @@ function planApprovedWithin(run: SimulationRun, within: number): CheckResult {
 /** The topic in progress, when the engine would accept completing it as mastered. */
 function readyTopic(state: TutorState): string | undefined {
   const id = state.currentNodeId;
-  return id && state.phase === 'teaching' && readyToComplete(state, id) ? id : undefined;
+  return id && state.phase === 'teaching' && topicWorked(state, id) ? id : undefined;
 }
 
 function standing(state: TutorState, nodeId: string): string {
-  const open = openMisconceptions(state, nodeId).length;
-  return `${nodeId} at ${percent(confidenceOf(state, nodeId))}% on ${demonstratedEvidence(state, nodeId)} of the learner's own answers${open ? `, ${open} open misconception(s)` : ''}`;
+  const node = state.plan?.nodes.find((n) => n.id === nodeId);
+  if (!node) return nodeId;
+  const { shown, total } = shownCount(state, node);
+  const left = topicChecklist(state, node).skills.filter((line) => line.left).length;
+  const open = openMisconceptions(state, node.id).length;
+  return `${nodeId} with ${shown} of ${total} shown${left ? `, ${left} left for now` : ''}${open ? `, ${open} open mix-up(s)` : ''}`;
 }
 
 /**
  * Judges the tutor, not the student. A tutor turn that ends with the topic in
  * progress ready to complete as mastered (the engine's own rule) and leaves it
  * open is a chance passed up; `within` of them in a row on one topic is a
- * stall. Judged at the end of the turn, after the tutor recorded what the
- * learner's latest message showed, so a slip that keeps the topic open is not
- * held against it. A student who keeps erring never gets a topic there, which
+ * stall. Judged at the end of the turn, once the learner's latest answer is
+ * marked, so a slip that keeps the topic open is not held against it. A student who keeps erring never gets a topic there, which
  * says nothing about the tutor, so that run is not judged.
  */
 function topicClosedWhenReady(run: SimulationRun, within: number): CheckResult {
@@ -424,7 +388,7 @@ function topicClosedWhenReady(run: SimulationRun, within: number): CheckResult {
   const current = state?.currentNodeId;
   return skipped(
     id,
-    `Not judged: no topic reached ${percent(READY)}% on ${MASTERY_EVIDENCE_MIN} of the learner's own answers with no open misconception (the student is still learning, or the run is short)${state && current ? `; at the end, ${standing(state, current)}` : ''}.`,
+    `Not judged: no topic had every line of its list shown or left for now (the student is still learning, or the run is short)${state && current ? `; at the end, ${standing(state, current)}` : ''}.`,
   );
 }
 
@@ -528,7 +492,6 @@ export function checkRun(
     learnerCommandsOk(run),
     evidenceOncePerAnswer(run),
     masteryInRange(run),
-    noGainWithMisconception(run),
     noAnswerKeysReplayed(run),
     noRepeatedText(run),
     planApprovedWithin(run, options.planWithin),

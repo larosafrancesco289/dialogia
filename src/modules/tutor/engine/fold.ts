@@ -2,7 +2,8 @@
 // Responsibility: the reducer. State is always `fold(events)`; nothing else writes it.
 
 import type { Evidence, LearningPlan, LearningPlanNode, TopicMastery } from '@/lib/types';
-import type { TutorEvent, TutorEventOf } from '@/modules/tutor/engine/events';
+import type { AnswerMark, TutorEvent, TutorEventOf } from '@/modules/tutor/engine/events';
+import { mixupKey, skillKey } from '@/modules/tutor/engine/checklist';
 import { effectiveEvents } from '@/modules/tutor/engine/log';
 import { deriveAwaiting, derivePhase } from '@/modules/tutor/engine/phase';
 import {
@@ -153,7 +154,6 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
           plan: event.plan,
           rationale: event.rationale,
           revision: event.revision,
-          ...(event.startingEstimates ? { startingEstimates: event.startingEstimates } : {}),
           ...(event.carriedOver ? { carriedOver: event.carriedOver } : {}),
           seq: event.seq,
           messageId: event.messageId,
@@ -202,9 +202,9 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
         counts: {
           ...reopened.counts,
           quizzesByNode: { ...reopened.counts.quizzesByNode, [event.nodeId]: 0 },
-          evidenceAtReopen: {
-            ...reopened.counts.evidenceAtReopen,
-            [event.nodeId]: reopened.mastery[event.nodeId]?.evidence.length ?? 0,
+          marksAtReopen: {
+            ...reopened.counts.marksAtReopen,
+            [event.nodeId]: reopened.marks.length,
           },
         },
       };
@@ -242,8 +242,24 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
     case 'quiz_answered': {
       const quiz = state.quizzes[event.quizId];
       if (!quiz || quiz.answers[event.itemId]) return state;
+      const item = quiz.items.find((one) => one.id === event.itemId);
+      const mark: AnswerMark | undefined = item?.objective
+        ? {
+            eventId: event.id,
+            at: event.at,
+            turn: event.quizId,
+            ...(quiz.review ? {} : { nodeId: quiz.nodeId }),
+            line: { nodeId: quiz.nodeId, objective: item.objective },
+            result: event.correct ? 'right' : 'wrong',
+            helped: false,
+            quote: item.choices[event.choice] ?? '',
+            tested: [],
+            shown: [],
+          }
+        : undefined;
       return {
         ...state,
+        ...(mark ? { marks: [...state.marks, mark] } : {}),
         quizzes: {
           ...state.quizzes,
           [event.quizId]: {
@@ -257,68 +273,89 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
       };
     }
 
+    case 'answer_marked': {
+      const { nodeId, line, result, helped, quote, tested, shown } = event;
+      const mark: AnswerMark = {
+        eventId: event.id,
+        at: event.at,
+        turn: event.messageId ?? event.id,
+        ...(nodeId ? { nodeId } : {}),
+        ...(line ? { line } : {}),
+        result,
+        helped,
+        quote,
+        tested,
+        shown,
+      };
+      return { ...state, marks: [...state.marks, mark] };
+    }
+
+    case 'line_said': {
+      const { nodeId, objective, mixupId, say } = event;
+      const key =
+        objective != null
+          ? skillKey({ nodeId, objective })
+          : mixupKey({ nodeId, mixupId: mixupId as string });
+      return {
+        ...state,
+        lineWords: { ...state.lineWords, [key]: { say, marks: state.marks.length } },
+      };
+    }
+
     case 'evidence_recorded':
-      return noteReply(
-        withMastery(state, event.nodeId, (topic) => {
-          const weight = typeof event.weight === 'number' ? clampWeight(event.weight) : undefined;
-          const setTo = typeof event.setTo === 'number' ? clamp01(event.setTo) : undefined;
-          const entry: Evidence = {
-            timestamp: event.at,
-            type: legacyEvidenceType(event.kind),
-            details: event.note,
-            weight: weight ?? 0,
-            ...(setTo != null ? { setTo } : {}),
-            eventId: event.id,
-            source: event.source,
-            kind: event.kind,
-            ...(event.helped ? { helped: true } : {}),
-            ...(event.ref ? { ref: event.ref } : {}),
-            ...(event.carriedOver ? { carriedOver: event.carriedOver } : {}),
-          };
-          return {
-            ...topic,
-            confidence: applyEvidence(topic.confidence, { weight, setTo }),
-            evidence: [...topic.evidence, entry],
-            interactions: topic.interactions + (event.source === 'learner' ? 0 : 1),
-            lastInteraction: event.at,
-          };
-        }),
-        event,
-        state,
-      );
+      return withMastery(state, event.nodeId, (topic) => {
+        const weight = typeof event.weight === 'number' ? clampWeight(event.weight) : undefined;
+        const setTo = typeof event.setTo === 'number' ? clamp01(event.setTo) : undefined;
+        const entry: Evidence = {
+          timestamp: event.at,
+          type: legacyEvidenceType(event.kind),
+          details: event.note,
+          weight: weight ?? 0,
+          ...(setTo != null ? { setTo } : {}),
+          eventId: event.id,
+          source: event.source,
+          kind: event.kind,
+          ...(event.helped ? { helped: true } : {}),
+          ...(event.ref ? { ref: event.ref } : {}),
+          ...(event.carriedOver ? { carriedOver: event.carriedOver } : {}),
+        };
+        return {
+          ...topic,
+          confidence: applyEvidence(topic.confidence, { weight, setTo }),
+          evidence: [...topic.evidence, entry],
+          interactions: topic.interactions + (event.source === 'learner' ? 0 : 1),
+          lastInteraction: event.at,
+        };
+      });
 
     case 'misconception_noted':
-      return noteReply(
-        withMastery(state, event.nodeId, (topic) => {
-          const existing = topic.misconceptions.find((m) => m.id === event.misconceptionId);
-          const misconceptions = existing
-            ? topic.misconceptions.map((m) =>
-                m.id === event.misconceptionId
-                  ? {
-                      ...m,
-                      occurrences: m.occurrences + 1,
-                      resolved: false,
-                      resolvedBy: undefined,
-                      evidenceAt: topic.evidence.length,
-                    }
-                  : m,
-              )
-            : [
-                ...topic.misconceptions,
-                {
-                  id: event.misconceptionId,
-                  description: event.description,
-                  firstObserved: event.at,
-                  occurrences: 1,
-                  resolved: false,
-                  evidenceAt: topic.evidence.length,
-                },
-              ];
-          return { ...topic, misconceptions, lastInteraction: event.at };
-        }),
-        event,
-        state,
-      );
+      return withMastery(state, event.nodeId, (topic) => {
+        const existing = topic.misconceptions.find((m) => m.id === event.misconceptionId);
+        const misconceptions = existing
+          ? topic.misconceptions.map((m) =>
+              m.id === event.misconceptionId
+                ? {
+                    ...m,
+                    occurrences: m.occurrences + 1,
+                    resolved: false,
+                    resolvedBy: undefined,
+                    evidenceAt: topic.evidence.length,
+                  }
+                : m,
+            )
+          : [
+              ...topic.misconceptions,
+              {
+                id: event.misconceptionId,
+                description: event.description,
+                firstObserved: event.at,
+                occurrences: 1,
+                resolved: false,
+                evidenceAt: topic.evidence.length,
+              },
+            ];
+        return { ...topic, misconceptions, lastInteraction: event.at };
+      });
 
     case 'misconception_resolved':
       return withMastery(state, event.nodeId, (topic) => ({
@@ -368,43 +405,6 @@ function reduce(state: TutorState, event: TutorEvent): TutorState {
       };
     }
   }
-}
-
-/**
- * Keeps the tutor's latest reply's record: its evidence per topic and the
- * topics it noted a misconception on that the answer it responds to showed
- * (not one an earlier answer showed). A learner's or the engine's events are
- * not the reply's own, and a topic outside the plan is not tracked.
- */
-function noteReply(
-  next: TutorState,
-  event: TutorEventOf<'evidence_recorded'> | TutorEventOf<'misconception_noted'>,
-  before: TutorState,
-): TutorState {
-  if (event.by !== 'tutor' || !event.messageId || !next.mastery[event.nodeId]) return next;
-  const record =
-    next.reply?.messageId === event.messageId
-      ? next.reply
-      : { messageId: event.messageId, evidence: {}, misconceptions: [] };
-  if (event.type === 'misconception_noted') {
-    if (event.shownBy === 'earlier_answer' || record.misconceptions.includes(event.nodeId)) {
-      return { ...next, reply: record };
-    }
-    return {
-      ...next,
-      reply: { ...record, misconceptions: [...record.misconceptions, event.nodeId] },
-    };
-  }
-  const first = record.evidence[event.nodeId];
-  const change = {
-    eventId: first?.eventId ?? event.id,
-    before: first?.before ?? before.mastery[event.nodeId].confidence,
-    after: next.mastery[event.nodeId].confidence,
-  };
-  return {
-    ...next,
-    reply: { ...record, evidence: { ...record.evidence, [event.nodeId]: change } },
-  };
 }
 
 function withNodes(

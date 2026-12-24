@@ -832,6 +832,7 @@ const messages: Translation<typeof en> = {
     'Le sessioni di studio compaiono qui da sole, con i progressi letti in diretta dalla chat.',
   'memory.record.finished': 'Finita il {date}',
   'memory.record.progress': '{done} di {count} fatti · ultimo studio il {date}',
+  'memory.record.shown': '{shown} di {count} dimostrati',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey':

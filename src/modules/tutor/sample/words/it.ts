@@ -3,7 +3,7 @@ import type en from '@/modules/tutor/sample/words/en';
 
 const it: Translation<typeof en> = {
   'open.about':
-    'Questa è una lezione di prova. La mia parte è stata scritta in anticipo, quindi rispondi scegliendo una risposta. Il piano, il quiz e le stime funzionano come in una vera lezione.',
+    'Questa è una lezione di prova. La mia parte è stata scritta in anticipo, quindi rispondi scegliendo una risposta. Il piano, il quiz e l’elenco di ciò che hai dimostrato funzionano come in una vera lezione.',
   'open.question':
     'Ecco la domanda: **perché d’estate fa più caldo che d’inverno?** Scegli quello che pensi davvero. Un’idea sbagliata è un buon punto di partenza.',
   'reply.distance': 'D’estate la Terra è più vicina al Sole.',
@@ -21,13 +21,11 @@ const it: Translation<typeof en> = {
   'plan.warm': 'Che cosa rende calda l’estate',
   'plan.warm.distance': 'Verificare se la distanza dal Sole può spiegare le stagioni',
   'plan.warm.height': 'Spiegare come l’altezza del Sole cambia quanto si scalda il suolo',
+  'plan.warm.mixup': 'Pensavi che d’estate la Terra fosse più vicina al Sole.',
   'plan.days': 'Giorni lunghi e giorni corti',
   'plan.days.why': 'Spiegare perché i giorni d’estate sono più lunghi di quelli d’inverno',
   'plan.world': 'Le stagioni nel mondo',
   'plan.world.equator': 'Spiegare perché all’equatore quasi non ci sono stagioni',
-  'start.distance': 'Hai detto che d’estate la Terra è più vicina al Sole.',
-  'start.tilt': 'Hai detto che le stagioni dipendono dall’inclinazione della Terra.',
-  'start.unsure': 'Hai detto di non averne la certezza.',
 
   'test.distance': 'Mettiamo alla prova la tua idea.',
   'test.unsure':
@@ -46,8 +44,6 @@ const it: Translation<typeof en> = {
 
   'seen.says':
     'Giusto. La distanza scalderebbe tutta la Terra insieme, quindi non può essere lei a fare l’estate. Anzi, la Terra è più vicina al Sole all’inizio di gennaio, in pieno inverno italiano.',
-  'seen.note':
-    'Hai visto che con la distanza sarebbe estate in Italia e in Australia nello stesso momento.',
   'closer.says':
     'È un’idea ingegnosa, e molto diffusa. Ma l’inclinazione avvicina quella metà solo di qualche migliaio di chilometri, e il Sole è a circa 150 milioni di chilometri. La differenza è troppo piccola per sentirla. Anzi, la Terra è più vicina al Sole all’inizio di gennaio, in pieno inverno italiano.',
   'closer.idea':
@@ -56,7 +52,6 @@ const it: Translation<typeof en> = {
     'Andiamo con calma. Se fosse la vicinanza a fare l’estate, tutta la Terra si avvicinerebbe insieme e sarebbe estate per tutti nello stesso momento. Ma in Australia è inverno mentre in Italia è estate. Quindi tra le due metà dev’esserci qualcos’altro di diverso.',
   'higher.says':
     'Sì, ed è la parte che sfugge a quasi tutti. La distanza conta pochissimo: la Terra è più vicina al Sole all’inizio di gennaio, in pieno inverno italiano.',
-  'higher.note': 'Hai spiegato che quando il Sole è più alto la sua luce arriva più diretta.',
   'only.says':
     'È un buon inizio. L’inclinazione conta perché cambia quanto in alto sale il Sole nel cielo.',
 
@@ -66,10 +61,8 @@ const it: Translation<typeof en> = {
   'reply.same': 'Si sposta soltanto. La luce è forte uguale.',
   'spreads.says':
     'Esatto. Il Sole alto dell’estate è la lampada puntata dritta. Il Sole basso dell’inverno è la lampada di sbieco: la stessa luce, sparsa su più terreno.',
-  'spreads.note': 'Hai capito che la luce di sbieco si sparge su più terreno.',
   'same.says':
     'Guarda la forma della macchia. Con la lampada dritta è un piccolo cerchio. Di sbieco si allunga in un ovale. La stessa luce ora copre più tavolo, quindi ogni punto ne riceve meno. Il Sole basso dell’inverno fa la stessa cosa con il terreno.',
-  'same.note': 'Ti aspettavi che la luce di sbieco fosse forte come quella che arriva dall’alto.',
 
   'quiz.intro':
     'In più, d’estate i giorni sono più lunghi, quindi il suolo ha più tempo per scaldarsi. Ora due domande, senza il mio aiuto.',
@@ -91,29 +84,29 @@ const it: Translation<typeof en> = {
   'estimate.both': 'Tutte e due giuste, e le hai fatte senza il mio aiuto.',
   'estimate.one': 'Una giusta, e una da rivedere. La scheda spiega perché.',
   'estimate.none': 'Erano difficili. La scheda spiega il perché di ognuna.',
-  'estimate.cleared': 'Ho anche segnato come chiarita l’idea dell’inclinarsi più vicino.',
-  'estimate.now': 'Ora la mia stima per te su questo argomento è **{percent}**.',
+  'estimate.now':
+    'Con questo sei a **{shown} di {total}** dimostrati in questo argomento. L’elenco, con le tue risposte, è nel pannello {hub}.',
   'estimate.ask':
-    'È una stima, e posso sbagliarmi: tu di quello che hai capito sai cose che io non vedo. Ti sembra giusta?',
-  'reply.agree': 'Mi sembra più o meno giusta.',
-  'reply.tooHigh': 'Mi sembra troppo alta.',
-  'reply.tooLow': 'Mi sembra troppo bassa.',
-  'reply.how': 'Come sei arrivato a quel numero?',
+    'Le risposte le valuto io, e posso sbagliarmi: tu di quello che hai capito sai cose che io non vedo. Ti sembra giusto?',
+  'reply.agree': 'Mi sembra giusto.',
+  'reply.notSure': 'Su uno di questi ho ancora dei dubbi.',
+  'reply.knowMore': 'Ne so più di così.',
+  'reply.how': 'Come si conta?',
   'how.says':
-    'Ogni risposta l’ha spostata. Una risposta giusta in un quiz la alza un po’. Usare un’idea su qualcosa di nuovo la alza di più. Una risposta sbagliata la abbassa. Nel pannello {hub} puoi aprire l’argomento, vedere ogni passo e correggerla quando vuoi.',
-  'how.ask': 'Allora, ti sembra giusta?',
+    'Due risposte giuste senza aiuto, in momenti diversi, spuntano un punto. Una sbagliata no, e nemmeno una in cui ti ho aiutato io. Nel pannello {hub} puoi aprire un punto, leggere le risposte che ci sono dietro e dire se qualcosa non va.',
+  'how.ask': 'Allora, ti sembra giusto?',
 
   'agree.on': 'Bene, allora siamo d’accordo. Adesso passeremmo ai giorni lunghi e ai giorni corti.',
   'agree.practice':
     'Bene, allora siamo d’accordo. Adesso faremmo ancora un po’ di esercizio prima di andare avanti.',
   'lowered.says':
-    'Segnato: ora è {percent}. Conta anche la sicurezza che senti, quindi faremmo altro esercizio prima di andare avanti.',
+    'Segnato: quel punto è di nuovo aperto, quindi ora sono {shown} di {total}. Conta anche la sicurezza che senti, quindi faremmo altro esercizio prima di andare avanti.',
   'raised.says':
-    'Segnato: ora è {percent}. Presto lo verificherei con una domanda più difficile, ma la tua parola conta.',
+    'Segnato: su quel punto mi fiderei della tua parola e non lo chiederei più. Il conto resta {shown} di {total}, perché conta solo quello che hai dimostrato.',
   'end.says':
     'La lezione di prova finisce qui. In una vera lezione scrivi le risposte con parole tue, scegli la materia che vuoi e puoi aggiungere i tuoi appunti.',
 
-  'aside.estimate': 'Segnato: ora è {percent}.',
+  'aside.estimate': 'Segnato: ora sono {shown} di {total}.',
   'aside.other': 'Segnato.',
   'aside.carryOn': 'Riprendiamo da dove eravamo.',
 };

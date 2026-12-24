@@ -10,6 +10,7 @@ import type {
 } from '@/lib/agent/types';
 import type { TransportAuth } from '@/lib/auth/transport';
 import type { PipelineClient } from '@/lib/agent/pipelineClient';
+import { loadedModuleRuntimes } from '@/lib/modules';
 import { executeStreamingTurn } from '@/lib/agent/streaming/streamingTurn';
 
 type ComposeFn = (args: ComposeTurnArgs) => Promise<TurnComposition>;
@@ -95,6 +96,21 @@ export const runTurn = async ({
     auth,
   };
 
+  const finish = () => {
+    if (controller.signal.aborted) return;
+    const { set, get } = baseTurnContext;
+    for (const runtime of loadedModuleRuntimes()) {
+      runtime.afterReply?.({
+        chatId,
+        messageId: assistantMessage.id,
+        modelId,
+        auth,
+        store: { set, get },
+        pipeline,
+      });
+    }
+  };
+
   // Tool search and agent-loop modules run as one streaming call that drafts,
   // runs tools and answers; everything else is a plain stream.
   const hasTools = Array.isArray(composition.tools) && composition.tools.length > 0;
@@ -125,6 +141,7 @@ export const runTurn = async ({
       usedContentTool: streamingResult.usedContentTool,
       hasSearchResults: streamingResult.hasSearchResults,
     };
+    finish();
     return { composition, plan };
   }
 
@@ -143,5 +160,6 @@ export const runTurn = async ({
     systemStable: composition.systemStable,
   });
 
+  finish();
   return { composition };
 };

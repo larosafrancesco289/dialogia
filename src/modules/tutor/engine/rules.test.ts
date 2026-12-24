@@ -5,12 +5,9 @@ import {
   READY,
   applyEvidence,
   clampWeight,
-  contestTarget,
   diagnosticWeight,
   markKnownTarget,
-  masteryBand,
   quizWeight,
-  reaches,
 } from '@/modules/tutor/engine';
 
 test('the numbers the spec fixes', () => {
@@ -45,25 +42,4 @@ test('setTo overrides the weight and is clamped to [0, 1]', () => {
 test('mark known is a floor', () => {
   assert.equal(markKnownTarget(0.3), READY);
   assert.equal(markKnownTarget(0.95), 0.95);
-});
-
-test('bands: building below 50%, practising to 80%, ready from 80%', () => {
-  assert.equal(masteryBand(0.49), 'building');
-  assert.equal(masteryBand(0.5), 'practising');
-  assert.equal(masteryBand(0.79), 'practising');
-  assert.equal(masteryBand(0.8), 'ready');
-});
-
-test('"Too high" and "Too low" move one step, to the whole percent, within 0 to 1', () => {
-  assert.equal(contestTarget(0.5, 'up'), 0.65);
-  assert.equal(contestTarget(0.5, 'down'), 0.35);
-  assert.equal(contestTarget(0.583, 'down'), 0.43);
-  assert.equal(contestTarget(0.95, 'up'), 1);
-  assert.equal(contestTarget(0.1, 'down'), 0);
-});
-
-test('the mastery bar is judged on the percent the learner sees', () => {
-  assert.equal(reaches(0.7996, READY), true);
-  assert.equal(masteryBand(0.7996), 'ready');
-  assert.equal(reaches(0.794, READY), false);
 });

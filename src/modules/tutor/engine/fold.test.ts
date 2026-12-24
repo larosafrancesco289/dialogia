@@ -5,7 +5,6 @@ import {
   apply,
   effectiveEvents,
   emptyTutorState,
-  explainTopic,
   fold,
   MASTERY_PRIOR,
   parseTutorEvent,
@@ -31,9 +30,14 @@ function busySession() {
   h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q1', choice: 0 });
   h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q2', choice: 0 });
   h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q3', choice: 1 });
-  h.tutor({ type: 'note_misconception', description: 'Plugs in before simplifying' });
-  h.tutor({ type: 'record_evidence', kind: 'applied', note: 'Solved one', source: 'observation' });
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.9 });
+  h.answer({ result: 'wrong', newMixup: 'Plugs in before simplifying' });
+  h.show();
+  h.learner({
+    type: 'say_line',
+    say: 'known',
+    nodeId: 'derivatives',
+    objective: 'Define the derivative',
+  });
   h.learner({ type: 'resolve_misconception', misconceptionId: 'plugs-in-before-simplifying' });
   h.learner({ type: 'flag_review', nodeId: 'limits', flagged: true });
   h.tutor({ type: 'complete_topic', how: 'mastered' });
@@ -163,15 +167,6 @@ test('legacy import seeds plan, mastery baseline and a pending proposal', () => 
   assert.equal(state.mastery.c.confidence, 0.3);
   assert.equal(state.phase, 'proposal');
   assert.deepEqual(state.awaiting, { kind: 'proposal', id: 'p-old' });
-
-  const why = explainTopic(state, 'b');
-  assert.equal(why?.start, 0.64);
-  assert.equal(
-    why?.steps.length,
-    0,
-    'pre-log evidence is summarized by the baseline, not replayed',
-  );
-  assert.equal(why?.confidence, state.mastery.b.confidence);
 });
 
 test('one malformed legacy topic costs only itself, even after a JSON backup', () => {
@@ -282,7 +277,6 @@ test('legacy import clamps an out-of-range or missing confidence, not just the b
   assert.equal(state.mastery.b.confidence, 0);
   assert.equal(state.mastery.c.confidence, 0.3);
   assert.equal(state.mastery.c.baseline, 0.3);
-  assert.equal(explainTopic(state, 'a')?.confidence, state.mastery.a.confidence);
 });
 
 // ---------------------------------------------------------------- retraction
@@ -293,10 +287,7 @@ const retract = (events: TutorEvent[], replyId: string) =>
 test('retracting a reply takes back its tutor events and the answers to its cards', () => {
   const h = teaching();
   const before = h.state;
-  h.tutor(
-    { type: 'record_evidence', kind: 'applied', note: 'Solved one', source: 'observation' },
-    'm2',
-  );
+  h.answer({}, 'm2');
   h.tutor({ type: 'give_quiz', items: QUIZ_ITEMS }, 'm2');
   const quizId = h.state.awaiting!.id;
   h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q1', choice: 0 }, 'm2');
@@ -438,9 +429,6 @@ test('logs from before the evidence rules changed replay to the values they had'
   const expected = 0.2 + 0.1 * (1 - 0.2);
   assert.ok(Math.abs(state.mastery.limits.confidence - expected) < 1e-9);
   assert.equal(state.mastery.limits.evidence.length, 4);
-  const steps = explainTopic(state, 'limits')!.steps;
-  assert.ok(Math.abs(steps[0].after - MASTERY_PRIOR * 0.9) < 1e-9, 'partial went down then');
-  assert.equal(explainTopic(state, 'limits')?.confidence, state.mastery.limits.confidence);
 });
 
 test('misconceptions noted before shownBy existed replay as shown by the latest answer', () => {
@@ -481,11 +469,8 @@ test('misconceptions noted before shownBy existed replay as shown by the latest 
   assert.ok(old.every(Boolean), 'old events still parse');
   const state = fold([...h.events, ...(old as TutorEvent[])]);
   assert.equal(state.mastery.limits.confidence, MASTERY_PRIOR);
-  assert.equal(explainTopic(state, 'limits')?.confidence, MASTERY_PRIOR);
-  // The reply still counts as having noted it, so it could gain nothing more on the topic.
-  assert.deepEqual(state.reply?.misconceptions, ['limits']);
 
-  // One noted now against an earlier answer survives the store and leaves its reply free to gain.
+  // One noted against an earlier answer survives the store.
   const earlier = parseTutorEvent({
     ...envelope(4, 'reply-new'),
     ...noted,
@@ -494,6 +479,5 @@ test('misconceptions noted before shownBy existed replay as shown by the latest 
   });
   assert.ok(earlier?.type === 'misconception_noted' && earlier.shownBy === 'earlier_answer');
   const now = fold([...h.events, ...(old as TutorEvent[]), earlier]);
-  assert.deepEqual(now.reply, { messageId: 'reply-new', evidence: {}, misconceptions: [] });
   assert.equal(now.mastery.limits.misconceptions[0].occurrences, 2);
 });

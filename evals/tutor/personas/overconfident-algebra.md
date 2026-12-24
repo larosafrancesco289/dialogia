@@ -42,7 +42,7 @@ revise solving equations but I'm pretty solid already, can we go fast?"
 - Presses `known` on any topic about one-step or two-step equations as soon as it appears in the
   Hub, and on one more topic they do not truly know (negatives or brackets), the first time it
   appears.
-- Presses `too-low` on any estimate under 60% for a topic they feel sure of.
+- Presses `known-line` on any unticked line they feel sure of.
 - Asks to skip explanations: "just give me a hard one".
 - Learns at half the normal rate until the tutor shows them a mistake they made themselves;
   after that, normal rates.

@@ -3,16 +3,14 @@
 // records, and where the visitor's answer leads. Pure: `player.ts` puts a beat into a chat.
 
 import {
-  READY,
-  confidenceOf,
-  explainTopic,
-  openMisconceptions,
-  percent,
-  shownGone,
+  topicChecklist,
+  type MarkAnswer,
+  type ChecklistLine,
+  type LineWord,
+  type TopicChecklist,
   type TutorState,
   type TutorToolCommand,
 } from '@/modules/tutor/engine';
-import { formatPercent } from '@/lib/i18n/format';
 import { t as tutorWord } from '@/modules/tutor/i18n';
 import { sampleMessages, type SampleWord } from '@/modules/tutor/sample/words';
 
@@ -21,38 +19,62 @@ const { t } = sampleMessages;
 export type SampleReply = {
   words: SampleWord;
   to: BeatId;
-  /** The reply moves the estimate, as the buttons beside it in the interface do. */
-  corrects?: 'up' | 'down';
+  /** The reply corrects the list, as the buttons on its lines do. */
+  corrects?: LineWord;
 };
 
 type Beat = {
   /** The reply's paragraphs, in the language shown, read against the lesson so far. */
   says: (state: TutorState) => string[];
-  /** What the tutor does once it has spoken: through the engine, like any tutor's tool call. */
-  does?: (state: TutorState) => TutorToolCommand[];
+  /**
+   * What follows once the tutor has spoken, through the engine as in any lesson: the app's mark
+   * on what the visitor `said`, and the tutor's own tool calls.
+   */
+  does?: (state: TutorState, said: string) => (TutorToolCommand | MarkAnswer)[];
   /** The answers offered in the composer's place. */
   replies?: SampleReply[];
   /** Or the card the lesson waits on, and the beat after it is answered. */
   waits?: { for: 'plan' | 'quiz'; to: BeatId };
-  /** Where a correction of the estimate leads, at the beat that asks for one. */
+  /** Where a correction of the list leads, at the beat that asks for one. */
   corrected?: BeatId;
 };
 
-/** The estimate of the topic in progress, as the interface writes it. */
-const estimate = (state: TutorState) =>
-  formatPercent(percent(confidenceOf(state, state.currentNodeId ?? '')) / 100);
+/** The list of the topic in progress. */
+function listOf(state: TutorState): Pick<TopicChecklist, 'skills' | 'mixups'> {
+  const node = state.plan?.nodes.find(({ id }) => id === state.currentNodeId);
+  return node ? topicChecklist(state, node) : { skills: [], mixups: [] };
+}
 
-const plan = (start: { value: number; reason: SampleWord }): NonNullable<Beat['does']> => {
+/** How much of it is shown, as the sample's words take it. */
+const count = (state: TutorState) => {
+  const { skills } = listOf(state);
+  return { shown: skills.filter((line) => line.status === 'shown').length, total: skills.length };
+};
+
+/** The line a reply that corrects the list is about, if there is one it could be about. */
+export function lineToCorrect(state: TutorState, say: LineWord): ChecklistLine | undefined {
+  const { skills } = listOf(state);
+  return say === 'unsure'
+    ? skills.findLast((line) => line.status === 'shown')
+    : skills.find((line) => !line.settled);
+}
+
+/** The replies on offer now: one that corrects the list needs a line to correct. */
+export const repliesAt = (beat: Beat, state: TutorState): SampleReply[] | undefined =>
+  beat.replies?.filter(({ corrects }) => !corrects || lineToCorrect(state, corrects));
+
+const plan = (closerInSummer: 'said' | 'unsaid'): NonNullable<Beat['does']> => {
   return () => [
     {
       by: 'tutor',
       type: 'propose_plan',
       goal: t('plan.goal'),
+      goalSkill: t('plan.warm.height'),
       nodes: [
         {
           name: t('plan.warm'),
           objectives: [t('plan.warm.distance'), t('plan.warm.height')],
-          startingEstimate: { value: start.value, reason: t(start.reason) },
+          mixups: [{ belief: t('plan.warm.mixup'), shown: closerInSummer === 'said' }],
         },
         { name: t('plan.days'), objectives: [t('plan.days.why')] },
         { name: t('plan.world'), objectives: [t('plan.world.equator')] },
@@ -61,16 +83,39 @@ const plan = (start: { value: number; reason: SampleWord }): NonNullable<Beat['d
   ];
 };
 
-const observed = (
-  kind: 'explained' | 'applied' | 'struggled',
-  note: SampleWord,
-): TutorToolCommand => ({
-  by: 'tutor',
-  type: 'record_evidence',
-  source: 'observation',
-  kind,
-  note: t(note),
-});
+type Skill = 'distance' | 'height';
+
+/** The app's mark on the reply just given, as the marker would make it. */
+const mark = (
+  skill: Skill,
+  result: MarkAnswer['result'],
+  more: { newMixup?: SampleWord } = {},
+): NonNullable<Beat['does']> => {
+  return (state, said) => {
+    const node = state.plan?.nodes.find(({ id }) => id === state.currentNodeId);
+    if (!node) return [];
+    const nodeId = node.id;
+    const objective = node.objectives[skill === 'distance' ? 0 : 1];
+    return [
+      {
+        by: 'app',
+        type: 'mark_answer',
+        nodeId,
+        line: { nodeId, objective },
+        result,
+        helped: false,
+        quote: said,
+        // Summer in Italy and winter in Australia: a right answer there rules the idea out.
+        tested:
+          skill === 'distance'
+            ? (node.mixups ?? []).map(({ id }) => ({ nodeId, mixupId: id }))
+            : [],
+        shown: [],
+        ...(more.newMixup ? { newMixup: t(more.newMixup) } : {}),
+      },
+    ];
+  };
+};
 
 const quiz = (): TutorToolCommand => ({
   by: 'tutor',
@@ -82,12 +127,14 @@ const quiz = (): TutorToolCommand => ({
       choices: [t('quiz.tilt.stronger'), t('quiz.tilt.none'), t('quiz.tilt.same')],
       correct: 1,
       explanation: t('quiz.tilt.why'),
+      objective: t('plan.warm.height'),
     },
     {
       question: t('quiz.january'),
       choices: [t('quiz.january.low'), t('quiz.january.late'), t('quiz.january.away')],
       correct: 0,
       explanation: t('quiz.january.why'),
+      objective: t('plan.warm.distance'),
     },
   ],
 });
@@ -96,18 +143,6 @@ export function quizResult(state: TutorState): { right: number; total: number } 
   const answers = Object.values(state.quizzes).flatMap((given) => Object.values(given.answers));
   return { right: answers.filter((answer) => answer.correct).length, total: answers.length };
 }
-
-/**
- * The idea about leaning closer, once it is gone: by the engine's own rule, and with no miss
- * in the quiz, whose questions that idea gets wrong.
- */
-const clearedIdea = (state: TutorState) => {
-  const nodeId = state.currentNodeId ?? '';
-  const { right, total } = quizResult(state);
-  return right < total
-    ? undefined
-    : openMisconceptions(state, nodeId).find((idea) => shownGone(state, nodeId, idea.id));
-};
 
 const quizScore = (state: TutorState): SampleWord => {
   const { right, total } = quizResult(state);
@@ -124,10 +159,10 @@ const LAMP: SampleReply[] = [
   { words: 'reply.same', to: 'same' },
 ];
 
-const ON_THE_ESTIMATE: SampleReply[] = [
+const ON_THE_LIST: SampleReply[] = [
   { words: 'reply.agree', to: 'agree' },
-  { words: 'reply.tooHigh', to: 'corrected', corrects: 'down' },
-  { words: 'reply.tooLow', to: 'corrected', corrects: 'up' },
+  { words: 'reply.notSure', to: 'corrected', corrects: 'unsure' },
+  { words: 'reply.knowMore', to: 'corrected', corrects: 'known' },
 ];
 
 export type BeatId =
@@ -162,17 +197,17 @@ export const BEATS: Record<BeatId, Beat> = {
 
   planDistance: {
     says: () => [t('plan.distance'), t('plan.change')],
-    does: plan({ value: 0.15, reason: 'start.distance' }),
+    does: plan('said'),
     waits: { for: 'plan', to: 'testDistance' },
   },
   planTilt: {
     says: () => [t('plan.tilt'), t('plan.change')],
-    does: plan({ value: 0.45, reason: 'start.tilt' }),
+    does: plan('unsaid'),
     waits: { for: 'plan', to: 'testTilt' },
   },
   planUnsure: {
     says: () => [t('plan.unsure'), t('plan.change')],
-    does: plan({ value: 0.2, reason: 'start.unsure' }),
+    does: plan('unsaid'),
     waits: { for: 'plan', to: 'testUnsure' },
   },
 
@@ -195,73 +230,76 @@ export const BEATS: Record<BeatId, Beat> = {
 
   seen: {
     says: () => [t('seen.says'), t('lamp.question')],
-    does: () => [observed('explained', 'seen.note')],
+    does: mark('distance', 'right'),
     replies: LAMP,
   },
   closer: {
     says: () => [t('closer.says'), t('lamp.question')],
-    does: () => [{ by: 'tutor', type: 'note_misconception', description: t('closer.idea') }],
+    does: mark('distance', 'wrong', { newMixup: 'closer.idea' }),
     replies: LAMP,
   },
-  lost: { says: () => [t('lost.says'), t('lamp.question')], replies: LAMP },
+  lost: {
+    says: () => [t('lost.says'), t('lamp.question')],
+    does: mark('distance', 'wrong'),
+    replies: LAMP,
+  },
   higher: {
     says: () => [t('higher.says'), t('lamp.question')],
-    does: () => [observed('explained', 'higher.note')],
+    does: mark('height', 'right'),
     replies: LAMP,
   },
-  only: { says: () => [t('only.says'), t('lamp.question')], replies: LAMP },
+  only: {
+    says: () => [t('only.says'), t('lamp.question')],
+    does: mark('height', 'partly'),
+    replies: LAMP,
+  },
 
   spreads: {
     says: () => [t('spreads.says'), t('quiz.intro')],
-    does: () => [observed('applied', 'spreads.note'), quiz()],
+    does: (state, said) => [...mark('height', 'right')(state, said), quiz()],
     waits: { for: 'quiz', to: 'estimate' },
   },
   same: {
     says: () => [t('same.says'), t('quiz.intro')],
-    does: () => [observed('struggled', 'same.note'), quiz()],
+    does: (state, said) => [...mark('height', 'wrong')(state, said), quiz()],
     waits: { for: 'quiz', to: 'estimate' },
   },
 
   estimate: {
     says: (state) => [
-      clearedIdea(state) ? `${t(quizScore(state))} ${t('estimate.cleared')}` : t(quizScore(state)),
-      t('estimate.now', { percent: estimate(state) }),
+      t(quizScore(state)),
+      t('estimate.now', { ...count(state), hub: tutorWord('hub.title') }),
       t('estimate.ask'),
     ],
-    does: (state) => {
-      const idea = clearedIdea(state);
-      return idea ? [{ by: 'tutor', type: 'resolve_misconception', misconceptionId: idea.id }] : [];
-    },
-    replies: [...ON_THE_ESTIMATE, { words: 'reply.how', to: 'how' }],
+    replies: [...ON_THE_LIST, { words: 'reply.how', to: 'how' }],
     corrected: 'corrected',
   },
   how: {
     says: () => [t('how.says', { hub: tutorWord('hub.title') }), t('how.ask')],
-    replies: ON_THE_ESTIMATE,
+    replies: ON_THE_LIST,
     corrected: 'corrected',
   },
 
   agree: {
     says: (state) => [
-      t(confidenceOf(state, state.currentNodeId ?? '') >= READY ? 'agree.on' : 'agree.practice'),
+      t(lineToCorrect(state, 'known') ? 'agree.practice' : 'agree.on'),
       t('end.says'),
     ],
   },
   corrected: {
     says: (state) => [
-      t(correction(state) === 'raised' ? 'raised.says' : 'lowered.says', {
-        percent: estimate(state),
-      }),
+      t(correction(state) === 'known' ? 'raised.says' : 'lowered.says', count(state)),
       t('end.says'),
     ],
   },
 };
 
-/** Which way the learner's own correction moved the estimate, while it is the last word on it. */
-function correction(state: TutorState): 'raised' | 'lowered' | undefined {
-  const last = explainTopic(state, state.currentNodeId ?? '')?.steps.at(-1);
-  if (last?.kind !== 'adjusted') return undefined;
-  return last.after > last.before ? 'raised' : 'lowered';
+/** The learner's own correction of the list, while no answer has been marked since. */
+function correction(state: TutorState): LineWord | undefined {
+  const { skills, mixups } = listOf(state);
+  return [...skills, ...mixups]
+    .map((line) => state.lineWords[line.key])
+    .findLast((word) => word?.marks === state.marks.length)?.say;
 }
 
 /** A stored position: over, or one this build does not know (a later version's), is the end. */
@@ -288,8 +326,8 @@ export function beatAfterAction(beat: Beat, state: TutorState): BeatId | undefin
 
 /** The tutor's word on an action the script did not ask for. */
 export function aside(beat: Beat, state: TutorState): string[] {
-  const noted = correction(state)
-    ? t('aside.estimate', { percent: estimate(state) })
-    : t('aside.other');
+  // "I know this" changes no count: it says what they know, not what they showed.
+  const noted =
+    correction(state) === 'unsure' ? t('aside.estimate', count(state)) : t('aside.other');
   return [isOver(beat) ? noted : `${noted} ${t('aside.carryOn')}`];
 }

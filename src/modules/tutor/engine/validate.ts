@@ -24,6 +24,7 @@ const quizItem = z
     choices: z.array(z.string()),
     correct: z.number().int(),
     explanation: z.string().optional(),
+    objective: z.string().optional(),
   })
   .passthrough();
 
@@ -32,12 +33,20 @@ const diagnosticItem = quizItem.extend({
   nodeId: z.string().optional(),
 });
 
+const lineRef = z.object({ nodeId: id, objective: z.string().min(1) });
+const mixupRef = z.object({ nodeId: id, mixupId: id });
+const lineWord = z.enum(['known', 'unsure']);
+
 const planNode = z
   .object({
     id,
     name: z.string(),
     objectives: z.array(z.string()),
     prerequisites: z.array(z.string()),
+    mixups: z
+      .array(z.object({ id, text: z.string(), shown: z.boolean().optional() }))
+      .optional()
+      .catch(undefined),
     status: z.enum(['not_started', 'in_progress', 'completed']),
   })
   .passthrough();
@@ -49,6 +58,7 @@ const plan = z
     updatedAt: z.number().catch(0),
     version: z.number().catch(1),
     nodes: z.array(planNode),
+    goalSkill: lineRef.optional().catch(undefined),
   })
   .passthrough();
 
@@ -159,6 +169,19 @@ const PAYLOADS: Record<TutorEventType, z.ZodTypeAny> = {
     choice: z.number().int(),
     correct: z.boolean(),
   }),
+  answer_marked: z.object({
+    line: lineRef.optional(),
+    nodeId: id.optional(),
+    result: z.enum(['right', 'partly', 'wrong', 'unsure']),
+    helped: z.boolean(),
+    quote: z.string(),
+    tested: z.array(mixupRef),
+    shown: z.array(mixupRef),
+  }),
+  line_said: z.union([
+    z.object({ nodeId: id, say: lineWord, objective: z.string().min(1) }),
+    z.object({ nodeId: id, say: lineWord, mixupId: id }),
+  ]),
   evidence_recorded: z.object({
     nodeId: id,
     source: z.enum(['quiz', 'diagnostic', 'observation', 'learner_said', 'learner', 'placement']),

@@ -7,8 +7,8 @@ import { QuizCard } from '@/modules/tutor/components/message/McqCard';
 import type { MessageCards } from '@/modules/tutor/ui/messageViews';
 import { useT } from '@/modules/tutor/i18n';
 
-// Mastery changes from assessments are not shown here: the margin notes
-// under the message state them once, with their reasons.
+// What an answer did to the checklist is not shown here: the margin notes
+// under the message state it once.
 export function TutorPanel(props: {
   chatId: string;
   messageId: string;

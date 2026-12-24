@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { composeTurn } from '@/lib/agent/compose';
 import { createTurnLifecycle } from '@/lib/agent/orchestrator/lifecycle';
 import { runTurn } from '@/lib/agent/orchestrator/turn';
-import { createPipelineClient } from '@/lib/agent/pipelineClient';
+import { createPipelineClient, type PipelineClient } from '@/lib/agent/pipelineClient';
 import { regenerate } from '@/lib/agent/regenerate';
 import { buildTransportAuth } from '@/lib/auth/transport';
 import { loadModuleRuntimes } from '@/lib/modules';
@@ -20,13 +20,18 @@ import {
 } from '@/lib/messages/transcripts';
 import { resolveTurnSettings } from '@/lib/settings/resolve';
 import { OPENROUTER_ENDPOINT } from '@/lib/transport/endpoints';
-import type { StreamCallbacks, TransportStreamParams } from '@/lib/transport/types';
+import type {
+  StreamCallbacks,
+  TransportChatParams,
+  TransportStreamParams,
+} from '@/lib/transport/types';
 import type { ModelMessage, ToolCall } from '@/lib/agent/types';
 import type { Message, ModelDescriptor } from '@/lib/types';
 import { toolCallInFlight } from '@/lib/ui/streaming';
 import { buildAnthropicBody } from '@/lib/anthropic/request';
 import { buildChatBody } from '@/lib/openrouter/request';
-import { TUTOR_TOOL_NAMES } from '@/modules/tutor/engine';
+import { TUTOR_TOOL_NAMES, shownCount } from '@/modules/tutor/engine';
+import { markSettled } from '@/modules/tutor/agent/marking';
 import { TUTOR_SYSTEM_PROMPT } from '@/modules/tutor/agent/systemPrompt';
 import { createTestStore } from './helpers/createTestStoreState';
 import { makeChat } from './helpers/makeChat';
@@ -62,6 +67,11 @@ const reply = (callbacks: StreamCallbacks | undefined, text: string, toolCalls?:
     toolCalls,
   });
 };
+
+const completion = (content: string) =>
+  ({ choices: [{ message: { content } }] }) as Awaited<
+    ReturnType<PipelineClient['chatCompletion']>
+  >;
 
 type Script = (round: number, callbacks: StreamCallbacks | undefined) => void;
 
@@ -164,9 +174,16 @@ function session() {
   const auth = buildTransportAuth({ endpoint: OPENROUTER_ENDPOINT, apiKey: 'test-key' });
   let clock = 10_000;
 
-  const turn = async (userText: string, script: Script) => {
+  /** `mark` is what the marker writes back about `userText`; without one it reads as no answer. */
+  const turn = async (userText: string, script: Script, mark: object = { result: 'none' }) => {
     const requests: TransportStreamParams[] = [];
+    const marker: TransportChatParams[] = [];
     const pipeline = createPipelineClient({
+      chatCompletion: async (params) => {
+        marker.push(params);
+        const content = JSON.stringify({ helped: false, tested: [], mixups: [], ...mark });
+        return completion(content);
+      },
       streamChatCompletion: async (params) => {
         requests.push(params);
         script(requests.length, params.callbacks);
@@ -223,13 +240,15 @@ function session() {
       hooks: lifecycle.hooks,
       pipeline,
     });
-    return { requests, message: () => findMessage(store.getState(), assistant.id)! };
+    await markSettled(chatId);
+    return { requests, marker, message: () => findMessage(store.getState(), assistant.id)! };
   };
 
   /** Regenerates a reply the way the app does: retract what it recorded, then rerun it. */
   const regenerateReply = async (messageId: string, script: Script) => {
     const requests: TransportStreamParams[] = [];
     const pipeline = createPipelineClient({
+      chatCompletion: async () => completion('{"result":"partly","helped":false,"line":"s1"}'),
       streamChatCompletion: async (params) => {
         requests.push(params);
         script(requests.length, params.callbacks);
@@ -273,6 +292,22 @@ const PLAN = {
   ],
 };
 
+test('a learner who types past the plan twice gets the lesson, marked', async () => {
+  const s = session();
+  await s.turn('Teach me limits.', (_, cb) =>
+    reply(cb, 'What is the limit of x at 2?', [call('propose_plan', PLAN, 'call-plan')]),
+  );
+  await s.turn('2', (_, cb) => reply(cb, 'Yes. And of x + 1 at 2?'));
+  assert.equal(s.tutor().state.phase, 'proposal');
+  const past = await s.turn('3', (_, cb) => reply(cb, 'Yes. And of 5x at 1?'), {
+    result: 'right',
+    line: 's1',
+  });
+  assert.match(latestOf(past.requests[0]), /so the app has begun it/);
+  assert.equal(s.tutor().state.currentNodeId, 'limits');
+  assert.equal(s.tutor().state.marks.length, 1);
+});
+
 test('a tutoring session runs intake, plan, teaching and a chapter break through one pathway', async () => {
   const s = session();
 
@@ -306,50 +341,46 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
     );
   assert.equal(approved.ok, true);
   assert.equal(s.tutor().state.currentNodeId, 'limits');
-  // Work shown before this turn: one reply records one piece of evidence per topic.
-  const earlier = await s.store.getState().dispatchTutor(
-    s.chatId,
-    {
-      by: 'tutor',
-      type: 'record_evidence',
-      kind: 'applied',
-      note: 'Evaluated a limit',
-      weight: 0.7,
-      source: 'observation',
-    },
-    { by: 'tutor', messageId: planMessage.id },
+  // ---- Two answers of their own, each marked by the app once the reply to it is written.
+  const right = { result: 'right', line: 's1' };
+  const asked = await s.turn('Approved the plan.', (_, cb) =>
+    reply(cb, 'What is the limit of x + 1 at 2?'),
   );
-  assert.equal(earlier.ok, true);
+  const answered = await s.turn('3', (_, cb) => reply(cb, 'Yes. And of 5x at 1?'), right);
+  assert.equal(answered.marker.length, 1);
+  assert.match(
+    JSON.stringify(answered.marker[0].messages),
+    /Evaluate simple limits.*limit of x \+ 1 at 2.*And of 5x at 1/,
+  );
+  assert.equal(answered.requests.length, 1, 'the mark costs the tutor no round');
+  assert.equal(s.tutor().events.at(-1)?.messageId, answered.message().id);
 
-  // ---- Turn 2, teaching: evidence and completion in one round, then a closing line.
-  const second = await s.turn('Approved the plan.', (round, cb) => {
-    if (round === 1) {
-      reply(cb, 'You have limits down: you applied them and saw why.', [
-        call(
-          'record_evidence',
-          { kind: 'insight', note: 'Explained continuity', weight: 0.5 },
-          'c1',
-        ),
-        call(
-          'record_evidence',
-          { topicId: 'derivatives', kind: 'explained', note: 'Guessed the slope idea' },
-          'c2',
-        ),
-        call('complete_topic', { note: 'Solid on limits' }, 'c3'),
-      ]);
-      return;
-    }
-    reply(cb, 'That closes the chapter on limits.');
-  });
+  // ---- Closing: the answer that finishes the list is marked after the reply that closes on it.
+  const second = await s.turn(
+    '5',
+    (round, cb) => {
+      if (round === 1) {
+        reply(cb, 'Right again: you put the value in because nothing breaks there.', [
+          call('complete_topic', { note: 'Solid on limits' }, 'c3'),
+        ]);
+        return;
+      }
+      reply(cb, 'That closes the chapter on limits.');
+    },
+    right,
+  );
   assert.equal(second.requests.length, 2);
   const [teachRequest, closingRequest] = second.requests;
 
   // What the tutor read: the state block, and the learner's approval as authoritative.
+  const approvedNote = latestOf(asked.requests[0]);
+  assert.ok(approvedNote.includes("Since the learner's last message"));
+  assert.ok(approvedNote.includes('- Approved your plan proposal.'));
   const teachNote = latestOf(teachRequest);
   assert.ok(teachNote.includes('Phase: teaching'));
+  assert.match(teachNote, /1\. Evaluate simple limits \[right once on their own/);
+  assert.match(teachNote, /right, on their own: .*close the topic/);
   assert.ok(teachNote.includes('Current topic: Limits [limits]'));
-  assert.ok(teachNote.includes("Since the learner's last message"));
-  assert.ok(teachNote.includes('- Approved your plan proposal.'));
   assert.ok(openTools(teachRequest).includes('give_quiz'));
   assert.ok(!openTools(teachRequest).includes('ask_intake'));
 
@@ -360,32 +391,23 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   );
   assert.equal(toolExchanges(teachRequest)[0].result.shown, 'plan_proposal');
 
-  // All three calls ran, in order, each seeing the one before; none was lost.
-  const results = toolExchanges(closingRequest).slice(-3);
-  assert.deepEqual(
-    results.map((x) => [x.name, x.result.ok]),
-    [
-      ['record_evidence', true],
-      ['record_evidence', true],
-      ['complete_topic', true],
-    ],
-  );
-  assert.equal(results[0].result.mastery, 90);
-  assert.equal(results[1].result.mastery, 44);
-  assert.equal(results[2].result.phase, 'interlude');
+  const [closed] = toolExchanges(closingRequest).slice(-1);
+  assert.deepEqual([closed.name, closed.result.ok], ['complete_topic', true]);
+  assert.equal(closed.result.phase, 'interlude');
 
   const teachMessage = second.message();
   assert.equal(
     teachMessage.content,
-    'You have limits down: you applied them and saw why.\n\nThat closes the chapter on limits.',
+    'Right again: you put the value in because nothing breaks there.\n\nThat closes the chapter on limits.',
   );
   const turnEvents = s.tutor().events.filter((e) => e.messageId === teachMessage.id);
   assert.deepEqual(
     turnEvents.map((e) => e.type),
-    ['evidence_recorded', 'evidence_recorded', 'topic_completed'],
+    ['topic_completed', 'answer_marked', 'evidence_recorded'],
   );
   assert.equal(s.tutor().state.phase, 'interlude');
-  assert.equal(teachMessage.tutorSeq, earlier.ok ? earlier.state.lastSeq : -1);
+  const limits = s.tutor().state.plan!.nodes[0];
+  assert.deepEqual(shownCount(s.tutor().state, limits), { shown: 1, total: 1 });
 
   // ---- Turn 3, the chapter break: the next request carries the interlude and every round.
   const third = await s.turn('What comes next?', (_, cb) =>
@@ -402,7 +424,7 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   assert.ok(!openTools(breakRequest).includes('complete_topic'));
   assert.deepEqual(
     toolExchanges(breakRequest).map((x) => x.name),
-    ['propose_plan', 'record_evidence', 'record_evidence', 'complete_topic'],
+    ['propose_plan', 'complete_topic'],
   );
   // Replayed history never carries an answer key or a failed call's secrets.
   assert.ok(!JSON.stringify(breakRequest.messages).includes('"correct"'));
@@ -425,7 +447,7 @@ test('a tutoring session runs intake, plan, teaching and a chapter break through
   assert.equal(fourth.requests.length, 2);
   // Everything a provider can keep from one request to the next stays word for word the same:
   // tools, system prompt, and the conversation up to the learner's latest message.
-  const all = [intakeRequest, teachRequest, breakRequest, fourth.requests[0]];
+  const all = [intakeRequest, asked.requests[0], teachRequest, breakRequest, fourth.requests[0]];
   for (const [name, body] of Object.entries(WIRE_BODIES)) {
     all.slice(1).forEach((request, i) => {
       const [before, after] = [body(all[i]), body(request)];
@@ -509,39 +531,26 @@ test('a reply still reads as working while the plan it introduced is being writt
   assert.equal(s.tutor().state.proposal?.messageId, first.message().id);
 });
 
-test('a resolve refused for want of evidence leaves the written reply standing: no second round to write it again', async () => {
+test('an answer whose reply is written again is marked once, on the reply that stands', async () => {
   const s = session();
   await s.turn('Teach me limits.', (_, cb) =>
     reply(cb, 'Here is a plan.', [call('propose_plan', PLAN, 'p1')]),
   );
-  const planMessage = getMessagesForChat(s.store.getState(), s.chatId).at(-1)!;
+  const proposalId = s.tutor().state.proposal!.proposalId;
   await s.store
     .getState()
     .dispatchTutor(
       s.chatId,
-      { by: 'learner', type: 'approve_plan', proposalId: s.tutor().state.proposal!.proposalId },
-      { by: 'learner', messageId: planMessage.id },
+      { by: 'learner', type: 'approve_plan', proposalId },
+      { by: 'learner' },
     );
-  await s.turn('Is the limit the value at the point?', (_, cb) =>
-    reply(cb, 'Not always: a limit is where the values head, which may not be the value there.', [
-      call(
-        'note_misconception',
-        { description: 'You thought a limit is the value at the point' },
-        'n1',
-      ),
-    ]),
-  );
-  const id = s.tutor().state.mastery.limits.misconceptions[0].id;
+  await s.turn('Approved the plan.', (_, cb) => reply(cb, 'What is the limit of 1/x at 2?'));
+  const wrong = { result: 'wrong', line: 's1', new_mixup: 'You thought 1/x grows with x' };
+  const turn = await s.turn('2', (_, cb) => reply(cb, 'Not quite.'), wrong);
+  assert.equal(s.tutor().state.mastery.limits.misconceptions.length, 1);
 
-  const turn = await s.turn('So it is where it heads.', (_, cb) =>
-    reply(
-      cb,
-      'Right, where the values head. Now try one where the function has a hole: what is the limit of (x²−1)/(x−1) at 1?',
-      [call('resolve_misconception', { misconceptionId: id }, 'r1')],
-    ),
-  );
-
-  assert.equal(turn.requests.length, 1, 'the reply was written once');
-  assert.equal(turn.message().toolCalls?.[0]?.status, 'error');
-  assert.equal(s.tutor().state.mastery.limits.misconceptions[0].resolved, false);
+  await s.regenerateReply(turn.message().id, (_, cb) => reply(cb, 'Try x = 2 in it.'));
+  await markSettled(s.chatId);
+  assert.equal(s.tutor().state.mastery.limits.misconceptions.length, 0, 'the old mark is gone');
+  assert.equal(s.tutor().state.mastery.limits.evidence.length, 1, 'and one new one stands');
 });

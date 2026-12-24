@@ -2,7 +2,7 @@
 // Responsibility: a simulated session as plain text a person can read in a minute: the
 // exchanges, what the tutor did with its tools, where the session ended, and the checks.
 
-import { percent } from '@/modules/tutor/engine';
+import { openMisconceptions, shownCount } from '@/modules/tutor/engine';
 import type { CheckResult } from '@/modules/tutor/tooling/check';
 import type { Judgement } from '@/modules/tutor/tooling/judge';
 import type {
@@ -46,18 +46,9 @@ function callSummary(call: ToolCallRecord): string {
       const items = (Array.isArray(args.items) ? args.items : args.questions) as unknown[];
       return `${Array.isArray(items) ? items.length : 0} item(s)`;
     }
-    case 'record_evidence': {
-      const moved =
-        call.result && typeof call.result.was === 'number'
-          ? ` ${call.result.was}% → ${String(call.result.mastery)}%`
-          : '';
-      return `${String(args.kind)}${moved}: ${String(args.note ?? '')}`;
-    }
     case 'complete_topic':
     case 'start_topic':
       return String(args.topicId ?? '(current)');
-    case 'note_misconception':
-      return String(args.description ?? '');
     default:
       return '';
   }
@@ -152,10 +143,10 @@ export function renderReport(run: SimulationRun, options: ReportOptions = {}): s
   if (state.plan) {
     out.push(`  Plan: ${state.plan.goal}`);
     for (const node of state.plan.nodes) {
-      const m = state.mastery[node.id];
-      const misconceptions = m?.misconceptions.filter((x) => !x.resolved).length ?? 0;
+      const { shown, total } = shownCount(state, node);
+      const mixups = openMisconceptions(state, node.id).length;
       out.push(
-        `   - ${node.name} [${node.id}]: ${node.status}${node.completedHow ? ` (${node.completedHow})` : ''}, ${percent(m?.confidence ?? 0)}%${misconceptions ? `, ${misconceptions} open misconception(s)` : ''}`,
+        `   - ${node.name} [${node.id}]: ${node.status}${node.completedHow ? ` (${node.completedHow})` : ''}, ${shown} of ${total} shown${mixups ? `, ${mixups} open mix-up(s)` : ''}`,
       );
     }
   } else {

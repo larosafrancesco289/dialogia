@@ -190,6 +190,7 @@ export type ModelledOptions = {
 /** Plays the session until the learner leaves or runs out of moves; resolves to why it ended. */
 export async function playModelledLearner(options: ModelledOptions): Promise<string> {
   const { run, persona, traits, maxMoves, seed, log = () => {} } = options;
+  const { goal } = traits;
   const knowledge = new Knowledge(persona, traits, seededRandom(seed));
   const start = knowledge.skillsNow();
   const folder = path.join(run.dir, 'learner');
@@ -363,6 +364,13 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
           // Mean change in the chance of a right answer, over all of the persona's skills.
           gain: change(start, end),
           gainWeekLater: change(start, weekLater),
+          // The same for the one skill it came for: a lesson can be busy and never reach it.
+          ...(goal
+            ? {
+                goalGain: change(start, end, [goal]),
+                goalGainWeekLater: change(start, weekLater, [goal]),
+              }
+            : {}),
           start,
           end,
           weekLater,
@@ -381,8 +389,11 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
   }
 }
 
-function change(from: Record<string, number>, to: Record<string, number>): number {
-  const ids = Object.keys(from);
+function change(
+  from: Record<string, number>,
+  to: Record<string, number>,
+  ids = Object.keys(from),
+): number {
   return Number((ids.reduce((sum, id) => sum + to[id] - from[id], 0) / ids.length).toFixed(3));
 }
 

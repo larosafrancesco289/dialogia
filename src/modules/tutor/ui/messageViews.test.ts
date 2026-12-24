@@ -1,19 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shortDate } from '@/lib/ui/shortDate';
-import {
-  CALCULUS,
-  QUIZ_ITEMS,
-  harness,
-  master,
-  teaching,
-} from '@/modules/tutor/engine/testSupport';
+import { CALCULUS, QUIZ_ITEMS, harness, teaching } from '@/modules/tutor/engine/testSupport';
 import {
   cardsForMessage,
   carriedOverWords,
   effectsByMessage,
-  marginChanges,
-  marginReason,
   readableNote,
   seamOpen,
 } from '@/modules/tutor/ui/messageViews';
@@ -24,25 +16,7 @@ const session = (h: ReturnType<typeof harness>) => ({
   loaded: true,
 });
 
-test('a margin note gives every reason, the graded answers counted first', () => {
-  const notes = [
-    'Quiz, right: "What does P(A|B) describe?"',
-    'Applied the rule to the test example.',
-    'Explained the base rate',
-  ];
-  assert.equal(
-    marginReason(notes),
-    'Got the quiz question right. Applied the rule to the test example. Explained the base rate.',
-  );
-});
-
-test('graded answers are counted in words, never quoted back from the log', () => {
-  const notes = [
-    'Quiz, right: "What does P(A|B) describe?"',
-    'Quiz, wrong: "Which is larger?"',
-    'Quiz, right: "What is a base rate?"',
-  ];
-  assert.equal(marginReason(notes), 'Got 2 of 3 quiz questions right.');
+test('a graded answer from an older lesson reads as a sentence', () => {
   assert.equal(
     readableNote('Diagnostic, wrong: "Which is larger?"'),
     'You missed a quick check question: “Which is larger?”',
@@ -50,61 +24,57 @@ test('graded answers are counted in words, never quoted back from the log', () =
   assert.equal(readableNote('Saw why'), 'Saw why');
 });
 
-test('a quiz answer and the tutor’s own observation in one reply are both in its note', () => {
+/** The lines under a message, as "status text". */
+const under = (h: ReturnType<typeof harness>, messageId: string) =>
+  effectsByMessage([...h.events])
+    .get(messageId)
+    ?.lines.map((line) => `${line.status} ${line.text}`);
+
+test('each answer leaves its line under the reply that marked it, as it stood then', () => {
   const h = teaching();
-  h.tutor({ type: 'give_quiz', items: QUIZ_ITEMS.slice(0, 1) }, 'reply-1');
-  h.learner(
-    { type: 'answer_quiz_item', quizId: h.state.awaiting!.id, itemId: 'q1', choice: 0 },
-    'reply-1',
-  );
-  h.tutor(
-    { type: 'record_evidence', kind: 'insight', note: 'Saw why', source: 'observation' },
-    'reply-1',
-  );
-  const [change] = effectsByMessage(h.events).get('reply-1')!.masteryChanges;
-  assert.equal(change.notes.length, 2);
-  assert.match(marginReason(change.notes), /Saw why\.$/);
+  h.answer({ result: 'wrong' }, 'reply-1');
+  h.answer({}, 'reply-2');
+  h.answer({}, 'reply-3');
+  assert.deepEqual(under(h, 'reply-1'), ['not_yet Evaluate simple limits']);
+  assert.deepEqual(under(h, 'reply-2'), ['once Evaluate simple limits']);
+  assert.deepEqual(under(h, 'reply-3'), ['shown Evaluate simple limits']);
+
+  // What the learner says in the Hub is not something the reply did.
+  h.learner({
+    type: 'say_line',
+    nodeId: 'limits',
+    objective: 'Evaluate simple limits',
+    say: 'unsure',
+  });
+  assert.deepEqual(under(h, 'reply-3'), ['shown Evaluate simple limits']);
 });
 
-test('a carried-over start says where it came from, in the note under the approval and in words', () => {
-  const source = teaching();
-  master(source);
-  const h = harness();
-  h.otherChats = { 'chat-src': source.state };
-  h.tutor(
-    {
-      type: 'propose_plan',
-      ...CALCULUS,
-      nodes: CALCULUS.nodes.map((node, i) =>
-        i === 0 ? { ...node, carriedFrom: { chatId: 'chat-src', topic: 'Limits' } } : node,
-      ),
-    },
-    'plan-1',
-  );
-  h.learner({ type: 'approve_plan', proposalId: h.state.proposal!.proposalId }, 'plan-1');
-  const [change] = marginChanges(effectsByMessage(h.events).get('plan-1')!);
-  assert.equal(change.to, 0.75);
-  assert.deepEqual(change.notes, []);
-  const carried = change.carriedOver!;
-  assert.equal(carried.chatId, 'chat-src');
+test('an answer about no line of the list leaves nothing under its reply', () => {
+  const h = teaching();
+  h.answer({ line: undefined }, 'reply-1');
+  assert.equal(under(h, 'reply-1'), undefined);
+});
 
+test('a carried-over topic says where it was studied, and that it is shown again here', () => {
   const at = {
-    ...carried,
+    chatId: 'chat-src',
+    topic: 'Limits',
     estimate: 0.84,
     studiedAt: new Date(new Date().getFullYear(), 8, 27).getTime(),
   };
+  // The date as the reader's own English writes it ("27 Sep", "Sep 27").
+  const date = shortDate(at.studiedAt);
   assert.equal(
-    carriedOverWords(at, 0.75, 'Limits', 'Learning limits'),
-    // The date as the reader's own English writes it ("27 Sep", "Sep 27").
-    `Carried over from Learning limits (84%, ${shortDate(at.studiedAt)}), capped at 75% until you answer two questions here.`,
+    carriedOverWords(at, 'Limits', 'Learning limits'),
+    `You studied this before: Learning limits (${date}). You’ll show it again here.`,
   );
   assert.equal(
-    carriedOverWords({ ...at, estimate: 0.6 }, 0.6, 'Limits of functions', undefined),
-    `Carried over from Limits in another learning session (60%, ${shortDate(at.studiedAt)}).`,
+    carriedOverWords(at, 'Limits of functions', undefined),
+    `You studied this before: Limits in another learning session (${date}). You’ll show it again here.`,
   );
   assert.equal(
-    carriedOverWords({ ...at, estimate: 0.6 }, 0.6, 'Limits of functions', 'Calculus I'),
-    `Carried over from Limits in Calculus I (60%, ${shortDate(at.studiedAt)}).`,
+    carriedOverWords(at, 'Limits of functions', 'Calculus I'),
+    `You studied this before: Limits in Calculus I (${date}). You’ll show it again here.`,
   );
 });
 
@@ -127,11 +97,10 @@ test('a proposal card settles for good: approved, changes requested, revised bel
 
 test('a chapter break keeps what happened at its seam, even once the topic is done again', () => {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
-  const first = h.state.mastery.limits.confidence;
   h.learner({ type: 'more_practice', nodeId: 'limits' });
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-3');
   h.learner({ type: 'start_topic', nodeId: 'derivatives' });
 
@@ -139,7 +108,7 @@ test('a chapter break keeps what happened at its seam, even once the topic is do
   const old = effects.get('reply-1')!.completed!;
   assert.equal(old.reopened, true, 'still back for more practice');
   assert.equal(old.nextNodeId, undefined, 'the later Go on belongs to the later break');
-  assert.equal(old.mastery?.confidence, first);
+  assert.deepEqual(old.standing, { shown: 1, total: 1, left: [] });
   const again = effects.get('reply-3')!.completed!;
   assert.equal(again.reopened, undefined);
   assert.equal(again.nextNodeId, 'derivatives');
@@ -147,7 +116,7 @@ test('a chapter break keeps what happened at its seam, even once the topic is do
 
 test('a topic taken up again from Revise settles its break before any later choice', () => {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
   h.learner({ type: 'reopen_topic', nodeId: 'limits' });
   h.learner({ type: 'mark_known', nodeId: 'derivatives' });
@@ -157,90 +126,66 @@ test('a topic taken up again from Revise settles its break before any later choi
   assert.equal(completed.nextNodeId, undefined);
 });
 
-test('the reply that finishes a topic keeps its margin note beside the chapter break', () => {
+test('the reply that finishes a topic keeps its line beside the chapter break', () => {
   const h = teaching();
-  master(h);
-  h.tutor(
-    { type: 'record_evidence', kind: 'explained', note: 'Explained why', source: 'observation' },
-    'reply-1',
-  );
+  h.answer({}, 'reply-0');
+  h.answering = true;
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
+  // The answer it replied to is marked once the reply is done, and still lands on the break.
+  h.answer({ nodeId: 'limits' }, 'reply-1');
   const effects = effectsByMessage(h.events).get('reply-1')!;
   assert.equal(effects.completed?.nodeId, 'limits');
-  const [note] = marginChanges(effects);
-  assert.equal(note?.nodeId, 'limits', 'the change sits beside the exchange that earned it');
-  assert.ok(note.to > note.from);
-  assert.deepEqual(note.notes, ['Explained why']);
+  assert.deepEqual(effects.completed?.standing, { shown: 1, total: 1, left: [] });
+  assert.deepEqual(
+    effects.lines.map((line) => line.status),
+    ['shown'],
+  );
 });
 
-test('a correction at an open chapter break moves its estimate, and the settled break keeps it', () => {
+const UNSURE = {
+  type: 'say_line',
+  nodeId: 'limits',
+  objective: 'Evaluate simple limits',
+  say: 'unsure',
+} as const;
+
+test('a correction at an open chapter break moves its count, and the settled break keeps it', () => {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
-  const atCompletion = h.state.mastery.limits.confidence;
   // A copy each time: the app's log is a new array per change, and the replay is cached per array.
   const breakOf = () => effectsByMessage([...h.events]).get('reply-1')!.completed!;
-  assert.equal(breakOf().mastery?.confidence, atCompletion);
+  assert.equal(breakOf().standing?.shown, 1);
 
-  // "Too high" in the Hub while the break still asks whether to move on.
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.65 });
-  assert.equal(breakOf().mastery?.confidence, 0.65, 'the live break states the estimate as it is');
+  // "Not sure about this one" in the Hub while the break still asks whether to move on.
+  h.learner(UNSURE);
+  const unsure = { shown: 0, total: 1, left: ['Evaluate simple limits'] };
+  assert.deepEqual(breakOf().standing, unsure, 'the live break states the list as it is');
 
   h.learner({ type: 'start_topic', nodeId: 'derivatives' });
   assert.equal(breakOf().nextNodeId, 'derivatives');
-  assert.equal(breakOf().mastery?.confidence, 0.65, 'settled on what the learner went on with');
+  assert.deepEqual(breakOf().standing, unsure, 'settled on what the learner went on with');
 
   // Later changes to the topic belong to later exchanges, not to this seam.
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.4 });
-  assert.equal(breakOf().mastery?.confidence, 0.65);
+  h.learner({ ...UNSURE, say: 'known' });
+  assert.deepEqual(breakOf().standing, unsure);
 });
 
 test('a chapter break stays open through a correction at the seam, until something starts', () => {
   const h = teaching();
-  master(h);
+  h.show();
   h.tutor({ type: 'complete_topic', how: 'mastered' }, 'reply-1');
   const open = (messageId = 'reply-1') =>
     seamOpen(effectsByMessage([...h.events]).get(messageId)?.completed, h.state.phase);
   assert.equal(open(), true);
   assert.equal(open('reply-0'), false, 'a message without a break');
 
-  // "Too high" on the margin note: a correction is no choice at the seam.
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.65 });
+  // A correction in the Hub is no choice at the seam.
+  h.learner(UNSURE);
   assert.equal(open(), true, 'the learner still chooses what comes next');
 
   h.learner({ type: 'start_topic', nodeId: 'derivatives' });
   assert.equal(open(), false);
-});
-
-test('a margin note keeps the correction that answered it, from the log alone', () => {
-  const h = teaching();
-  h.tutor(
-    {
-      type: 'record_evidence',
-      kind: 'explained',
-      note: 'Explained a limit',
-      source: 'observation',
-    },
-    'reply-1',
-  );
-  const noteOf = (messageId: string) =>
-    effectsByMessage([...h.events]).get(messageId)!.masteryChanges[0];
-  assert.equal(noteOf('reply-1').corrected, undefined);
-
-  // "Too low" on the note: a quiet correction, attached to no message.
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.59 });
-  const answered = noteOf('reply-1');
-  assert.equal(answered.corrected, 0.59, 'what a reload reads, as the live note did');
-  assert.notEqual(answered.to, 0.59, 'the note still says what the exchange did');
-
-  // Once a later exchange moves the estimate, a correction answers that one instead.
-  h.tutor(
-    { type: 'record_evidence', kind: 'applied', note: 'Applied it', source: 'observation' },
-    'reply-2',
-  );
-  h.learner({ type: 'adjust_mastery', nodeId: 'limits', setTo: 0.5 });
-  assert.equal(noteOf('reply-1').corrected, 0.59);
-  assert.equal(noteOf('reply-2').corrected, 0.5);
 });
 
 test('an evidence note speaks to the learner, without the engine prefix', () => {

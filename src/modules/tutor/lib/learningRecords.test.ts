@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Chat, LearningPlanNode, TopicMastery } from '@/lib/types';
 import { emptyTutorState, type TutorState } from '@/modules/tutor/engine/state';
+import { teaching } from '@/modules/tutor/engine/testSupport';
 import { learningRecord, tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
 
 const chat = { id: 'c1', title: 'Bayes', updatedAt: 42 } as Chat;
@@ -25,7 +26,7 @@ test('a tutor chat without an approved plan has no record yet', () => {
   assert.equal(learningRecord(chat, emptyTutorState(), Date.now()), undefined);
 });
 
-test('a record shows the whole path, with numbers only where there is evidence', () => {
+test('a record shows the whole path, each topic’s standing in words', () => {
   const state = emptyTutorState();
   state.plan = {
     goal: 'Read a test result',
@@ -55,9 +56,8 @@ test('a record shows the whole path, with numbers only where there is evidence',
   assert.equal(record.studiedAt, 42);
   assert.equal(record.finished, false);
   assert.deepEqual(record.topics, [
-    { name: 'A', state: 'done', percent: 84, status: 'Done' },
-    { name: 'B', state: 'current', percent: 62, status: 'In progress' },
-    // Locked: its number would say more than the tutor knows.
+    { name: 'A', state: 'done', status: 'Done' },
+    { name: 'B', state: 'current', status: 'In progress' },
     // The topic just before goes without saying; one further back is named.
     { name: 'C', state: 'locked', status: 'Not started' },
     { name: 'D', state: 'ready', status: 'Up next' },
@@ -65,20 +65,32 @@ test('a record shows the whole path, with numbers only where there is evidence',
   ]);
 });
 
-test('a started topic shows its starting number before any evidence', () => {
+test('a topic counts what was shown, once it has been started', () => {
+  const h = teaching();
+  h.show();
+  h.tutor({ type: 'complete_topic', how: 'mastered' });
+  h.learner({ type: 'start_topic', nodeId: 'derivatives' });
+  assert.deepEqual(
+    learningRecord(chat, h.state, Date.now())?.topics.map((t) => [t.shown, t.total]),
+    [
+      [1, 1],
+      [0, 2],
+      [undefined, undefined],
+    ],
+  );
+});
+
+test('a topic finished before the list existed counts nothing, not zero', () => {
   const state = emptyTutorState();
   state.plan = {
     goal: 'Read a test result',
     generatedAt: 0,
     updatedAt: 0,
     version: 1,
-    nodes: [node('a', 'in_progress'), node('b', 'not_started')],
+    nodes: [{ ...node('a', 'completed'), objectives: ['Read one'] }],
   };
-  state.mastery = { a: mastery('a', 0.3, false), b: mastery('b', 0.3, false) };
-  assert.deepEqual(
-    learningRecord(chat, state, Date.now())?.topics.map((t) => t.percent),
-    [30, undefined],
-  );
+  state.mastery = { a: mastery('a', 0.8) };
+  assert.equal(learningRecord(chat, state, Date.now())?.topics[0].total, undefined);
 });
 
 test('a record carries its plan’s subject, and only tutor chats with a plan and memory have one', async () => {

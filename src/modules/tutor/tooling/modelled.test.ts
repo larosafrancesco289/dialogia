@@ -55,7 +55,7 @@ async function play(options: {
   const ended = await playModelledLearner({
     run,
     persona: PERSONA,
-    traits: options.traits ?? {},
+    traits: { goal: 'add', ...options.traits },
     maxMoves: options.maxMoves ?? 2,
     seed: 3,
     voice: async (messages) => {
@@ -113,6 +113,7 @@ test('the program decides the answer, the voice words it, and an off-brief answe
   assert.equal(run.outcome.redone, 1);
   assert.equal(run.outcome.slips, 0);
   assert.ok(run.outcome.gain > run.outcome.gainWeekLater);
+  assert.equal(run.outcome.goalGainWeekLater, run.outcome.gainWeekLater, 'its only skill');
   // Two readings, three tries at a move, two checks.
   assert.ok(Math.abs(run.cost - 0.07) < 1e-9);
 });

@@ -12,7 +12,7 @@ import { TutorToggle } from '@/modules/tutor/components/header/TutorToggle';
 export function TutorHeaderSlot() {
   const tutor = useTutorToggle();
 
-  const { learningPlan, hasPlan, planProgress, rightPanelOpen, onToggleRightPanel } =
+  const { learningPlan, hasPlan, planProgress, shown, rightPanelOpen, onToggleRightPanel } =
     usePlanCallbacks();
 
   return (
@@ -33,6 +33,7 @@ export function TutorHeaderSlot() {
           <PlanStatusBadge
             hasPlan={hasPlan}
             planProgress={planProgress}
+            shown={shown}
             learningPlan={learningPlan}
             panelOpen={rightPanelOpen}
             onToggleRightPanel={onToggleRightPanel}

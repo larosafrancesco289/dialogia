@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { LearningPlan, LearningPlanNode, TopicMastery } from '@/lib/types';
-import { shownPercent, statusWords } from '@/modules/tutor/lib/topicStatus';
-import { Meter, PathStep, stepState, waitingOn, type StepState } from './PlanPath';
+import type { LearningPlan, LearningPlanNode } from '@/lib/types';
+import type { TutorState } from '@/modules/tutor/engine';
+import { statusWords, topicShown } from '@/modules/tutor/lib/topicStatus';
+import { PathStep, stepState, waitingOn, type StepState } from './PlanPath';
 import { Markdown } from '@/components/Markdown';
-import { formatPercent } from '@/lib/i18n/format';
 import { useT } from '@/modules/tutor/i18n';
 
 export type PlanRevisions = {
@@ -18,16 +18,16 @@ export type PlanRevisions = {
  * the Hub, with what the learner can change directly under each topic (skip
  * what they know, choose what comes next, take a finished one up again);
  * anything structural goes to the tutor, and the view says so, so there is
- * one answer to "the chatbot or the buttons?". The percentages stay, as in the Hub.
+ * one answer to "the chatbot or the buttons?". The counts stay, as in the Hub.
  */
 export function ReviseView({
   plan,
-  mastery,
+  state,
   revisions,
 }: {
   plan: LearningPlan;
   /** Absent when the learner model is hidden. */
-  mastery?: Record<string, TopicMastery>;
+  state?: TutorState;
   revisions: PlanRevisions;
 }) {
   const t = useT();
@@ -52,9 +52,9 @@ export function ReviseView({
             key={node.id}
             node={node}
             number={index + 1}
-            state={stepState(plan, node)}
+            step={stepState(plan, node)}
             waiting={waitingOn(plan, node)}
-            mastery={mastery?.[node.id]}
+            state={state}
             busy={busy === node.id}
             confirming={confirming === node.id}
             onConfirm={() => setConfirming(node.id)}
@@ -79,9 +79,9 @@ export function ReviseView({
 function ReviseItem({
   node,
   number,
-  state,
+  step,
   waiting,
-  mastery,
+  state,
   busy,
   confirming,
   onConfirm,
@@ -92,9 +92,9 @@ function ReviseItem({
 }: {
   node: LearningPlanNode;
   number: number;
-  state: StepState;
+  step: StepState;
   waiting: string[];
-  mastery?: TopicMastery;
+  state?: TutorState;
   busy: boolean;
   confirming: boolean;
   onConfirm: () => void;
@@ -104,19 +104,22 @@ function ReviseItem({
   onReopen: () => void;
 }) {
   const t = useT();
-  const percent = shownPercent(state, mastery);
+  const count = state && topicShown(state, node);
 
   return (
-    <PathStep state={state} number={number}>
+    <PathStep state={step} number={number}>
       <div className="hub-path__row is-static">
         <span className="hub-path__name">
           <Markdown inline content={node.name} />
         </span>
-        {percent != null && <span className="hub-path__pct">{formatPercent(percent / 100)}</span>}
+        {count && (
+          <span className="hub-path__count">
+            {t('hub.count', { shown: count.shown, count: count.total })}
+          </span>
+        )}
         <span className="hub-path__sub">
-          {percent != null && <Meter value={mastery!.confidence} />}
           <span className="hub-path__status">
-            <Markdown inline content={statusWords(state, false, waiting, node.completedHow)} />
+            <Markdown inline content={statusWords(step, false, waiting, node.completedHow)} />
           </span>
         </span>
       </div>
@@ -133,7 +136,7 @@ function ReviseItem({
         </div>
       ) : (
         <div className="hub-revise__actions">
-          {state === 'ready' && (
+          {step === 'ready' && (
             <button
               type="button"
               className="btn-outline btn-sm"
@@ -143,7 +146,7 @@ function ReviseItem({
               {t('revise.next')}
             </button>
           )}
-          {(state === 'ready' || state === 'current') && (
+          {(step === 'ready' || step === 'current') && (
             <button
               type="button"
               className="btn-outline btn-sm"
@@ -153,7 +156,7 @@ function ReviseItem({
               {t('revise.known')}
             </button>
           )}
-          {state === 'done' && (
+          {step === 'done' && (
             <button type="button" className="btn-outline btn-sm" disabled={busy} onClick={onReopen}>
               {t('revise.reopen')}
             </button>

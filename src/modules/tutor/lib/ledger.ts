@@ -25,8 +25,8 @@ export const LEDGER = {
   startedTopic: (topic: string) => t('ledger.started', { topic }),
   reopenedTopic: (topic: string) => t('ledger.reopened', { topic }),
   markedKnown: (topic: string) => t('ledger.markedKnown', { topic }),
-  contested: (direction: 'high' | 'low', topic: string) =>
-    t(direction === 'high' ? 'ledger.tooHigh' : 'ledger.tooLow', { topic }),
+  notSure: (line: string) => t('ledger.notSure', { line }),
+  knownLine: (line: string) => t('ledger.knownLine', { line }),
   clearedUp: (belief: string) => t('ledger.clearedUp', { idea: asTheirIdea(belief) }),
   review: (topics: string[]) => t('ledger.review', { topics: formatList(topics) }),
 } as const;

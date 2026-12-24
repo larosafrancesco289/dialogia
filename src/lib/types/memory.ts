@@ -48,8 +48,9 @@ export type LearningRecord = {
 export type LearningTopic = {
   name: string;
   state: 'done' | 'current' | 'ready' | 'locked';
-  /** The tutor's estimate, 0–100, once there is evidence for it. */
-  percent?: number;
+  /** How much of the topic the learner has shown, of all it asks for, once they have answered on it. */
+  shown?: number;
+  total?: number;
   /** Where the topic stands, in plain words ("Done", "Starts after Limits"). */
   status: string;
   /** When the learner last answered on it themselves. */

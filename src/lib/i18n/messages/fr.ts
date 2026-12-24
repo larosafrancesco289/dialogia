@@ -847,6 +847,7 @@ const messages: Translation<typeof en> = {
     'Les séances d’apprentissage apparaissent ici d’elles-mêmes, avec leur progression lue en direct dans la discussion.',
   'memory.record.finished': 'Terminée le {date}',
   'memory.record.progress': '{done} sur {count} faits · étudié pour la dernière fois le {date}',
+  'memory.record.shown': '{shown} sur {count} acquis',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey': 'Cette clé a été refusée. Vérifie-la dans Réglages › Connexions.',

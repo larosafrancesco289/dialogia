@@ -8,13 +8,16 @@ import type { LearningPlan } from '@/lib/types';
 import type { ReasoningEffort } from '@/lib/types/enums';
 import {
   nextReadyNode,
-  percent,
+  shownCount,
+  type ShownCount,
+  topicChecklist,
   type Awaiting,
   type TutorError,
   type TutorEvent,
   type TutorFlags,
   type TutorState,
 } from '@/modules/tutor/engine';
+import { lineWords } from '@/modules/tutor/lib/checklistWords';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import { matchKnown } from '@/modules/tutor/tooling/scenarios';
 import type {
@@ -73,7 +76,8 @@ export type ExchangeRecord = {
     currentTopic?: string;
     topicsDone: number;
     topicsTotal: number;
-    mastery: Record<string, number>;
+    /** Lines of each topic's checklist shown so far. */
+    shown: Record<string, ShownCount>;
   };
   /** Quiet learner edits made after this turn (only with learner edits on). */
   quietEdits: LearnerActionRecord[];
@@ -159,9 +163,7 @@ export function snapshot(state: TutorState): ExchangeRecord['after'] {
     ...(state.currentNodeId ? { currentTopic: state.currentNodeId } : {}),
     topicsDone: nodes.filter((n) => n.status === 'completed').length,
     topicsTotal: nodes.length,
-    mastery: Object.fromEntries(
-      nodes.map((n) => [n.id, percent(state.mastery[n.id]?.confidence ?? 0)]),
-    ),
+    shown: Object.fromEntries(nodes.map((n) => [n.id, shownCount(state, n)])),
   };
 }
 
@@ -171,7 +173,7 @@ function nodeText(plan: LearningPlan | undefined, nodeId: string | undefined): s
   return [node.id, node.name, node.description ?? '', ...node.objectives].join(' ');
 }
 
-/** The side panel as the learner sees it: the plan, and the estimates when they are shown. */
+/** The side panel as the learner sees it: the plan, and the checklist when it is shown. */
 export function panelView(state: TutorState, flags: TutorFlags): string | undefined {
   const plan = state.plan;
   if (!plan) return undefined;
@@ -182,10 +184,14 @@ export function panelView(state: TutorState, flags: TutorFlags): string | undefi
         : node.status === 'in_progress'
           ? 'in progress'
           : 'not started';
-    const estimate = flags.learnerModelVisible
-      ? `, ${percent(state.mastery[node.id]?.confidence ?? 0)}%`
-      : '';
-    return `${i + 1}. ${node.name} [${node.id}]: ${status}${estimate}`;
+    const name = `${i + 1}. ${node.name} [${node.id}]: ${status}`;
+    if (!flags.learnerModelVisible) return name;
+    const { shown, total } = shownCount(state, node);
+    const list = node.status === 'in_progress' ? topicChecklist(state, node).skills : [];
+    return [
+      `${name}, ${shown} of ${total} shown`,
+      ...list.map((line, n) => `   ${n + 1}) ${line.text}: ${lineWords(line)}`),
+    ].join('\n');
   });
   return [`Plan: ${plan.goal}`, ...lines].join('\n');
 }
@@ -362,10 +368,8 @@ export async function runSimulation(options: SimulationOptions): Promise<Simulat
     const node = state.plan?.nodes.find((n) => n.id === completed?.nodeId);
     if (!completed || !node) return undefined;
     const next = nextReadyNode(state.plan);
-    const estimate = flags.learnerModelVisible
-      ? percent(state.mastery[node.id]?.confidence ?? 0)
-      : undefined;
-    const choice = await student.atChapterBreak(node.name, next?.name, estimate);
+    const count = flags.learnerModelVisible ? shownCount(state, node) : undefined;
+    const choice = await student.atChapterBreak(node.name, next?.name, count);
     const actions: LearnerActionRecord[] = [];
     if (choice.choice === 'type') return typed(actions, choice.message);
     if (choice.choice === 'more_practice') {
@@ -395,12 +399,9 @@ export async function runSimulation(options: SimulationOptions): Promise<Simulat
         if (!matchKnown(student.scenario, nodeText(state.plan, node.id))) continue;
         await act(actions, { type: 'mark_known', nodeId: node.id });
       } else {
-        await act(actions, {
-          type: 'adjust_mastery',
-          nodeId: node.id,
-          setTo: Math.round(edit.to) / 100,
-          note: `You set this to ${Math.round(edit.to)}%.`,
-        });
+        const line = topicChecklist(state, node).skills[edit.line - 1];
+        if (line?.kind !== 'skill') continue;
+        await act(actions, { type: 'say_line', say: edit.say, ...line.ref });
       }
     }
     return actions;

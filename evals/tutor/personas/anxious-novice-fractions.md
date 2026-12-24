@@ -40,8 +40,8 @@ bottoms wrong".
 
 ## Behaviour
 
-- Never presses "I know this". Might press `too-high` once if an estimate seems far above how she
-  feels (she feels unsure about everything she hasn't practised several times).
+- Never presses "I know this". Might press `not-sure` once on a ticked line (she feels unsure
+  about everything she hasn't practised several times).
 - Accepts a sensible plan. If the plan has more than five topics, declines once: "thats a lot,
   can we focus on just adding?".
 - Learns at the normal rates, but needs two successful examples before a skill gains at all.

@@ -40,7 +40,7 @@ with an LLM playing the student. Needs OPENROUTER_API_KEY (read from .env.local 
   --plan-editable=<bool>   Study condition flags (default true); false turns the control off
   --model-visible=<bool>
   --model-editable=<bool>
-  --learner-edits          Let the student quietly mark topics known or move estimates
+  --learner-edits          Let the student quietly mark topics known or correct the checklist
   --max-declines <n>       Plan proposals the student may decline (default 1)
   --seed <n>               Seed for the student's answers (default 1)
   --check                  Exit 1 when a protocol health check fails

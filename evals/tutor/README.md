@@ -85,11 +85,12 @@ adds little, and the same question again teaches nothing
 once its answer was seen. Bored learners leave.
 
 `learner/outcome.json` holds the result: `gain`, the mean change in the chance of a right answer over
-all the persona's skills, and `gainWeekLater`, what is left after seven days. Prefer the second. It
-also says how far to trust the session: `redone` messages were sent back once for straying from the
+all the persona's skills, and `gainWeekLater`, what is left after seven days. Prefer the second.
+`goalGain` and `goalGainWeekLater` say the same of the one skill the persona came for (`goal` in
+`learners.json`): a lesson can gain on much and never reach it. It also says how far to trust the session: `redone` messages were sent back once for straying from the
 brief, `slips` out of `checked` typed answers strayed even so, and `offList` questions tested none of
 the persona's skills (they are answered at its average ability and count towards no gain). `learner/moves.jsonl` has every
-reading and brief. `truth.jsonl` keeps its shape, so judges work as before, and `summarize` adds both gains.
+reading and brief. `truth.jsonl` keeps its shape, so judges work as before, and `summarize` adds the gains.
 
 What it is not: the sizes in `RATES` are judgements put in a sensible order, not fitted to real
 students, so read a gain as "more or less than the other tutor", never as points a person would gain.
@@ -122,6 +123,9 @@ marker (`agent/marker.ts`) over `marker/cases.jsonl`: 100 answers from simulated
 2026, each marked by a Claude model reading it before the marker saw any of them. `truth.results`
 lists every result that reading would accept, and `helped` is null where it is arguable. The report counts
 apart the mistakes that matter most: ticks a learner did not earn.
+
+Three of the cases, first marked `none`, became `unsure` when the marker learned to tell "I don't know" from
+small talk, after the first lessons on the checklist.
 
 First run, Haiku 5.5, 24 December 2026, $0.08 for both efforts:
 

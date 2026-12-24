@@ -1,5 +1,5 @@
 // A whole tutor lesson, clicked through as a learner would, at the size the project sets: the
-// opening questions, a plan, a quiz with a mistake in it, another, the end of a topic and the
+// opening questions, a plan, a quiz with a mistake in it, another, a typed answer, the end of a topic and the
 // start of the next. The mock plays the tutor (mock/tutor.ts); the app's part is all real.
 
 import type { Page } from '@playwright/test';
@@ -55,21 +55,29 @@ export function defineLesson() {
     await expect(missed.getByText('Right answer')).toBeVisible();
     await expect(main.getByText('Answered the quiz: 1 of 2 right')).toBeVisible();
 
-    // Under the reply, a line; behind it the reason, and the learner's say on the estimate.
+    // Under the reply, what it did to the checklist.
     const note = page.getByRole('complementary', { name: 'What the tutor noted' }).last();
-    await expect(note.getByText('Seems wrong?')).toHaveCount(0);
-    await note.getByRole('button', { name: /^Why \d+%$/ }).click();
-    await expect(note.getByText('Got 1 of 2 quiz questions right.')).toBeVisible();
-    await expect(note.getByRole('button', { name: 'Too low' })).toBeVisible();
+    await expect(note.getByRole('button', { name: /^Undo an operation Not yet$/ })).toBeVisible();
 
     const third = await answer(page, 'What undoes halving?', 'Doubling', 'Correct');
     await third.getByRole('button', { name: 'Next' }).click();
     await answer(page, 'What undoes subtracting 5?', 'Adding 5', 'Correct');
     await expect(main.getByText('Answered the quiz: 2 of 2 right')).toBeVisible();
 
-    // The tutor closes the topic, on its second try, and the learner goes on.
+    if (!isPhone(page)) {
+      // A line of the Learning Hub opens on the learner's own answers.
+      const hub = page.locator('.learning-panel');
+      await hub.getByRole('button', { name: /^Undo an operation Right once/ }).click();
+      await expect(hub.getByText('“Doubling again”')).toBeVisible();
+    }
+
+    // A second right answer, in words: the tutor closes the topic, on its second try, and the
+    // mark that comes after its reply ticks the line. The learner goes on.
+    await send(page, 'You multiply by 4');
     const seam = page.getByRole('region', { name: 'End of topic: Inverse operations' });
     await expect(seam.getByText('Topic 1 of 2 finished')).toBeVisible();
+    await expect(seam.getByText(/^1 of 1 shown\./)).toBeVisible();
+    await expect(note.getByText('Right twice on your own')).toBeVisible();
     await seam.getByRole('button', { name: 'Go on: One-step equations' }).click();
     await expect(main.getByText('Going on: One-step equations')).toBeVisible();
     await expect(main.getByText('To solve x + 3 = 7, undo the adding.')).toBeVisible();
@@ -79,6 +87,7 @@ export function defineLesson() {
     await expect(main.getByText('Answered the quiz: 1 of 2 right')).toBeVisible();
     if (!isPhone(page)) {
       await expect(page.getByText('1 of 2 topics done')).toBeVisible();
+      await expect(page.getByText('1 of 2 shown', { exact: true })).toBeVisible();
     }
   });
 }

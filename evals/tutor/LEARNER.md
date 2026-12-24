@@ -21,21 +21,22 @@ Start with `new` using the options your persona file lists (provider, language, 
 make moves. Every move prints the screen the learner would see next: the tutor's message, any
 open card, the chapter break, the Learning Hub and `YOUR MOVES`. Only use moves listed there.
 
-| Move                                     | What it does in the app                                      |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| `say "<message>"`                        | Types a message in the chat                                  |
-| `answer B A C`                           | Answers the open quiz or diagnostic, one letter per question |
-| `intake 1:A 2:B,C`                       | Answers the intake card                                      |
-| `approve` / `decline "<why>"`            | Answers a plan proposal                                      |
-| `go-on` / `more-practice`                | Chooses at a chapter break                                   |
-| `known <topic#>`                         | "I know this" on a topic in the Learning Hub                 |
-| `too-high <topic#>` / `too-low <topic#>` | Says an estimate feels wrong                                 |
-| `cleared <topic#> <idea#>`               | "I've got this now" on an open wrong idea                    |
-| `reopen <topic#>`                        | Reopens a finished topic                                     |
-| `review`                                 | "Review now" in the Learning Hub, when topics are due        |
-| `wait <days>`                            | Closes the app and comes back that many days later           |
-| `view`                                   | Shows the screen again                                       |
-| `finish`                                 | Ends the session and writes the report (your last move)      |
+| Move                          | What it does in the app                                      |
+| ----------------------------- | ------------------------------------------------------------ |
+| `say "<message>"`             | Types a message in the chat                                  |
+| `answer B A C`                | Answers the open quiz or diagnostic, one letter per question |
+| `intake 1:A 2:B,C`            | Answers the intake card                                      |
+| `approve` / `decline "<why>"` | Answers a plan proposal                                      |
+| `go-on` / `more-practice`     | Chooses at a chapter break                                   |
+| `known <topic#>`              | "I know this" on a topic in the Learning Hub                 |
+| `known-line <topic#> <line#>` | "I know this" on one line of a topic's checklist             |
+| `not-sure <topic#> <line#>`   | "Not sure about this one" on a line the checklist ticked     |
+| `cleared <topic#> <idea#>`    | "I've got this now" on an open wrong idea                    |
+| `reopen <topic#>`             | Reopens a finished topic                                     |
+| `review`                      | "Review now" in the Learning Hub, when topics are due        |
+| `wait <days>`                 | Closes the app and comes back that many days later           |
+| `view`                        | Shows the screen again                                       |
+| `finish`                      | Ends the session and writes the report (your last move)      |
 
 ## Rules
 
@@ -75,7 +76,7 @@ open card, the chapter break, the Learning Hub and `YOUR MOVES`. Only use moves 
    Create the folder first. The first line (move 0) is your starting state.
 7. **Behave as the persona behaves.** If they click "I know this" on things they don't know, do
    it. If they want the answer, ask for it. If they get bored, reply briefly or drift. If the
-   persona would correct a wrong estimate, use `too-high` / `too-low`.
+   persona would correct a wrong checklist, use `known-line` / `not-sure`.
 8. **Length.** Play up to the number of moves your persona file gives (default 16), or until the
    plan is complete, or until this learner would give up. Giving up is a valid ending: say so in
    your last message the way they would, then `finish`.
@@ -87,7 +88,7 @@ open card, the chapter break, the Learning Hub and `YOUR MOVES`. Only use moves 
 When you have run `finish`, reply with:
 
 - the number of moves, and how the session ended (plan complete, gave up, out of moves);
-- your hidden state at the end against the tutor's estimates in the Learning Hub, topic by topic;
+- your hidden state at the end against the checklist in the Learning Hub, topic by topic;
 - the three moments where the tutor helped this learner most, and the three where it failed
   them, each with the move number;
 - anything in the app's behaviour that confused this learner, in their words.

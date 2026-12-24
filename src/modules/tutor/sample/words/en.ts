@@ -5,7 +5,7 @@
 const en = {
   // The question everything turns on
   'open.about':
-    'This is a sample lesson. My part was written in advance, so you answer by choosing a reply. The plan, the quiz and the estimates work as they do in a real lesson.',
+    'This is a sample lesson. My part was written in advance, so you answer by choosing a reply. The plan, the quiz and the list of what you’ve shown work as they do in a real lesson.',
   'open.question':
     'Here is the question: **why is it warmer in summer than in winter?** Choose what you really think. A wrong idea is a good place to start.',
   'reply.distance': 'The Earth is closer to the Sun in summer.',
@@ -24,13 +24,11 @@ const en = {
   'plan.warm': 'What makes summer warm',
   'plan.warm.distance': 'Check whether distance from the Sun can explain the seasons',
   'plan.warm.height': 'Explain how the height of the Sun changes how much it warms the ground',
+  'plan.warm.mixup': 'You thought the Earth is closer to the Sun in summer.',
   'plan.days': 'Long days and short days',
   'plan.days.why': 'Explain why summer days are longer than winter days',
   'plan.world': 'Seasons around the world',
   'plan.world.equator': 'Explain why places on the equator have hardly any seasons',
-  'start.distance': 'You said the Earth is closer to the Sun in summer.',
-  'start.tilt': 'You said the seasons come from the Earth’s tilt.',
-  'start.unsure': 'You said you weren’t sure.',
 
   // Testing the idea that distance makes summer
   'test.distance': 'Let’s test your idea.',
@@ -52,7 +50,6 @@ const en = {
   // What each of those answers showed
   'seen.says':
     'Right. Distance would warm the whole Earth at once, so it can’t be what makes summer. In fact, the Earth is closest to the Sun in early January, in the middle of Italy’s winter.',
-  'seen.note': 'You saw that distance would give Italy and Australia summer at the same time.',
   'closer.says':
     'That’s a clever idea, and a common one. But leaning brings that half closer by only a few thousand kilometres, and the Sun is about 150 million kilometres away. The difference is far too small to feel. In fact, the Earth is closest to the Sun in early January, in the middle of Italy’s winter.',
   'closer.idea':
@@ -61,7 +58,6 @@ const en = {
     'Let’s take it slowly. If being closer made summer, the whole Earth would get closer together, and everyone would have summer at once. But Australia has winter while Italy has summer. So something else must be different between the two halves.',
   'higher.says':
     'Yes, and that’s the part most people miss. Distance hardly matters: the Earth is closest to the Sun in early January, in the middle of Italy’s winter.',
-  'higher.note': 'You explained that a higher Sun sends its light more directly.',
   'only.says':
     'That’s a good start. The tilt matters because it changes how high the Sun climbs in the sky.',
 
@@ -72,10 +68,8 @@ const en = {
   'reply.same': 'It only moves. The light is just as strong.',
   'spreads.says':
     'Exactly. The high summer Sun is the lamp pointing straight down. The low winter Sun is the lamp at a slant: the same light, spread over more ground.',
-  'spreads.note': 'You worked out that slanted light spreads over more ground.',
   'same.says':
     'Look at the shape of the patch. Straight down, it’s a small circle. At a slant, it stretches into a long oval. The same light now covers more of the table, so each spot gets less. The low winter Sun does this to the ground.',
-  'same.note': 'You expected slanted light to be as strong as light from straight above.',
 
   // The quiz
   'quiz.intro':
@@ -94,20 +88,20 @@ const en = {
   'quiz.january.why':
     'Being a little closer makes little difference. A low Sun and short days matter much more.',
 
-  // The estimate, which the learner can correct
+  // The count, which the learner can correct
   'estimate.both': 'Both right, and you did those on your own.',
   'estimate.one': 'One right, and one to look at again. The card shows why.',
   'estimate.none': 'Those were hard. The card shows why for each one.',
-  'estimate.cleared': 'I’ve also marked the idea about leaning closer as cleared up.',
-  'estimate.now': 'I now put you at **{percent}** on this topic.',
+  'estimate.now':
+    'That makes **{shown} of {total}** shown in this topic. You can see the list, with your answers, in the {hub}.',
   'estimate.ask':
-    'That is an estimate, and I can be wrong: you know things about your own understanding that I can’t see. Does it seem right to you?',
+    'I mark the answers, and I can be wrong: you know things about your own understanding that I can’t see. Does it seem right to you?',
   'reply.agree': 'That seems about right.',
-  'reply.tooHigh': 'It feels too high.',
-  'reply.tooLow': 'It feels too low.',
-  'reply.how': 'How did you get that number?',
+  'reply.notSure': 'I’m not sure about one of those yet.',
+  'reply.knowMore': 'I know more than it says.',
+  'reply.how': 'How does it count?',
   'how.says':
-    'Each answer moved it. A right answer in a quiz moves it up a little. Using an idea on something new moves it up more. A wrong answer brings it down. In the {hub} you can open the topic, see every step, and correct it at any time.',
+    'Two right answers on your own, in separate turns, tick a line. A wrong answer doesn’t, and neither does one I helped you with. In the {hub} you can open a line, read the answers behind it, and say so if it’s wrong.',
   'how.ask': 'So, does it seem right?',
 
   // Where it ends
@@ -115,14 +109,14 @@ const en = {
   'agree.practice':
     'Good, then we agree. Next we would practice this a little more before moving on.',
   'lowered.says':
-    'Noted: it’s {percent} now. How sure you feel counts too, so we would practice this more before moving on.',
+    'Noted: that one is open again, so it’s {shown} of {total} now. How sure you feel counts too, so we would practice this more before moving on.',
   'raised.says':
-    'Noted: it’s {percent} now. I would check that with a harder question soon, but your word counts.',
+    'Noted: I would take your word for that one and not ask it again. The count stays at {shown} of {total}, because it only counts what you showed.',
   'end.says':
     'That is the end of the sample. In a real lesson you write your own answers, choose any subject, and can add your own notes.',
 
   // Something done in the interface that the script did not ask for
-  'aside.estimate': 'Noted: it’s {percent} now.',
+  'aside.estimate': 'Noted: it’s {shown} of {total} now.',
   'aside.other': 'Noted.',
   'aside.carryOn': 'Let’s carry on from where we were.',
 } as const;

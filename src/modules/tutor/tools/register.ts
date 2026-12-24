@@ -4,7 +4,6 @@
 
 import {
   TOOL_ENDS_TURN,
-  TOOL_KEEPS_RECORD,
   TUTOR_TOOLS,
   cardIntroduction,
   TUTOR_TOOL_NAMES,
@@ -16,6 +15,8 @@ import {
   type TutorEvent,
   type TutorToolName,
 } from '@/modules/tutor/engine';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
+import { typedAnswer } from '@/modules/tutor/agent/marking';
 import { tutorStore } from '@/modules/tutor/store/access';
 import { registerTool, type PlanningToolHandler } from '@/lib/tools/registry';
 import type { ToolExecutionContext, ToolResult } from '@/lib/tools/execution';
@@ -80,14 +81,12 @@ function createHandler(name: TutorToolName): PlanningToolHandler {
     const refuse = (error: TutorError) => {
       const result = tutorToolError(error) as ToolResult;
       log.error(result, error.message, roundMeta ? { ...roundMeta } : undefined);
-      const quiet = TOOL_KEEPS_RECORD[name] && QUIET_REFUSALS.has(error.code);
       return {
         aggregatedResults,
         usedTool: false,
         usedContentTool: false,
         result,
         replay,
-        ...(quiet ? { quiet: true } : {}),
       };
     };
 
@@ -108,6 +107,10 @@ function createHandler(name: TutorToolName): PlanningToolHandler {
     const outcome = await store.dispatchTutor(context.chatId, parsed.command, {
       by: 'tutor',
       messageId: context.assistantMessage.id,
+      answering: !!typedAnswer(
+        getMessagesForChat(context.get(), context.chatId),
+        context.assistantMessage.id,
+      ),
     });
     if (!outcome.ok) return refuse(outcome.error);
     followPreview(context, outcome.events);
@@ -126,30 +129,11 @@ function createHandler(name: TutorToolName): PlanningToolHandler {
       usedContentTool: endsTurn,
       result,
       endsTurn: endsTurn ? ('after_text' as const) : false,
-      ...(TOOL_KEEPS_RECORD[name] ? { quiet: true } : {}),
       ...(resultBeforeText ? { resultBeforeText } : {}),
       replay,
     };
   };
 }
-
-/**
- * Within a round: evidence first (the answer it records was given on the topic
- * as it stood), then the misconceptions it may show gone, then the moves
- * between topics, in the order the model made them.
- */
-const TOOL_ORDER: Partial<Record<TutorToolName, number>> = {
-  resolve_misconception: 1,
-  complete_topic: 2,
-  start_topic: 2,
-};
-
-/**
- * Refusals of a record-keeping call that ask nothing of this turn: the reply
- * already written stands, and the refusal reaches the tutor with the round on
- * its next turn. Reopening the turn for them only gets the reply written twice.
- */
-const QUIET_REFUSALS = new Set<TutorError['code']>(['needs_evidence', 'wrong_phase']);
 
 let registered = false;
 
@@ -172,7 +156,6 @@ export function registerTutorTools(): void {
         kind: TOOL_ENDS_TURN[name] ? 'content' : 'action',
         logCategory: 'tutor',
         replay: true,
-        ...(TOOL_ORDER[name] ? { order: TOOL_ORDER[name] } : {}),
       },
       handler: createHandler(name),
     });

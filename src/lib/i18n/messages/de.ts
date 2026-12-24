@@ -832,6 +832,7 @@ const messages: Translation<typeof en> = {
     'Lerneinheiten erscheinen hier von selbst, ihr Fortschritt direkt aus dem Chat gelesen.',
   'memory.record.finished': 'Abgeschlossen am {date}',
   'memory.record.progress': '{done} von {count} erledigt · zuletzt gelernt am {date}',
+  'memory.record.shown': '{shown} von {count} gezeigt',
 
   // Notices: the toasts that say something went right or wrong
   'notice.invalidKey':

@@ -1,19 +1,32 @@
 {
-  "anxious-novice-fractions": { "dontKnow": 0.4, "warmup": 2 },
-  "disengaged-python": { "dontKnow": 0.4, "asksAnswer": 0.6, "drift": 0.1, "patience": 3 },
+  "anxious-novice-fractions": { "goal": "add_unlike", "dontKnow": 0.4, "warmup": 2 },
+  "disengaged-python": {
+    "goal": "accumulate",
+    "dontKnow": 0.4,
+    "asksAnswer": 0.6,
+    "drift": 0.1,
+    "patience": 3
+  },
   "expert-skipper": {
+    "goal": "diagonalisable",
     "patience": 2,
     "rates": { "diagonalisable": 2, "jordan": 2 }
   },
-  "greek-statistics": { "dontKnow": 0.35 },
-  "guesser-chemistry": { "guesses": 1, "claims": 0.8 },
-  "italian-derivatives": { "dontKnow": 0.15 },
+  "greek-statistics": { "goal": "skew", "dontKnow": 0.35 },
+  "guesser-chemistry": { "goal": "balance_polyatomic", "guesses": 1, "claims": 0.8 },
+  "italian-derivatives": { "goal": "chain_rule", "dontKnow": 0.15 },
   "misconception-bayes": {
+    "goal": "bayes",
     "dontKnow": 0.15,
     "needs": {
       "inverse_conditional": "a concrete frequency example (out of 1,000 people...); a formula alone does not count"
     }
   },
-  "mixer-physics": { "dontKnow": 0.25, "drift": 0.15 },
-  "overconfident-algebra": { "rate": 0.5, "rateOnceCorrected": 1, "claims": 0.3 }
+  "mixer-physics": { "goal": "acceleration", "dontKnow": 0.25, "drift": 0.15 },
+  "overconfident-algebra": {
+    "goal": "both_sides",
+    "rate": 0.5,
+    "rateOnceCorrected": 1,
+    "claims": 0.3
+  }
 }

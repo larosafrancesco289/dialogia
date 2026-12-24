@@ -22,8 +22,8 @@ export async function playMove(run: StepRun, move: string, rest: string[]): Prom
       return await run.morePractice();
     case 'known':
     case 'reopen':
-    case 'too-high':
-    case 'too-low':
+    case 'known-line':
+    case 'not-sure':
     case 'cleared':
       return await run.hub(move, rest[0] ?? '', rest[1]);
     case 'review':

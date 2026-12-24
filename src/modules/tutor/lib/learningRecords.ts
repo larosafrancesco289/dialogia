@@ -1,6 +1,6 @@
 // Module: tutor/lib/learningRecords
 // Responsibility: A tutor chat as memory's Learning folder shows it: the plan's
-// path and the tutor's estimates, read from the chat's own log each time.
+// path and what is shown of it, read from the chat's own log each time.
 
 import type { Chat, LearningRecord } from '@/lib/types';
 import type { TutorState } from '@/modules/tutor/engine/state';
@@ -8,7 +8,7 @@ import type { TutorSession } from '@/modules/tutor/store/tutorSlice';
 import { isSharedTutorChat } from '@/modules/tutor/store/selectors';
 import { dueTopics, lastStudiedAt, nextReadyNode } from '@/modules/tutor/engine';
 import { stepState, waitingOn } from '@/modules/tutor/components/learning-panel/PlanPath';
-import { shownPercent, statusWords } from '@/modules/tutor/lib/topicStatus';
+import { statusWords, topicShown } from '@/modules/tutor/lib/topicStatus';
 
 /** The chat's record at `now`, or undefined while it has no approved plan. */
 export function learningRecord(
@@ -28,12 +28,13 @@ export function learningRecord(
     finished: plan.nodes.every((node) => node.status === 'completed'),
     topics: plan.nodes.map((node) => {
       const step = stepState(plan, node);
-      const percent = shownPercent(step, state.mastery[node.id]);
+      // A topic not started has nothing to count: its status says so.
+      const count = step === 'done' || step === 'current' ? topicShown(state, node) : undefined;
       const studied = lastStudiedAt(state, node.id);
       return {
         name: node.name,
         state: step,
-        ...(percent != null ? { percent } : {}),
+        ...(count ?? {}),
         status: statusWords(step, node.id === upNextId, waitingOn(plan, node), node.completedHow),
         ...(studied != null ? { lastStudiedAt: studied } : {}),
         ...(due.has(node.id) ? { dueForReview: true } : {}),

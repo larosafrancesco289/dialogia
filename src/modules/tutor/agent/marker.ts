@@ -17,7 +17,7 @@ export type MarkerInput = {
   reply: string;
 };
 
-const RESULTS = ['right', 'partly', 'wrong', 'none'] as const;
+const RESULTS = ['right', 'partly', 'wrong', 'unsure', 'none'] as const;
 export type MarkResult = (typeof RESULTS)[number];
 
 export type Mark = {
@@ -28,6 +28,8 @@ export type Mark = {
   line?: string;
   /** Listed mix-ups the answer shows. */
   mixups: string[];
+  /** Listed mix-ups the question would have caught. */
+  tested: string[];
   /** A mistaken belief the answer shows that is not on the list, put to the learner. */
   newMixup?: string;
 };
@@ -38,17 +40,19 @@ Work out the right answer to the tutor's question yourself, every step and every
 
 Answer with one JSON object and nothing else:
 
-{"working": "<the right answer to each part, and what the learner gave, in a few words of plain text>", "result": "right", "helped": false, "line": "<id or null>", "mixups": [], "new_mixup": null}
+{"working": "<the right answer to each part, and what the learner gave, in a few words of plain text>", "result": "right", "helped": false, "line": "<id or null>", "mixups": [], "tested": [], "new_mixup": null}
 
 - result, for the whole of what the tutor asked:
   - "right": every part asked for is answered correctly. Wording, spelling, tone and "is that right?" don't matter, nor does leaving out an explanation when the answer itself is right.
   - "partly": some parts right and others wrong or missing, or the right idea with a wrong final answer.
   - "wrong": the answer, or its main step, is wrong.
-  - "none": nothing to mark. They said they don't know, asked for the answer, asked something else, or talked about something else, or the tutor had asked nothing.
+  - "unsure": no answer to the tutor's question, because they say they don't know, or ask for the answer, for help or to be shown.
+  - "none": nothing to mark. They asked or talked about something else, or the tutor had asked nothing.
 - helped: true when the tutor's message had already given the learner the move they then made: it stated the answer or part of it, said which step to fix and how, or led them through this very problem step by step. false when the tutor set a new problem and left the move to the learner, even if the same message explained the rule or worked a different example.
 - line: the id of the skill on the checklist that the question tests, or null when none fits.
 - mixups: ids of listed mix-ups that this answer itself shows. Leave out one the learner has just got past.
-- new_mixup: a mistaken belief behind a wrong answer that is not on the list, written to the learner as "You thought ...". null for a slip, a guess or a gap.`;
+- tested: ids of listed mix-ups the question would have caught: someone who still believed it would have answered this question wrong. Leave out any that would lead to the same answer as the right idea.
+- new_mixup: a mistaken belief behind a wrong answer that is not on the list, written to the learner as "You thought ...", in the language the lesson is in. null for a slip, a guess or a gap.`;
 
 export function markerMessages({ lines, question, answer, reply }: MarkerInput): ModelMessage[] {
   const listed = lines
@@ -71,16 +75,17 @@ export function parseMark(text: string, lines: readonly MarkerLine[]): Mark | un
   const known = (id: unknown, kind: MarkerLine['kind']) =>
     lines.find((line) => line.kind === kind && line.id === id)?.id;
   const line = known(raw.line, 'skill');
-  const mixups = (Array.isArray(raw.mixups) ? raw.mixups : []).flatMap(
-    (id) => known(id, 'mixup') ?? [],
-  );
+  const listed = (ids: unknown) => [
+    ...new Set((Array.isArray(ids) ? ids : []).flatMap((id) => known(id, 'mixup') ?? [])),
+  ];
   const newMixup = typeof raw.new_mixup === 'string' ? raw.new_mixup.trim() : '';
   return {
     result,
     // Credit needs a plain "false": anything unclear counts as help.
     helped: raw.helped !== false,
     ...(line ? { line } : {}),
-    mixups: [...new Set(mixups)],
+    mixups: listed(raw.mixups),
+    tested: listed(raw.tested),
     ...(newMixup ? { newMixup } : {}),
   };
 }

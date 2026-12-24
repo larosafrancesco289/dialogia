@@ -28,6 +28,8 @@ export type Traits = {
   rates?: Record<string, number>;
   /** Right answers on a skill before practising it teaches anything. */
   warmup?: number;
+  /** The skill it came for. */
+  goal?: string;
   /** What a challenge must contain before it shakes a wrong idea. */
   needs?: Record<string, string>;
 };

@@ -4,6 +4,7 @@
 
 import type { ModuleComposeArgs, ModuleComposeContribution } from '@/lib/modules';
 import { memoryOnInChat } from '@/lib/memory/notebook';
+import { getMessagesForChat } from '@/lib/messages/transcripts';
 import type { Message } from '@/lib/types';
 import {
   learnerChangesSince,
@@ -11,7 +12,9 @@ import {
   TUTOR_TOOL_DEFINITIONS,
   tutorStateNote,
   type TutorEvent,
+  type TutorState,
 } from '@/modules/tutor/engine';
+import { markSettled } from '@/modules/tutor/agent/marking';
 import { tutorLanguagePrompt, tutorSystemPrompt } from '@/modules/tutor/agent/systemPrompt';
 import { appLanguageForModel } from '@/lib/i18n/state';
 import { tutorLearningRecords } from '@/modules/tutor/lib/learningRecords';
@@ -34,6 +37,24 @@ export function learnerChangesBaseline(priorMessages: Message[], events: TutorEv
   return imported?.seq ?? 0;
 }
 
+/** Messages typed past an open first plan after which the app begins it. */
+const TYPED_PAST_PLAN = 2;
+
+/**
+ * A first plan the learner neither approved nor declined while they went on
+ * with the lesson. Without a plan nothing is marked or paced. The first message
+ * past it may be about the plan; by the second, the tutor has answered that.
+ */
+export function ignoredProposal({ plan, proposal }: TutorState, messages: readonly Message[]) {
+  if (plan || !proposal) return undefined;
+  const at = messages.findIndex((message) => message.id === proposal.messageId);
+  if (at < 0) return undefined;
+  const typed = messages
+    .slice(at + 1)
+    .filter((message) => message.role === 'user' && !message.ledger && message.content.trim());
+  return typed.length >= TYPED_PAST_PLAN ? proposal : undefined;
+}
+
 export async function buildTutorComposeContribution({
   chat,
   ui,
@@ -44,7 +65,18 @@ export async function buildTutorComposeContribution({
   if (!settings.tutorEnabled) return undefined;
 
   const tutor = tutorStore(store?.get);
-  const session = tutor ? await tutor.ensureTutorSession(chat.id) : EMPTY_TUTOR_SESSION;
+  await markSettled(chat.id);
+  let session = tutor ? await tutor.ensureTutorSession(chat.id) : EMPTY_TUTOR_SESSION;
+  const ignored = store && ignoredProposal(session.state, getMessagesForChat(store.get(), chat.id));
+  if (tutor && ignored) {
+    const { proposalId, messageId } = ignored;
+    await tutor.dispatchTutor(
+      chat.id,
+      { by: 'app', type: 'start_plan', proposalId },
+      { by: 'app', messageId },
+    );
+    session = await tutor.ensureTutorSession(chat.id);
+  }
   const { state, events } = session;
   const flags = resolveTutorFlags(chat.settings.features.tutor);
   const since = learnerChangesBaseline(priorMessages, events);

@@ -2,9 +2,9 @@
 // Responsibility: the pure tutor core. State is `fold(events)`; every change goes through `decide`.
 
 export * from '@/modules/tutor/engine/branch';
+export * from '@/modules/tutor/engine/checklist';
 export * from '@/modules/tutor/engine/commands';
 export * from '@/modules/tutor/engine/events';
-export * from '@/modules/tutor/engine/explain';
 export * from '@/modules/tutor/engine/flags';
 export * from '@/modules/tutor/engine/fold';
 export * from '@/modules/tutor/engine/log';

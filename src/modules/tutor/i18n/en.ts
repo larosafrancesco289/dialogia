@@ -1,6 +1,6 @@
 // The tutor's source catalogue, in English (see src/lib/i18n/messages/en.ts
 // for the conventions). Plain words for learners who are not technical: say
-// every state as it is, keep percentages visible, no ornament to decode.
+// every state as it is, keep counts visible, no ornament to decode.
 
 const en = {
   // How a topic stands
@@ -18,15 +18,26 @@ const en = {
   'hub.topicsDone': { one: '{done} of {count} topic done', other: '{done} of {count} topics done' },
   'hub.hours': { one: 'about {count} hour in all', other: 'about {count} hours in all' },
   'hub.hint':
-    'Each percentage is the tutor’s estimate of how well you know that topic. Open a topic to see why.',
+    'A line is ticked once you’ve got it right twice on your own, in separate answers. Open one to read your answers.',
   'hub.hintCorrect':
-    'Each percentage is the tutor’s estimate of how well you know that topic. Open a topic to see why, or to correct it.',
+    'A line is ticked once you’ve got it right twice on your own, in separate answers. Open one to read your answers, or to say where the list is wrong.',
+  'hub.count': '{shown} of {count}',
+  'hub.shown': '{shown} of {count} shown',
+  'hub.goal': 'What you came for',
+  'hub.goalNext': 'You’re about to try it.',
+  'hub.goalIn': {
+    one: 'You’ll try it within {count} more answer.',
+    other: 'You’ll try it within {count} more answers.',
+  },
+  'hub.mixups': {
+    one: '{count} common mix-up still to check here. You’ll see it only if it shows in an answer.',
+    other:
+      '{count} common mix-ups still to check here. You’ll see one only if it shows in an answer.',
+  },
+  'hub.before': 'From before this list',
+  'hub.notSure': 'Not sure about this one',
   'hub.toClear': { one: '{count} thing to clear up', other: '{count} things to clear up' },
   'hub.objectives': 'You’ll be able to',
-  'hub.seemsWrong': 'Seems wrong?',
-  'hub.correct': 'Correct the estimate',
-  'hub.tooHigh': 'Too high',
-  'hub.tooLow': 'Too low',
   'hub.toClearLabel': 'To clear up',
   'hub.gotIt': 'I’ve got this now',
   'hub.startsOnce': 'Starts once you’ve finished {topics}.',
@@ -40,28 +51,38 @@ const en = {
   'hub.done': 'Done',
   'hub.editPlan': 'Edit plan',
 
+  // A line of a topic's checklist: where it stands, and how each answer on it went
+  'line.unasked': 'Not asked yet',
+  'line.now': 'Being asked now',
+  'line.notYet': 'Not yet',
+  'line.partly': 'Partly right so far',
+  'line.helped': 'Right, with help',
+  'line.once': 'Right once on your own',
+  'line.shown': 'Right twice on your own',
+  'line.said': 'You said you know this',
+  'line.cleared': 'Cleared up: right twice since',
+  'line.saidCleared': 'You marked it as cleared up',
+  'line.onceSince': 'Right once since',
+  'line.left': {
+    one: 'Left for now, after {count} try',
+    other: 'Left for now, after {count} tries',
+  },
+  'answer.right': 'Right',
+  'answer.helped': 'Right, with help',
+  'answer.partly': 'Partly right',
+  'answer.unsure': 'You weren’t sure',
+
   // Coming back to topics studied a while ago
   'review.title': 'Time for a refresher',
   'review.hint': 'A few quick questions now help you keep what you learned.',
   'review.studiedToday': 'Studied today',
   'review.studied': { one: 'Studied {count} day ago', other: 'Studied {count} days ago' },
   'review.now': 'Review now',
-  'why.title': 'Why {percent}',
-  'why.starting': 'Starting estimate',
-  'why.carriedBefore': 'Carried over from before',
-  'why.now': 'Now',
-  'why.morePractice': 'You asked for more practice',
-  'why.markedKnown': 'You marked it as known',
-  'why.corrected': 'You corrected it',
-  'why.told': 'You told the tutor',
-  'why.byTutor': 'Set by the tutor',
 
-  // Margin notes and "Why N%": what moved an estimate
+  // What is known of a topic from outside its checklist
   'carried.elsewhere': '{topic} in another learning session',
   'carried.inChat': '{topic} in {title}',
-  'carried.plain': 'Carried over from {from} ({estimate}, {date}).',
-  'carried.capped':
-    'Carried over from {from} ({estimate}, {date}), capped at {cap} until you answer {questions} questions here.',
+  'carried.plain': 'You studied this before: {from} ({date}). You’ll show it again here.',
   'note.fromBefore': 'From what you said before the plan',
   'note.markedKnown': 'Marked as already known.',
   'note.you': 'You ',
@@ -69,20 +90,6 @@ const en = {
   'note.quizWrong': 'You missed a quiz question: “{question}”',
   'note.checkRight': 'You answered a quick check question correctly: “{question}”',
   'note.checkWrong': 'You missed a quick check question: “{question}”',
-  'note.quizOneRight': 'Got the quiz question right',
-  'note.quizOneMissed': 'Missed the quiz question',
-  'note.checkOneRight': 'Got the quick check question right',
-  'note.checkOneMissed': 'Missed the quick check question',
-  'note.quizScore': {
-    one: 'Got {right} of {count} quiz question right',
-    other: 'Got {right} of {count} quiz questions right',
-  },
-  'note.checkScore': {
-    one: 'Got {right} of {count} quick check question right',
-    other: 'Got {right} of {count} quick check questions right',
-  },
-  'note.feltHigh': 'You said the estimate felt too high',
-  'note.feltLow': 'You said the estimate felt too low',
   'common.close': 'Close',
   'common.cancel': 'Cancel',
   'common.next': 'Next',
@@ -113,23 +120,27 @@ const en = {
 
   // A plan proposal
   'plan.approved': 'Approved',
+  'plan.begun': 'Started as you went on',
   'plan.changesRequested': 'Changes requested',
   'plan.revisedBelow': 'Revised below',
   'plan.hours': { one: 'About {count} hour', other: 'About {count} hours' },
+  'plan.things': {
+    one: '{count} thing to show, in at least {answers} answers',
+    other: '{count} things to show, in at least {answers} answers',
+  },
   'plan.recording': 'Recording…',
   'plan.viewFull': 'View full plan',
 
   // The end of a topic
   'chapter.label': 'End of topic: {name}',
   'chapter.kicker': 'Topic {at} of {count} finished',
-  'chapter.estimate': 'You’re at {percent} on this topic.',
   'chapter.ready': 'Ready to move on?',
   'chapter.last': 'That was the last topic in the plan.',
   'chapter.goOn': 'Go on: {topic}',
   'chapter.morePractice': 'More practice first',
   'chapter.back': 'Back for more practice',
-  'chapter.finishedAt': 'Finished at {percent}',
   'chapter.finished': 'Finished',
+  'chapter.left': 'Still to show: {lines}.',
   'chapter.next': 'Next: {topic}',
 
   // Cards in a tutor's reply
@@ -161,8 +172,6 @@ const en = {
 
   // Margin notes beside a reply
   'margin.label': 'What the tutor noted',
-  'margin.change': '{from} to {to}',
-  'margin.now': 'Now {percent}.',
 
   // Asking the tutor to change the plan
   'feedback.title': 'Tell the tutor what to change',
@@ -245,8 +254,8 @@ const en = {
   'ledger.started': 'Chose what comes next: {topic}',
   'ledger.reopened': 'Took a topic up again: {topic}',
   'ledger.markedKnown': 'Marked as known: {topic}',
-  'ledger.tooHigh': 'Said the estimate felt too high: {topic}',
-  'ledger.tooLow': 'Said the estimate felt too low: {topic}',
+  'ledger.notSure': 'Not sure about this yet: {line}',
+  'ledger.knownLine': 'I know this: {line}',
   'ledger.clearedUp': 'Marked as cleared up: {idea}',
   'ledger.review': 'Asked to review: {topics}',
   'notice.saveFailed':

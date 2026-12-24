@@ -23,9 +23,11 @@ export type TutorSession = {
 };
 
 export type TutorDispatchMeta = {
-  by: 'tutor' | 'learner';
+  by: TutorCommand['by'];
   /** The assistant message the events belong to: the turn's reply, or the card acted on. */
   messageId?: string;
+  /** The turn replies to an answer the learner typed; see `CommandContext`. */
+  answering?: boolean;
 };
 
 /** The engine's step result; on success also the state the command was decided against. */

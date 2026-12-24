@@ -55,9 +55,6 @@ const NOT_RUN: ToolResult = {
   hint: 'The tool is not available right now, or its budget for this turn is spent. Carry on without it.',
 };
 
-const REPLY_NOT_SHOWN =
-  'No full reply has reached the user in this turn. Anything longer you wrote before these calls was not shown to them. Write the whole reply now, as if for the first time, without mentioning this.';
-
 const NOTHING_SHOWN =
   '(From the app, not the user: your turn ended and the user sees nothing. Write your whole reply to their last message now, as plain text, without mentioning this.)';
 
@@ -99,13 +96,10 @@ export async function runAgentLoop(session: TurnSession): Promise<StreamingTurnR
       if (lastRound || !roundWantsTools(capture)) break;
 
       let outcomes = repeats.check(session.convo, await runToolRound(session, round, capture));
-      const ending = turnEnding(outcomes, text, capture.toolCalls.length);
+      const ending = turnEnding(outcomes);
       cardShown ||= ending !== undefined && outcomes.some((outcome) => outcome.endsTurn);
       introducing = ending === 'after_text' && !texts.some(Boolean);
       if (introducing) outcomes = askForIntroduction(session.convo, outcomes);
-      else if (!ending && outcomes.length > 0 && outcomes.every((outcome) => outcome.quiet)) {
-        outcomes = askForReply(session.convo, outcomes);
-      }
       replay.record(text, outcomes);
       storeToolRounds(session, replay.rounds());
       if (ending === 'now' || (ending === 'after_text' && !introducing)) break;
@@ -220,28 +214,11 @@ async function runToolRound(
 
 // ── Ending the turn ─────────────────────────────────────────────────────────
 
-/** Fewer words than this, or a closing colon, reads as a lead-in to the calls, not a reply. */
-const REPLY_MIN_WORDS = 12;
-
-const readsAsReply = (text: string) =>
-  !/:\s*$/.test(text) && text.trim().split(/\s+/).length >= REPLY_MIN_WORDS;
-
-/**
- * How the round's calls end the turn: now, once it has text, or not at all. A
- * round that wrote its reply and made only quiet calls, all run, has replied:
- * asking again would only invite the same reply a second time. A line that
- * only leads into the calls ("Good, let me note that.") is not a reply, so
- * the model goes on to write one.
- */
-function turnEnding(
-  outcomes: ToolCallOutcome[],
-  text: string,
-  calls: number,
-): 'now' | 'after_text' | undefined {
+/** How the round's calls end the turn: now, once it has text, or not at all. */
+function turnEnding(outcomes: ToolCallOutcome[]): 'now' | 'after_text' | undefined {
   if (outcomes.some((outcome) => outcome.endsTurn === true)) return 'now';
   if (outcomes.some((outcome) => outcome.endsTurn === 'after_text')) return 'after_text';
-  const replied = readsAsReply(text) && outcomes.length === calls && outcomes.every((o) => o.quiet);
-  return replied ? 'now' : undefined;
+  return undefined;
 }
 
 /**
@@ -259,21 +236,6 @@ function askForIntroduction(convo: ModelMessage[], outcomes: ToolCallOutcome[]):
     if (message) message.content = content;
     return { ...outcome, content };
   });
-}
-
-/**
- * A round that only kept records, with no reply beside them. Some models write
- * the reply before such calls and the provider returns it as thinking, so the
- * person never sees it while the model takes it as sent: the last result says so.
- */
-function askForReply(convo: ModelMessage[], outcomes: ToolCallOutcome[]): ToolCallOutcome[] {
-  const last = outcomes[outcomes.length - 1];
-  const content = JSON.stringify({ ...parseResult(last.content), reply: REPLY_NOT_SHOWN });
-  const message = convo.find(
-    (entry) => entry.role === 'tool' && entry.tool_call_id === last.call.id,
-  );
-  if (message) message.content = content;
-  return [...outcomes.slice(0, -1), { ...last, content }];
 }
 
 // ── Repeated failures ───────────────────────────────────────────────────────

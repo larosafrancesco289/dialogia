@@ -8,13 +8,18 @@ function session() {
   const h = teaching();
   // `teaching()` proposes and approves without message ids; give them one.
   for (const event of h.events) event.messageId = 'm1';
-  h.learner({ type: 'adjust_mastery', nodeId: 'derivatives', setTo: 0.5 });
+  h.learner({
+    type: 'say_line',
+    say: 'known',
+    nodeId: 'derivatives',
+    objective: 'Define the derivative',
+  });
   h.tutor({ type: 'give_quiz', items: QUIZ_ITEMS }, 'm2');
   const quizId = h.state.awaiting!.id;
   h.learner({ type: 'answer_quiz_item', quizId, itemId: 'q1', choice: 0 }, 'm2');
   const atBranch = h.state;
   h.learner({ type: 'flag_review', nodeId: 'limits', flagged: true });
-  h.tutor({ type: 'record_evidence', kind: 'applied', note: 'Later', source: 'observation' }, 'm3');
+  h.answer({}, 'm3');
   return { h, atBranch, quizId };
 }
 
@@ -35,9 +40,9 @@ test('a branch inherits the log up to the branch point, under its own ids', () =
   assert.ok(copied.every((e) => e.id.startsWith('copy-')));
   assert.ok(copied.every((e) => !e.messageId || ['c1', 'c2'].includes(e.messageId)));
   assert.ok(!copied.some((e) => e.type === 'review_flagged'), 'a quiet edit after the point stays');
-  assert.ok(!copied.some((e) => e.type === 'evidence_recorded' && e.note === 'Later'));
+  assert.ok(!copied.some((e) => e.type === 'evidence_recorded' && e.note === 'An answer'));
   assert.ok(
-    copied.some((e) => e.type === 'evidence_recorded' && e.kind === 'adjusted'),
+    copied.some((e) => e.type === 'line_said'),
     'a quiet edit before the point comes along',
   );
 

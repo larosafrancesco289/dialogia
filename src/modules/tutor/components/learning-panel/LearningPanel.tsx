@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { shallow } from 'zustand/shallow';
-import { dueTopics, explainTopic } from '@/modules/tutor/engine';
+import { dueTopics } from '@/modules/tutor/engine';
 import { LEDGER } from '@/modules/tutor/lib/ledger';
 import { useLedger } from '@/modules/tutor/ui/ledger';
 import { useNow } from '@/modules/tutor/ui/useNow';
@@ -34,8 +34,7 @@ export function LearningPanel() {
     onStartNext,
     onMarkKnown,
     onReopenTopic,
-    onContestMastery,
-    onClearMisconception,
+    onSayLine,
     onRequestPlanChanges,
     onCloseRightPanel,
   } = usePlanCallbacks();
@@ -93,7 +92,7 @@ export function LearningPanel() {
         {revising ? (
           <ReviseView
             plan={plan}
-            mastery={affordances.showMastery ? state.mastery : undefined}
+            state={affordances.showMastery ? state : undefined}
             revisions={{
               onSkip: onMarkKnown,
               onStartNext,
@@ -104,8 +103,8 @@ export function LearningPanel() {
         ) : (
           <ContentsView
             plan={plan}
-            mastery={state.mastery}
-            explain={(nodeId) => explainTopic(state, nodeId)}
+            state={state}
+            preview={isPreviewingProposal}
             refreshers={{
               topics: refreshers,
               now,
@@ -114,10 +113,7 @@ export function LearningPanel() {
             affordances={
               isPreviewingProposal ? { ...affordances, correctMastery: false } : affordances
             }
-            corrections={{
-              onContestMastery,
-              onResolveMisconception: onClearMisconception,
-            }}
+            onSayLine={onSayLine}
           />
         )}
       </div>

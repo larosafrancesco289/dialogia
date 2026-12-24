@@ -1,24 +1,45 @@
 // Module: tutor/lib/topicStatus
-// Responsibility: How a plan topic's standing is put into words and numbers, the
+// Responsibility: How a plan topic's standing is put into words and counts, the
 // same in the Learning Hub and in memory's Learning folder.
 
-import type { LearningPlanNode, TopicMastery } from '@/lib/types';
+import type { LearningPlanNode } from '@/lib/types';
 import { formatList } from '@/lib/i18n/format';
 import { t } from '@/modules/tutor/i18n';
 import type { StepState } from '@/modules/tutor/components/learning-panel/PlanPath';
-import { isMeasured } from '@/modules/tutor/engine';
+import {
+  planShownCount,
+  shownCount,
+  topicChecklist,
+  type ShownCount,
+  type TutorState,
+} from '@/modules/tutor/engine';
 
-export const pct = (value: number) => Math.round(value * 100);
+/** Whether the topic's list was ever used: an answer marked on it, or the learner's word given. */
+export function wasMarked(state: TutorState, node: LearningPlanNode): boolean {
+  const { skills } = topicChecklist(state, node);
+  return (
+    state.marks.some(
+      ({ line, shown, tested }) =>
+        line?.nodeId === node.id || [...shown, ...tested].some((ref) => ref.nodeId === node.id),
+    ) || skills.some((line) => state.lineWords[line.key] !== undefined)
+  );
+}
 
 /**
- * The percentage a topic shows, if any: every started topic from its first moment
- * (so the first change moves a number already seen), and any other with evidence.
- * Never a locked one, whose number would say more than the tutor knows.
+ * "2 of 3", if the topic has a count to show. One finished with no answer marked (before the
+ * checklist existed, or on the learner's word) has none: "0 of 3" would say they failed it.
  */
-export function shownPercent(state: StepState, mastery: TopicMastery | undefined) {
-  if (!mastery || state === 'locked') return undefined;
-  const started = state === 'current' || state === 'done';
-  return started || isMeasured(mastery) ? pct(mastery.confidence) : undefined;
+export function topicShown(state: TutorState, node: LearningPlanNode): ShownCount | undefined {
+  if (!node.objectives.length) return undefined;
+  if (node.status === 'completed' && !wasMarked(state, node)) return undefined;
+  return shownCount(state, node);
+}
+
+/** The same over the plan; none while a finished topic has no count to add. */
+export function planShown(state: TutorState): ShownCount | undefined {
+  const nodes = state.plan?.nodes ?? [];
+  if (!nodes.length || nodes.some((node) => !topicShown(state, node))) return undefined;
+  return planShownCount(state);
 }
 
 /**

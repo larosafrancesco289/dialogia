@@ -54,10 +54,13 @@ export function tutorRound(messages: Message[], textOf: (content: unknown) => st
     return say('Halving undoes doubling. Try two more.', call('give_quiz', { items: SECOND_QUIZ }));
   }
   if (said.startsWith('Answered the quiz: 2 of 2')) {
+    return say('Both right. In your own words: how do you undo dividing by 4?');
+  }
+  // Right once in the quiz, and now again: the topic can close, before the mark is in.
+  if (said.startsWith('You multiply by 4')) {
     if (round === 1) {
       return say(
         'You can undo any step now.',
-        call('record_evidence', { kind: 'applied', note: 'Undid both steps', weight: 0.7 }),
         call('complete_topic', { topicId: 'no-such-topic' }),
       );
     }
@@ -78,3 +81,9 @@ export function tutorRound(messages: Message[], textOf: (content: unknown) => st
     }),
   );
 }
+
+/** The app's own request to mark an answer: it finds every one right, and the learner's own. */
+export const markAnswer = (asked: string) =>
+  asked.startsWith('CHECKLIST')
+    ? JSON.stringify({ line: 's1', result: 'right', helped: false, mixups: [], tested: [] })
+    : undefined;

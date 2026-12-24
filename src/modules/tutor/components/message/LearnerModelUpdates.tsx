@@ -4,11 +4,7 @@ import { ChapterBreak } from './ChapterBreak';
 import { MarginNotes } from './MarginNotes';
 import { useTutorAffordances } from '@/modules/tutor/ui/useTutorFlags';
 import { useTutorSession } from '@/modules/tutor/ui/useTutorSession';
-import {
-  effectsByMessage,
-  marginChanges,
-  type MessageEffects,
-} from '@/modules/tutor/ui/messageViews';
+import { effectsByMessage, type MessageEffects } from '@/modules/tutor/ui/messageViews';
 
 function useMessageEffects(messageId: string): MessageEffects | undefined {
   const { session } = useTutorSession();
@@ -19,25 +15,18 @@ function useMessageEffects(messageId: string): MessageEffects | undefined {
 }
 
 /**
- * What a message's events changed, set beneath it: every mastery change is a
- * margin note with its reason, the finished topic's too. A finished topic is
- * also a chapter break, set after the reply's actions by `TopicCompleted` so
- * it closes the exchange. The whole learner model lives in the Learning Hub,
- * not under each message.
+ * What the answers marked with a message changed on the checklist, set beneath it. A finished
+ * topic is also a chapter break, set after the reply's actions by `TopicCompleted` so it closes
+ * the exchange. The whole checklist lives in the Learning Hub, not under each message.
  */
 export function LearnerModelUpdates({ message }: { message: Message }) {
   const affordances = useTutorAffordances();
-  const effects = useMessageEffects(message.id);
-  // With the learner model hidden, no mastery reaches the chat at all.
-  if (!effects || !affordances.showMastery) return null;
-
-  const shown = marginChanges(effects);
-  const misconceptions = effects.misconceptions ?? [];
-  if (!shown.length && !misconceptions.length) return null;
-
+  const lines = useMessageEffects(message.id)?.lines;
+  // With the learner model hidden, no mark reaches the chat at all.
+  if (!lines?.length || !affordances.showMastery) return null;
   return (
     <div className="px-4 pb-3">
-      <MarginNotes changes={shown} misconceptions={misconceptions} />
+      <MarginNotes lines={lines} />
     </div>
   );
 }

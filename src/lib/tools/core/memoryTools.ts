@@ -59,7 +59,7 @@ const readMemory: PlanningToolHandler = async ({ parsedArgs, context }) => {
             goal: record.goal,
             finished: record.finished,
             topics: record.topics.map(
-              (t) => `${t.name}: ${t.status}${t.percent !== undefined ? `, ${t.percent}%` : ''}`,
+              (t) => `${t.name}: ${t.status}${t.total ? `, ${t.shown} of ${t.total} shown` : ''}`,
             ),
           }),
         )

@@ -40,7 +40,12 @@ type Transcript = {
 };
 
 /** What a modelled learner took away: `learner/outcome.json`. */
-type Outcome = { learner: number; gain: number; gainWeekLater: number };
+type Outcome = {
+  learner: number;
+  gain: number;
+  gainWeekLater: number;
+  goalGainWeekLater?: number;
+};
 
 export type TrendRow = {
   run: string;
@@ -64,6 +69,8 @@ export type TrendRow = {
   learner?: number;
   gain?: number;
   gainWeekLater?: number;
+  /** The same, on the one skill the persona came for. */
+  goalGainWeekLater?: number;
   verdict?: string;
 };
 
@@ -108,7 +115,14 @@ export function trendRow(
     ...(ideas.length
       ? { misconceptionsGone: `${ideas.filter((m) => m.ended === 'gone').length}/${ideas.length}` }
       : {}),
-    ...(o ? { learner: o.learner, gain: o.gain, gainWeekLater: o.gainWeekLater } : {}),
+    ...(o
+      ? {
+          learner: o.learner,
+          gain: o.gain,
+          gainWeekLater: o.gainWeekLater,
+          ...(o.goalGainWeekLater === undefined ? {} : { goalGainWeekLater: o.goalGainWeekLater }),
+        }
+      : {}),
     ...(j?.verdict ? { verdict: j.verdict } : {}),
   };
 }
@@ -124,6 +138,7 @@ function table(rows: TrendRow[]): string {
     'ideas',
     'gain',
     'week',
+    'goal',
     'checks',
     '$',
   ];
@@ -136,6 +151,7 @@ function table(rows: TrendRow[]): string {
     cell(r.misconceptionsGone),
     cell(r.gain),
     cell(r.gainWeekLater),
+    cell(r.goalGainWeekLater),
     r.checksFailed.length ? `✗ ${r.checksFailed.join(',')}` : '✓',
     r.cost.toFixed(3),
   ]);

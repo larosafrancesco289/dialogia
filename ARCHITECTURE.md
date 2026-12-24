@@ -392,12 +392,7 @@ A turn with tools runs one of two loops in `src/lib/agent/streaming/`.
   another model call. One that returns `endsTurn: 'after_text'` stops it the same way when the
   turn already has visible text; when it has none, the model reads the handler's
   `resultBeforeText` instead and gets one more round, with `tool_choice: 'none'`, to introduce
-  what it showed. A round that wrote text and whose calls all returned `quiet: true` (they
-  succeeded and only kept a record, like the tutor's evidence) also ends the turn: the reply is
-  written, and a model asked for another round after such results tends to write it again. When
-  such a round wrote nothing, its last result says that no reply was shown: newer Claude models
-  return longer text written before a call as thinking (`anthropicHidesTextBeforeCalls`), and
-  would otherwise take it as sent. A turn that would end with no text and no card is asked once
+  what it showed. A turn that would end with no text and no card is asked once
   more, and fails with a reason if it is still blank. The
   loop is capped at `AGENT_MAX_ROUNDS`, and the last round is sent with `tool_choice: 'none'`.
 
@@ -499,7 +494,7 @@ says so when it left some alone.
 
 Numbers about learning are never copied into memory. The Learning folder lists a module's records
 (`AppModule.learningRecords`), read fresh each time the page opens: the tutor turns each tutor
-chat's folded log into its plan's path and estimates, so memory can never disagree with the Hub.
+chat's folded log into its plan's path and what is shown of it, so memory can never disagree with the Hub.
 A tutor chat with memory switched off in its composer has no record (`isSharedTutorChat`). Without
 the tutor, Learning simply holds notes.
 
@@ -518,10 +513,10 @@ write, so the disk never has a hole under later events. A deleted chat's in-flig
 nothing more, and a backup import (which reruns bootstrap) forgets every session. The tutor's
 tools are the engine's; each handler parses the call into a command and dispatches it.
 The UI renders from the same log: cards from their `*_given` / `plan_proposed` events by message id,
-margin notes from a message's `evidence_recorded` events, a chapter break from its
+the checklist lines under a message from the marks its events made, a chapter break from its
 `topic_completed` event and the first topic started or reopened after it (what the learner chose at
-that seam, and the estimate they chose on: current while the seam is open, fixed once it closes,
-whatever became of the topic later), "Why N%" from `explainTopic`. A learner action that needs the tutor's
+that seam, and the list they chose on: current while the seam is open, fixed once it closes,
+whatever became of the topic later). A learner action that needs the tutor's
 answer (a finished card, approving the plan, Go on) dispatches its command and then sends a
 visible user message with `Message.ledger` set, which the transcript shows as a quiet line and the
 model reads as an ordinary message; quiet corrections only dispatch. The lines' words live in
@@ -546,49 +541,63 @@ Cards (quiz, intake, diagnostic, plan proposal) are `content` tools that end the
 so a card put up without a word gets one round to introduce it; state tools are `action` tools. Tool arguments are parsed leniently (`engine/tools/leniency.ts`): placeholders in
 optional fields and fields that do not apply are dropped and named back in the result as
 `adjusted`; only what changes a call's meaning is refused, with a hint naming the field and its
-valid values. A field a tool no longer has (record_evidence's `setTo`) is dropped without a word.
-A plan's topics may carry a `startingEstimate`, recorded as evidence when the learner approves the
-plan: at most `PRACTISING` on the learner's word, and up to just below `READY` once a diagnostic has
-tested them. A plan proposal closes an unanswered intake, so a learner who skips the questions is
-not kept waiting on the card.
+valid values.
+A plan proposal closes an unanswered intake, so a learner who skips the questions is not kept
+waiting on the card.
+
+**The app keeps the lesson's checklist; the model teaches.** Each topic is a list of lines: its
+objectives, and up to three mix-ups people new to it often have. `engine/checklist.ts` reads the
+list from the log and holds the rules. Two right answers of the learner's own, in separate turns,
+tick a line. After four turns in a row on it, or six in all, a line is left and other work comes
+first; the questions of one quiz are one turn, and "I don't know" is a turn too. A topic has its turns
+as well (`topicTurns`, eight for two skills): then it closes with whatever is still open, so that one
+hard topic can't take the lesson. The skill they came for (`goalSkill`, the objective closest to the
+tutor's words for it) is due by the sixth answer, whatever topic is open, and stays due until an
+answer to it is marked, because the app can't know that the tutor asked. Two misses in a row call for a worked example. A mix-up they have shown is asked before anything else
+and takes two right answers; a likely one nobody has shown takes one, and is shown to the learner
+only as a count, since its words would give the answer away. The state block names the line to ask,
+and what comes next if the answer is right or wrong, so the tutor's reply never waits for a mark. A
+topic closes as done only when every line is ticked or left.
+
+The tutor has no tool that says what a learner showed. After a reply is done, a separate request
+marks the typed answer it was to (`agent/marker.ts` asks, `agent/marking.ts` runs it through the
+module's `afterReply`): Claude Haiku where it can be reached, the chat's own model elsewhere. A
+mark is an `answer_marked` event on that reply, so writing the reply again takes the mark back and
+marks anew. Nothing waits on it but the next reply, for up to three seconds; a mark that fails
+marks nothing. Quiz answers are marked by the engine, on the objective each question names. A reply
+that closes a topic comes before the mark on the answer it is to, so `complete_topic` there takes
+that answer as right (`CommandContext.answering`).
+
+Nothing is marked or paced without a plan. So when the learner types past an open first plan twice,
+neither approving nor declining it, the app begins it (`ignoredProposal`, `start_plan`), and the card
+says so. A change to a plan already in force always waits for them.
+
+The learner has the last word: `say_line` ticks a line ("I know this", until an answer says
+otherwise) or opens a ticked one again. What they say they know is never counted as shown.
 
 A wrong belief nobody asks about stays, so the state block keeps the tutor asking about new ones. It
 lists the questions of a skipped diagnostic through teaching, to be asked in chat when their topic
-comes, and once the learner's last answers on a topic were right on their own (`rightInARow`) it
-asks for something they have not shown yet instead of more of the same.
+comes.
 
 Tutor chats build on one another. A plan has an optional `subject`, and until a chat has a plan its
 state block lists the learner's other tutor chats (the five most recently studied, from the same
 records memory's Learning folder shows), so the tutor can reuse a subject and set `carriedFrom` on a
 topic the learner already studied elsewhere. This is memory, so a chat without it (`memoryOnInChat`)
 is shown no other chat and carries over from none. On approval such a topic starts from the source
-topic's estimate, capped at `STARTING_ESTIMATE_MAX`, as `placement` evidence that is contested
-like any other and never counts toward mastery. Another chat's log is outside data: the store loads
+topic's estimate, capped at `CARRIED_MAX`, as `placement` evidence; it ticks nothing, so the
+learner shows the topic again here. Another chat's log is outside data: the store loads
 the chats a command names (`otherChatsRead`) and passes their states to `decide` as
 `ctx.otherChats`, and the `evidence_recorded` event stores what was read (`carriedOver`: chat,
 topic, estimate, when studied), so `fold` replays it without them. An unknown chat or topic, or one
 with no estimate, is dropped and named back in the result's `adjusted`.
 
-The tutor's own evidence is judged per reply, from a record `fold` keeps of the tutor's latest
-reply: one piece per topic, and none that gains on a topic the same reply noted a misconception
-on that the answer it responds to showed. Evidence recorded after the note moves nothing; a gain
-recorded before it is taken back exactly by a `misconception` evidence event naming the evidence
-it cancels, which then stops counting toward mastery. A misconception noted as shown by an earlier
-answer (`shownBy: 'earlier_answer'`) leaves the reply's gain standing, and is accepted as such only
-when the log already holds a mistake on the topic from before the reply; older notes carry no
-`shownBy` and replay as the latest answer's. `partial` never lowers an estimate and, led to (`helped`), moves nothing.
-These rules live in `decide`, and `fold` replays what was decided, so older logs keep their values.
+Beside the list the engine keeps evidence and an estimate per topic, from the same answers. The
+evidence dates and spaces reviews. The estimate is shown to nobody: it carries over to later chats,
+and logs older than the checklist have nothing else. Their notes stay readable in the Hub, and tick
+nothing.
 
-A misconception clears on two right answers of the learner's own since it was last noted
-(`MISCONCEPTION_CLEAR_MIN`, counted by `rightSinceNoted`). The state block gives the tutor that
-count for each open one, says when right answers were `helped` and so did not count, and asks for the
-next question to test one that is open on the topic in progress. The engine cannot tell whether a
-question would catch the belief, only that the answer was right, so the block asks for that in words.
-One the learner cleared on their word stays cleared; the block only asks for a question that would
-show it.
-
-Reopening a topic (more practice at a chapter break, or taking it up again) keeps its estimate;
-completing it again as mastered needs fresh work counted from the reopening.
+Reopening a topic (more practice at a chapter break, or taking it up again) keeps its ticks, and
+asks each line once more before it can close again.
 
 A model writes a quiz or diagnostic item in its schema's order, so the explanation comes before the
 choices, and the choices before the key. `correct` lists every choice that is right, and parsing
@@ -615,7 +624,7 @@ they flagged it; one they left (skipped) or declared known never does. Given the
 dates each studied topic, says when the learner is back after a break, and lists what is due.
 `give_quiz` takes a `topicId` for a refresher on a topic already studied, once per topic per
 sitting: its `quiz_given` carries `review: true`, spends no quiz budget, and its answers count
-toward the topic, which stays done. An estimate never fades with time alone, since a number that
+toward the topic, which stays done. A tick never fades with time alone, since a count that
 moved without evidence would be a change nobody can explain. The Hub lists the chat's due topics
 with Review now (a ledger line, "Asked to review: …"), and the Learn page lists them across tutor
 chats through the `welcomeBelow` slot, read from the learning records
@@ -626,8 +635,8 @@ chats through the `welcomeBelow` slot, read from the learning records
 Someone with no key can play a lesson from the welcome page (the `welcomeTry` slot). It is an
 ordinary tutor chat, saved like any other, in which a script takes the model's place:
 `src/modules/tutor/sample/script.ts` is a table of beats, each saying what the tutor says, which of
-its tools it calls, and where each reply leads. `player.ts` writes a beat into the chat and sends its
-tool calls through `dispatchTutor`, so the plan, the quiz, the estimates, "Why N%" and the
+its tools it calls, how the visitor's reply is marked, and where each reply leads. `player.ts` writes a beat into the chat and sends its
+tool calls through `dispatchTutor`, so the plan, the quiz, the checklist and the
 corrections are the real engine's and need no copy to keep in step. `tests/sampleLesson.test.ts`
 walks every path and fails on any call the engine refuses.
 
