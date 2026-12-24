@@ -23,6 +23,10 @@ export function loadKatexPlugin(): Promise<{ plugin: RehypePlugin }> {
   if (!katexPluginPromise) {
     katexPluginPromise = import('@/components/markdown/katex').then(
       (mod) => {
+        // Before any maths is drawn, and once: a load that failed never reaches here.
+        const styles = document.createElement('style');
+        styles.textContent = mod.katexStyles;
+        document.head.append(styles);
         katexPlugin = { plugin: mod.rehypeKatex as RehypePlugin };
         return katexPlugin;
       },
