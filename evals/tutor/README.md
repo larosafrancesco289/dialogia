@@ -85,8 +85,9 @@ once its answer was seen. Bored learners leave.
 
 `learner/outcome.json` holds the result: `gain`, the mean change in the chance of a right answer over
 all the persona's skills, and `gainWeekLater`, what is left after seven days. Prefer the second. It
-also says how far to trust the session: `slips` out of `checked` typed answers went against the brief,
-and `offList` card questions matched none of the persona's skills. `learner/moves.jsonl` has every
+also says how far to trust the session: `redone` messages were sent back once for straying from the
+brief, `slips` out of `checked` typed answers strayed even so, and `offList` questions tested none of
+the persona's skills (they are answered at its average ability and count towards no gain). `learner/moves.jsonl` has every
 reading and brief. `truth.jsonl` keeps its shape, so judges work as before, and `summarize` adds both gains.
 
 What it is not: the sizes in `RATES` are judgements put in a sensible order, not fitted to real

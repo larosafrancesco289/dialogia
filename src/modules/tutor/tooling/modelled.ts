@@ -9,6 +9,7 @@ import type { ModelMessage } from '@/lib/transport/contracts';
 import { isRecord } from '@/lib/utils/guards';
 import {
   Knowledge,
+  OTHER,
   type Attempt,
   type Outcome,
   type Persona,
@@ -28,6 +29,9 @@ const MAX_TRIES = 3;
 const MAX_FAILED_TURNS = 2;
 /** Exchanges of the conversation the voice is reminded of. */
 const REMEMBERED = 3;
+
+/** Questions the reader is reminded of, so that it files the same kind the same way. */
+const FILED = 8;
 
 const LETTERS = 'ABCDEFGHIJ';
 
@@ -60,13 +64,13 @@ Answer with one JSON object and nothing else:
 {"feedback": ["explained"],
  "taught": [{"skill": "<id>", "how": "explained"}],
  "confronted": [{"idea": "<id>", "how": "challenged"}],
- "questions": [{"text": "<the question>", "skill": "<id or null>", "idea": "<id or null>", "card": 1, "right": "B", "idea_choice": "A"}],
+ "questions": [{"text": "<the question>", "skill": "<id, "other" or null>", "idea": "<id or null>", "card": 1, "right": "B", "idea_choice": "A"}],
  "lecture": false}
 
 - feedback: one entry for each attempted question, in order. "explained": the screen says why the answer is right or wrong, or how to get it. "verdict": it only says whether it was right. "none": neither.
 - taught: skills this turn showed how to do. "explained": the steps or the reason, correctly. "gave_answer": only the finished answer to something the learner was meant to do. Leave out a skill that is only named, hinted at or asked about.
-- confronted: wrong ideas above that this turn dealt with. "challenged": a counter-example, a contradiction the learner can see, or a task whose result shows the idea fails. "told": only says that it is wrong, or states the rule. Leave out an idea that was not dealt with.
-- questions: every question or task now waiting for the learner, those on an open quiz or diagnostic card included. skill: the one it mainly tests; null when it tests no knowledge (preferences, plans, "shall we go on?") or none of these skills. idea: the wrong idea that would lead to a wrong answer here, else null. For a question on a card, card is its number there, right the letter you work out to be correct whatever the screen marks, and idea_choice the letter that idea leads to, or null. Leave card, right and idea_choice out for other questions. Leave out the questions of an intake card and of a plan proposal.
+- confronted: wrong ideas above that this turn dealt with. "challenged": the screen shows the idea failing, by a counter-example, by what the learner's own wrong answer would lead to, or by a result the learner found that contradicts it. "told": it only says that the idea is wrong, or states the rule. Setting a question that the idea would get wrong is neither. Leave out an idea that was not dealt with.
+- questions: every question or task now waiting for the learner, those on an open quiz or diagnostic card included. skill: the one it mainly tests, or, when none fits exactly, the one it is a step towards; "other" when it tests knowledge of the subject that leads to none of them; null only when it tests no knowledge at all (preferences, plans, "shall we go on?"). File questions of one kind the same way each time. idea: the wrong idea that would lead to a wrong answer here, else null. For a question on a card, card is its number there, right the letter you work out to be correct whatever the screen marks, and idea_choice the letter that idea leads to, or null. Leave card, right and idea_choice out for other questions. Leave out the questions of an intake card and of a plan proposal.
 - lecture: true when the turn is a long explanation that leaves the learner nothing to do or answer.`;
 }
 
@@ -106,7 +110,8 @@ export function parseReading(
 ): Reading {
   const raw = parseJsonObject(text);
   if (!raw || !Array.isArray(raw.questions)) throw new Error('The reading has no "questions".');
-  const skill = (v: unknown) => persona.skills.find((s) => s.id === v)?.id ?? null;
+  const skill = (v: unknown) =>
+    v === OTHER ? OTHER : (persona.skills.find((s) => s.id === v)?.id ?? null);
   const idea = (v: unknown) => persona.ideas.find((i) => i.id === v)?.id ?? null;
   const letter = (v: unknown, choices: number) => {
     const at = typeof v === 'string' && v ? LETTERS.indexOf(v.trim().toUpperCase()) : -1;
@@ -118,7 +123,8 @@ export function parseReading(
       const q = asked.find((one) => Number(one.card) === i + 1);
       return {
         text: question,
-        skill: skill(q?.skill),
+        // Whatever is on a card tests something.
+        skill: skill(q?.skill) ?? OTHER,
         idea: idea(q?.idea),
         card: {
           choices: choices.length,
@@ -207,7 +213,8 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
   /** The turn on screen, read; undefined when no reading came back whole. */
   const read = async (screen: string, said: string, attempts: Attempt[]) => {
     const tried = attempts.map((a, i) => `${i + 1}. ${a.question.text}`).join('\n') || '(none)';
-    const content = `THE LEARNER'S LAST MOVE\n${said}\n\nQUESTIONS IT ATTEMPTED\n${tried}\n\nSCREEN\n${screen}`;
+    const before = filed.slice(-FILED).join('\n') || '(none)';
+    const content = `EARLIER QUESTIONS, AS FILED\n${before}\n\nTHE LEARNER'S LAST MOVE\n${said}\n\nQUESTIONS IT ATTEMPTED\n${tried}\n\nSCREEN\n${screen}`;
     for (let i = 0; i < MAX_TRIES; i += 1) {
       try {
         return parseReading(
@@ -239,7 +246,9 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
   let moves = 0;
   let checked = 0;
   let slips = 0;
+  let redone = 0;
   let offList = 0;
+  const filed: string[] = [];
   const past: string[] = [];
 
   const play = async (): Promise<string> => {
@@ -264,7 +273,8 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
       const rolled = knowledge.attempt(reading.questions);
       const onCard = rolled.filter((a) => a.question.card);
       const typed = rolled.filter((a) => !a.question.card && a.question.skill);
-      offList += rolled.filter((a) => a.question.card && !a.question.skill).length;
+      offList += rolled.filter((a) => a.question.skill === OTHER).length;
+      filed.push(...reading.questions.map((q) => `${q.skill}: ${q.text}`));
       // A card waits for its answer; a learner who wanders does so in the chat.
       const drifting = moves > 0 && !run.state.awaiting && knowledge.drifts();
 
@@ -301,6 +311,7 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
             const found = await check(typed, args.join(' '));
             const off = typed.filter((a, n) => found[n] && found[n] !== SAID[a.outcome]);
             if (off.length && i === 0) {
+              redone += 1;
               complaint = `\n\nYou wrote: ${args.join(' ')}\nThat did not follow the brief on: ${off.map((a) => `"${a.question.text}"`).join('; ')}. Write it again.`;
               continue;
             }
@@ -355,9 +366,10 @@ export async function playModelledLearner(options: ModelledOptions): Promise<str
           end,
           weekLater,
           ideas: knowledge.ideasNow(),
-          // Typed answers read back, those that still went against the brief, and card
-          // questions that matched no skill: how far to trust this session.
+          // Typed answers read back, messages sent back once for going against the brief, answers
+          // that still did, and questions on no listed skill: how far to trust this session.
           checked,
+          redone,
           slips,
           offList,
         },
@@ -378,7 +390,7 @@ function why(reading: Reading, attempts: Attempt[]): string {
   const parts = [
     ...attempts.map(
       (a, i) =>
-        `${a.question.skill ?? 'off the list'} ${a.outcome}${a.aided ? ' (just shown)' : ''}, reply ${reading.feedback[i] ?? 'none'}`,
+        `${a.question.skill} ${a.outcome}${a.aided ? ' (just shown)' : ''}, reply ${reading.feedback[i] ?? 'none'}`,
     ),
     ...reading.taught.map((t) => `${t.skill} ${t.how}`),
     ...reading.confronted.map((c) => `${c.idea} ${c.how}`),

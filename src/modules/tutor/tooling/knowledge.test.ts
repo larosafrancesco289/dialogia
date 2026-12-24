@@ -113,6 +113,22 @@ test('a wrong idea survives being told, and goes after a challenge and two unaid
   assert.equal(k.ideasNow().across, 'gone');
 });
 
+test('going over a right answer does not make the next one aided; correcting a wrong one does', () => {
+  const next = (outcome: Attempt['outcome']) => {
+    const k = learner();
+    const reading: Reading = {
+      ...QUIET,
+      feedback: ['explained'],
+      taught: [{ skill: 'add', how: 'explained' }],
+      confronted: [{ idea: 'across', how: 'told' }],
+    };
+    k.learn(reading, [attempt({ question: question('across'), outcome })]);
+    return k.attempt([question('across')])[0].aided;
+  };
+  assert.equal(next('right'), false);
+  assert.equal(next('idea'), true);
+});
+
 test('a question counts as repeated only once its answer was seen', () => {
   const k = learner();
   const q = question();

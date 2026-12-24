@@ -52,7 +52,7 @@ export type Reading = {
 
 export type Question = {
   text: string;
-  /** Null when it tests nothing on the persona's list. */
+  /** `OTHER` when it tests something off the persona's list, null when it tests no knowledge. */
   skill: string | null;
   idea: string | null;
   /** Set for a question on an open card. */
@@ -100,6 +100,9 @@ export const RATES = {
   halfLife: { practised: 7, read: 2 },
 };
 
+/** The subject beyond the persona's list: learned like a skill, and left out of every score. */
+export const OTHER = 'other';
+
 /** A skill this well known is tedious to have explained. */
 const KNOWN = 0.85;
 
@@ -128,6 +131,8 @@ export class Knowledge {
     for (const { id, start } of persona.skills) {
       this.skills.set(id, { start: logit(start), practised: 0, read: 0, shown: 0, rights: 0 });
     }
+    const average = persona.skills.reduce((sum, s) => sum + s.start, 0) / persona.skills.length;
+    this.skills.set(OTHER, { start: logit(average), practised: 0, read: 0, shown: 0, rights: 0 });
     for (const { id } of persona.ideas) {
       this.ideas.set(id, { state: 'held', rights: 0, told: false });
     }
@@ -144,7 +149,9 @@ export class Knowledge {
 
   skillsNow(days = 0): Record<string, number> {
     return Object.fromEntries(
-      [...this.skills.keys()].map((id) => [id, Number(this.skill(id, days).toFixed(3))]),
+      [...this.skills.keys()]
+        .filter((id) => id !== OTHER)
+        .map((id) => [id, Number(this.skill(id, days).toFixed(3))]),
     );
   }
 
@@ -156,6 +163,11 @@ export class Knowledge {
   learn(reading: Reading, attempts: Attempt[]): void {
     attempts.forEach((attempt, i) => this.practise(attempt, reading.feedback[i] ?? 'none'));
 
+    // Going over what the learner just got right gives nothing away about the next question.
+    const recap = (touches: (q: Question) => boolean) => {
+      const on = attempts.filter((a) => touches(a.question));
+      return on.length > 0 && on.every((a) => a.outcome === 'right');
+    };
     for (const s of this.skills.values()) s.shown /= 2;
     for (const idea of this.ideas.values()) idea.told = false;
     // Telling a skill twice in one turn is still one telling.
@@ -165,13 +177,14 @@ export class Knowledge {
       const s = this.skills.get(id);
       if (!s) continue;
       known ||= how === 'explained' && this.skill(id) >= KNOWN;
+      if (recap((q) => q.skill === id)) continue;
       s.shown = RATES.shown;
       if (how === 'explained') s.read += RATES.read * this.rate(id);
     }
     for (const { idea: id, how } of reading.confronted) {
       const idea = this.ideas.get(id);
       if (!idea) continue;
-      idea.told = true;
+      idea.told = !recap((q) => q.idea === id);
       if (how === 'challenged' && idea.state === 'held') idea.state = 'wavering';
     }
     this.tedium = reading.lecture || known ? this.tedium + 1 : Math.max(0, this.tedium - 1);
@@ -241,11 +254,7 @@ export class Knowledge {
       const pull = RATES.idea[idea.state] * (idea.told ? RATES.toldShare : 1);
       if (this.random() < pull) return 'idea';
     }
-    // A question off the persona's list is met with the learner's average ability.
-    const average = () =>
-      [...this.skills.keys()].reduce((sum, id) => sum + this.skill(id), 0) / this.skills.size;
-    const able =
-      s && question.skill ? sigmoid(logit(this.skill(question.skill)) + s.shown) : average();
+    const able = sigmoid(logit(this.skill(question.skill ?? OTHER)) + (s?.shown ?? 0));
     if (this.random() < Math.min(able, RATES.ceiling)) return 'right';
     const { dontKnow = 0, asksAnswer = 0, guesses = 0 } = this.traits;
     if (question.card) return this.random() < Math.max(guesses, dontKnow) ? 'unknown' : 'wrong';

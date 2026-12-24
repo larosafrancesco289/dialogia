@@ -110,6 +110,7 @@ test('the program decides the answer, the voice words it, and an off-brief answe
   assert.ok(run.truth[2].skills.add > run.truth[1].skills.add);
   assert.equal(run.outcome.learner, 2);
   assert.equal(run.outcome.checked, 1);
+  assert.equal(run.outcome.redone, 1);
   assert.equal(run.outcome.slips, 0);
   assert.ok(run.outcome.gain > run.outcome.gainWeekLater);
   // Two readings, three tries at a move, two checks.
@@ -124,6 +125,19 @@ test('an answer that stays off the brief is counted, and taken as what the learn
   });
   assert.equal(run.outcome.slips, 1);
   assert.equal(run.moves[1].attempts[0].outcome, 'right');
+});
+
+test('a question off the list is decided too, and never left to the voice', async () => {
+  const run = await play({
+    read: () =>
+      reading({ questions: [{ text: 'How far is it in all?', skill: 'other', idea: null }] }),
+    voice: () => say('70'),
+    checks: ['wrong'],
+  });
+  assert.match(run.voiced[1], /On "How far is it in all\?": (answer it|you don't know)/);
+  assert.equal(run.outcome.offList, 1);
+  assert.deepEqual(Object.keys(run.outcome.end), ['add']);
+  assert.equal(run.outcome.gain, 0);
 });
 
 test('a learner with little patience leaves a lecture', async () => {
@@ -169,7 +183,7 @@ test('a reading keeps only known names, and takes card questions from the app', 
   assert.deepEqual(
     out.questions.map((q) => [q.text, q.skill, q.card?.right, q.card?.ideaChoice]),
     [
-      ['Q1', null, undefined, undefined],
+      ['Q1', 'other', undefined, undefined],
       ['Q2', 'add', 1, undefined],
     ],
   );
