@@ -1,0 +1,76 @@
+name: Paid tests
+
+# The tests that call real models, on the keys in this repository's secrets. How to start one and
+# read it: "Running on GitHub" in evals/tutor/README.md.
+#
+# The repository is public, and so is every log here. Only someone who can write to the repository
+# can start this. Never add a `pull_request` trigger: it would hand the keys to whatever a pull
+# request changes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: What to run (key is free, and only checks that the keys work)
+        type: choice
+        options: [key, providers, lessons, mark, recall]
+        default: key
+      budget:
+        description: Spending stop in dollars, 5 at most (lessons, mark and recall need one)
+        type: string
+      personas:
+        description: Lessons - which personas, separated by commas, or all
+        type: string
+        default: all
+      repeats:
+        description: Lessons - how many for each persona, 9 at most
+        type: string
+        default: '1'
+      learner:
+        description: Lessons - kind of simulated learner
+        type: choice
+        options: ['2', '1']
+        default: '2'
+      model:
+        description: Model under test (recall takes several as provider:id, separated by commas)
+        type: string
+      limit:
+        description: Mark and recall - only the first so many cases or questions
+        type: string
+      note:
+        description: A word to find this run by
+        type: string
+
+run-name: Paid test ${{ inputs.test }} ${{ inputs.note }}
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.2
+
+      - run: bun install --frozen-lockfile
+
+      # Inputs arrive as variables and never inside the command, and only this step sees the keys.
+      - run: ./scripts/paid-tests.sh
+        env:
+          TEST: ${{ inputs.test }}
+          BUDGET: ${{ inputs.budget }}
+          PERSONAS: ${{ inputs.personas }}
+          REPEATS: ${{ inputs.repeats }}
+          LEARNER: ${{ inputs.learner }}
+          MODEL: ${{ inputs.model }}
+          LIMIT: ${{ inputs.limit }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_WORKSPACE_ID: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

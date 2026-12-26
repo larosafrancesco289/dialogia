@@ -136,6 +136,38 @@ First run, Haiku 5.5, 24 December 2026, $0.08 for both efforts:
 
 The two efforts cost about the same, so `high` is the default.
 
+## Running on GitHub
+
+The same tests run without anyone's computer: `.github/workflows/paid-tests.yml`, on the keys in the
+repository's Actions secrets (`ANTHROPIC_API_KEY`, and `OPENROUTER_API_KEY` if there is one). Only
+someone who can write to the repository can start it, and its logs are public.
+
+```bash
+R=repos/larosafrancesco289/dialogia
+gh api -X POST $R/actions/workflows/paid-tests.yml/dispatches -f ref=main \
+  -f 'inputs[test]=lessons' -f 'inputs[budget]=1' -f 'inputs[personas]=mixer-physics,misconception-bayes' \
+  -f 'inputs[model]=claude-haiku-5-5' -f 'inputs[note]=before'
+gh api "$R/actions/workflows/paid-tests.yml/runs?per_page=5" \
+  --jq '.workflow_runs[] | [.id, .display_title, .status, .conclusion] | @tsv'
+gh api $R/actions/runs/<run>/jobs --jq '.jobs[0].id'
+gh api $R/actions/jobs/<job>/logs > run.log
+scripts/paid-tests.sh unpack run.log evals/tutor/runs/<name>
+```
+
+`ref` can be any branch that has the workflow, so a change to the tutor can be tested before it is
+merged. `test` is one of:
+
+- `key`: free. Asks each provider whether it accepts the key.
+- `providers`: `smoke:providers`, a fraction of a cent.
+- `lessons`: a session for each of `personas` (or `all`), `repeats` times, played by a modelled learner
+  unless `learner` is `1`. The tutor and the learner both use the Claude API.
+- `mark` and `recall`: as above. Without an OpenRouter key, recall compares Haiku and Sonnet, and
+  Claude Opus reads the answers.
+
+The last three need a `budget`, at most $5: it is the spending stop described above, so what is under
+way when it is reached still finishes. The summary is near the end of the log, before the files. A
+session unpacked from it is a normal session folder, ready for a judge.
+
 ## Coming back after a break
 
 Spaced review is only visible across days, so a learner can leave and return: `wait <days>` moves

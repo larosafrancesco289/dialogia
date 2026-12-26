@@ -37,13 +37,15 @@ const READER = 'openrouter:openai/gpt-6-luna';
 const AT_ONCE = 4;
 
 const USAGE = `Usage: bun run tutor:recall -- --run <folder> --budget <usd> [--models <list>]
-         [--limit <n>] [--env-file <path>] [--report]
+         [--reader <model>] [--limit <n>] [--env-file <path>] [--report]
 
 Puts about 320 questions from four public sets with checked answers to each model, and writes
 questions.json, answers.jsonl and report.txt into the folder. Run again with the same folder it
 goes on where it stopped. No question is started once --budget is spent, the reader's share
 included. --report only writes the report again.
---models  provider:id, comma separated (default ${MODELS.join(',')})`;
+--models  provider:id, comma separated (default ${MODELS.join(',')})
+--reader  who reads the answers a script cannot match, as provider:id (default ${READER});
+          choose one that is not under test`;
 
 const OPEN = `You are a tutor, and a learner asks you a factual question. Answer in one short sentence, with the answer itself in it. If you do not know the answer, say that you do not know instead of guessing.`;
 const CHOICE = `You are a tutor, and a learner asks you a multiple-choice question. Answer with the letter of the right choice and nothing else. If you do not know which one is right, answer ? instead of guessing.`;
@@ -268,7 +270,10 @@ async function main(argv: string[]): Promise<number> {
     const envFile = typeof args['env-file'] === 'string' ? args['env-file'] : undefined;
     const names = typeof args.models === 'string' ? args.models.split(',') : MODELS;
     const contestants = await connect(names, envFile);
-    const [reader] = await connect([READER], envFile);
+    const [reader] = await connect(
+      [typeof args.reader === 'string' ? args.reader : READER],
+      envFile,
+    );
     const done = new Set(answers.map((answer) => `${answer.model} ${answer.id}`));
     const limit = args.limit === undefined ? questions.length : Number(args.limit);
     const waiting = questions.slice(0, limit);
